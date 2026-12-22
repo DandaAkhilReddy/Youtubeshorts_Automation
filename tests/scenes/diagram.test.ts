@@ -699,3 +699,75 @@ describe('computeDiagramState: the moves ("style 2")', () => {
     expect(edgeOf(hidden, 100, 'you>app').broken).toBeUndefined();
   });
 });
+
+describe('computeDiagramState: cargo, a speech bubble and art ("style 2")', () => {
+  type Step = ResolvedDiagram['steps'][number];
+  const shop = (steps: Step[]): ResolvedDiagram => ({
+    type: 'diagram',
+    rows: [['you'], ['app'], ['db']],
+    nodes: [
+      {id: 'you', kind: 'user', label: 'You'},
+      {id: 'app', kind: 'server', label: 'App'},
+      {id: 'db', kind: 'database', label: 'Database', art: 'usbc'},
+    ],
+    edges: [
+      {from: 'you', to: 'app'},
+      {from: 'app', to: 'db'},
+    ],
+    steps,
+  });
+  /** Every message seen on its way at any frame: its key, what it travels as and its number. */
+  const flown = (steps: Step[]) => {
+    const seen = new Map<string, {cargo: string | undefined; n: number | undefined; reply: boolean | undefined}>();
+    for (let frame = 0; frame < 200; frame++) {
+      for (const packet of computeDiagramState(shop(steps), frame).packets) seen.set(packet.key, {cargo: packet.cargo, n: packet.step?.n, reply: packet.step?.reply});
+    }
+    return Object.fromEntries(seen);
+  };
+
+  it('carries a thing in place of the dot, with no number, and numbers the dots without a gap', () => {
+    const request: Step = {frame: 10, do: 'send', path: ['you', 'app']};
+    const envelope: Step = {frame: 50, do: 'send', path: ['app', 'db'], cargo: 'envelope'};
+    const answer: Step = {frame: 90, do: 'send', path: ['db', 'app']};
+    expect(flown([request, envelope, answer])).toEqual({
+      '0-0-0': {cargo: undefined, n: 1, reply: false},
+      '1-0-0': {cargo: 'envelope', n: undefined, reply: undefined},
+      // The answer comes back along the envelope's way: a reply, and the second of the numbered ones.
+      '2-0-0': {cargo: undefined, n: 2, reply: true},
+    });
+    // One dot and one thing: nothing to number.
+    expect(flown([request, envelope])['0-0-0']!.n).toBeUndefined();
+    // A broadcast takes the thing to each.
+    const all = flown([{frame: 10, do: 'broadcast', from: 'app', to: ['you', 'db'], cargo: 'slip'}]);
+    expect(Object.values(all).map((packet) => packet.cargo)).toEqual(['slip', 'slip']);
+  });
+
+  it('writes the words of a speech bubble as they are said, and keeps it up until they have been read', () => {
+    const words = [
+      {text: 'Where', after: 0},
+      {text: 'is', after: 10},
+      {text: 'it', after: 100},
+    ];
+    const v = shop([{frame: 30, do: 'note', text: 'Where is it', near: 'you', bubble: 'speech', words}]);
+    const written = (frame: number) => computeDiagramState(v, frame).notes[0]?.bubble?.words.map((word) => word.appear);
+    expect(written(29)).toBeUndefined();
+    expect(written(31)![1]).toBe(0);
+    expect(written(33)).toEqual([1, 0, 0]);
+    expect(written(40)).toEqual([1, 0.25, 0]);
+    expect(written(43)).toEqual([1, 1, 0]);
+    expect(written(133)).toEqual([1, 1, 1]);
+    // A note leaves after 84 frames, but a bubble stays until its last word has been up long enough to read.
+    const appear = (frame: number) => computeDiagramState(v, frame).notes[0]?.appear ?? 0;
+    expect(appear(30 + 100 + 36)).toBeGreaterThan(0.9);
+    expect(appear(30 + 100 + 36 + 10)).toBe(0);
+    const note = shop([{frame: 30, do: 'note', text: 'Where is it', near: 'you'}]);
+    expect(computeDiagramState(note, 30 + 84 + 10).notes).toEqual([]);
+    expect(computeDiagramState(note, 40).notes[0]!.bubble).toBeUndefined();
+  });
+
+  it('draws a box as its art says', () => {
+    const nodes = computeDiagramState(shop([]), 10).nodes;
+    expect(nodes.find((node) => node.id === 'db')!.art).toBe('usbc');
+    expect(nodes.find((node) => node.id === 'app')).not.toHaveProperty('art');
+  });
+});

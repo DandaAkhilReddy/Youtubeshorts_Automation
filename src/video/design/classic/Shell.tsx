@@ -1,5 +1,5 @@
 import React from 'react';
-import {KindIcon} from '../../kit/icons';
+import {ArtIcon, KindIcon} from '../../kit/icons';
 import {borderStrength, cardFill, hexToRgba, shadowColor, theme} from '../../theme';
 import type {CardIconProps, CardInk, CardShellProps} from '../types';
 
@@ -32,7 +32,8 @@ export const ClassicShell: React.FC<CardShellProps> = ({scale, color, glowColor,
   );
 };
 
-export const ClassicIcon: React.FC<CardIconProps> = ({kind, size, color}) => <KindIcon kind={kind} size={size} color={color} strokeWidth={3} />;
+export const ClassicIcon: React.FC<CardIconProps> = ({kind, art, size, color}) =>
+  art ? <ArtIcon art={art} size={size} color={color} strokeWidth={3} /> : <KindIcon kind={kind} size={size} color={color} strokeWidth={3} />;
 
 /** Light text on the panel, the icon in the box's colour; the label of a box that is down turns red. */
 export const classicInk = ({color, failed}: {color: string; failed: number; energy: number}): CardInk => ({

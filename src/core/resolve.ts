@@ -84,10 +84,25 @@ export type ResolvedMove = Extract<DiagramStepAt, {do: Move}> & {lead?: number};
  * code to run the number up to it. A count written as the box's second line stays a `count`, with its `Reading`.
  */
 export type ResolvedDiagramStep =
-  | Exclude<DiagramStepAt, {do: 'badge' | 'count' | Move}>
+  | Exclude<DiagramStepAt, {do: 'badge' | 'count' | 'note' | Move}>
   | (Extract<DiagramStepAt, {do: 'badge'}> & {count?: Counting})
   | ResolvedReading
+  | ResolvedNote
   | ResolvedMove;
+
+/**
+ * A word of a speech bubble (`bubble: "speech"`) and how many frames after its cue the voice says it. The offset is
+ * kept, not the frame, so that a scene run early (carry.ts), whose cue moves, writes its words with it.
+ */
+export type BubbleWord = {text: string; after: number};
+
+/** A note as it is resolved: a speech bubble says when each of its words is written. */
+export type ResolvedNote = Extract<DiagramStepAt, {do: 'note'}> & {words?: BubbleWord[]};
+
+/** The most a speech bubble's words are written over, in seconds from its cue: a sentence said at the voice's pace. */
+export const BUBBLE_SPEECH_S = 6;
+/** A word that ends a sentence: on a full stop, a question or exclamation mark, a danda or an ellipsis. */
+const SENTENCE_END = /[.?!\u0964\u2026]["'\u201D\u2019)]*$/u;
 
 /** A count resolved as the reading its box's second line shows: what it reads, and when. */
 export type ResolvedReading = {do: 'count'; id: string; color?: ColorName; frame: number; listed?: number; count: Reading};
@@ -340,19 +355,37 @@ function sceneStarts(timing: VoiceTiming, totalFrames: number): number[] {
   return starts;
 }
 
-function resolveAt(at: string, sceneTiming: SceneTiming, toFrame: (seconds: number) => number, where: string): number {
-  if (at === '@start') return 0;
-  if (at === '@end') return toFrame(sceneTiming.end);
+/** The second of the video `at` names in a scene: of its cue's word, or a share of the way through its narration. */
+function atSeconds(at: string, sceneTiming: SceneTiming, where: string): number {
+  if (at === '@start') return sceneTiming.start;
+  if (at === '@end') return sceneTiming.end;
   const pct = /^@(\d+)%$/.exec(at);
   if (pct) {
     const fraction = Number(pct[1]) / 100;
-    return toFrame(sceneTiming.start + fraction * (sceneTiming.end - sceneTiming.start));
+    return sceneTiming.start + fraction * (sceneTiming.end - sceneTiming.start);
   }
   const seconds = sceneTiming.cueTimes[at];
   if (seconds === undefined) {
     throw new Error(`${where}: cue "${at}" has no timing. Does the narration contain a {${at}} marker?`);
   }
-  return toFrame(seconds);
+  return seconds;
+}
+
+function resolveAt(at: string, sceneTiming: SceneTiming, toFrame: (seconds: number) => number, where: string): number {
+  return at === '@start' ? 0 : toFrame(atSeconds(at, sceneTiming, where));
+}
+
+/**
+ * When each word of a speech bubble cued at `from` (seconds of the video) and frame `cued` is written: as the voice says
+ * it, over the sentence that starts there (`writeAlong`). A narration that says none of them, such as a Hindi or Telugu
+ * one, writes them evenly over that sentence.
+ */
+function bubbleWords(text: string, from: number, sceneTiming: SceneTiming, toFrame: (seconds: number) => number, cued: number): BubbleWord[] {
+  const spoken = sceneTiming.words;
+  const first = spoken.findIndex((word) => word.start >= from - 1e-3);
+  const last = first < 0 ? undefined : (spoken.find((word, k) => k >= first && SENTENCE_END.test(word.text)) ?? spoken.at(-1));
+  const to = Math.min(from + BUBBLE_SPEECH_S, Math.max(from, last?.end ?? from));
+  return writeAlong(text, spoken, {from, to}).map((word) => ({text: word.text, after: Math.max(0, toFrame(word.at) - cued)}));
 }
 
 function withFrames<T extends {at: string}>(
@@ -396,6 +429,11 @@ function resolveVisual(scene: AnyScene, sceneTiming: SceneTiming, toFrame: (seco
       const {build, steps, ...rest} = visual as DiagramVisualV2;
       const resolved = withFrames(steps ?? [], sceneTiming, toFrame, where).map((step): ResolvedDiagramStep => {
         if (step.do === 'drop' || step.do === 'plug' || step.do === 'snap') return {...step, lead: Math.min(MOVE_LEAD[step.do], step.frame)};
+        // A speech bubble says its words as the voice does, from its cue.
+        if (step.do === 'note' && step.bubble !== undefined) {
+          const at = steps![step.listed!]!.at;
+          return {...step, words: bubbleWords(step.text, atSeconds(at, sceneTiming, where), sceneTiming, toFrame, step.frame)};
+        }
         if (step.do !== 'count') return step;
         const {do: _count, to, from, unit, decimals, where: place, turn, ...kept} = step;
         const count: Counting = {from: from ?? 0, to, unit: unit ?? '', ...(decimals !== undefined ? {decimals} : {})};

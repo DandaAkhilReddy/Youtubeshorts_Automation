@@ -1,5 +1,5 @@
 import React from 'react';
-import type {NodeKind} from '../../core/storyboard';
+import type {NodeArt, NodeKind} from '../../core/storyboard';
 import {design} from '../design';
 import type {Activity} from '../design/types';
 import {dataRowBox} from '../scenes/diagram/layout';
@@ -102,7 +102,7 @@ export const labelFace = (fontFamily: string): FontName => (theme.labelFace && f
  * ink of its icon where the design says an icon of that `kind`, drawn with that `seed`, reaches (`iconInk`), or the
  * whole square it is drawn in.
  */
-export function nodeCardText(o: {w: number; h: number; scale: number; label: string; sub?: string; labelMax?: number; kind?: NodeKind; seed?: number}): {
+export function nodeCardText(o: {w: number; h: number; scale: number; label: string; sub?: string; labelMax?: number; kind?: NodeKind; art?: NodeArt; seed?: number}): {
   fitted: Fitted;
   subSize: number;
   icon: number;
@@ -112,7 +112,7 @@ export function nodeCardText(o: {w: number; h: number; scale: number; label: str
   const {label: fitted, subSize, height} = fitCardText(o.label, o.w, o.sub, {labelMax: o.labelMax, height: o.h});
   const icon = cardIconSize(o.h, height, o.scale);
   const setting = labelSetting(fitted.lines, fitted.fontSize);
-  const iconInk = icon > 0 && o.kind !== undefined ? design().iconInk?.(o.kind, icon, o.seed ?? seedOf(o.label)) : undefined;
+  const iconInk = icon > 0 && o.kind !== undefined ? design().iconInk?.(o.kind, icon, o.seed ?? seedOf(o.label), o.art) : undefined;
   const place = cardText({w: o.w, h: o.h, icon, iconInk, lines: fitted.lines, fitted: fitted.fontSize, drawn: setting.fontSize, face: labelFace(setting.fontFamily), sub: o.sub, subSize});
   return {fitted, subSize, icon, setting, place};
 }
@@ -127,6 +127,8 @@ export type NodeCardProps = {
   /** Size of the icon relative to a full-size card. Text sizes are fitted to the box instead. */
   scale: number;
   kind: NodeKind;
+  /** The box is drawn as this instead of its kind (`art`, style 2). */
+  art?: NodeArt;
   label: string;
   sub?: string;
   /** Largest size for the label; a layout passes the same value to every card it draws together. */
@@ -180,8 +182,9 @@ export const REDRAW_FADE = 8;
 export const REDRAW_SHRINK = 0.06;
 
 /** The icon, the label and the second line of a card, sized and centred: what its shell draws inside it. */
-const CardText: React.FC<{kind: NodeKind; iconSize: number; inkIcon: string; color: string; seed: number; failed: number; setting: ReturnType<typeof labelSetting>; fitted: Fitted; inkLabel: string; sub?: string; subSize: number; inkSub: string; reading?: boolean}> = ({
+const CardText: React.FC<{kind: NodeKind; art?: NodeArt; iconSize: number; inkIcon: string; color: string; seed: number; failed: number; setting: ReturnType<typeof labelSetting>; fitted: Fitted; inkLabel: string; sub?: string; subSize: number; inkSub: string; reading?: boolean}> = ({
   kind,
+  art,
   iconSize,
   inkIcon,
   color,
@@ -200,7 +203,7 @@ const CardText: React.FC<{kind: NodeKind; iconSize: number; inkIcon: string; col
     <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: GAP}}>
       {iconSize > 0 ? (
         <div style={{opacity: 1 - 0.65 * failed, filter: failed > 0.5 ? 'grayscale(1)' : undefined}}>
-          <drawing.CardIcon kind={kind} size={iconSize} color={inkIcon} boxColor={color} seed={seed} />
+          <drawing.CardIcon kind={kind} {...(art ? {art} : {})} size={iconSize} color={inkIcon} boxColor={color} seed={seed} />
         </div>
       ) : null}
       <div
@@ -276,6 +279,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
   was,
   drop,
   push,
+  art,
 }) => {
   if (appear <= 0.001) return null;
 
@@ -284,7 +288,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
   const seed = seedOf(id ?? label);
   const ink = drawing.cardInk({color, failed, energy});
   // The icon, the label and the second line stand in a column, centred in the box, `GAP` apart (see `cardText`).
-  const {fitted, subSize, icon: iconSize, setting, place: text} = nodeCardText({w: box.w, h: box.h, scale, label, sub, labelMax, kind, seed});
+  const {fitted, subSize, icon: iconSize, setting, place: text} = nodeCardText({w: box.w, h: box.h, scale, label, sub, labelMax, kind, art, seed});
   // Drawn again as another kind: the old body with its own text goes, the new one is drawn in as a box coming in is.
   const enter = theme.tempo.board?.enter.outline ?? 12;
   const redraw = was
@@ -294,7 +298,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
         color: was.color,
         // What it was is written in the ink of the colour it was drawn in.
         ink: drawing.cardInk({color: was.color, failed, energy: clamp01(glow)}),
-        set: nodeCardText({w: box.w, h: box.h, scale, label: was.label, sub: was.sub, labelMax, kind: was.kind, seed}),
+        set: nodeCardText({w: box.w, h: box.h, scale, label: was.label, sub: was.sub, labelMax, kind: was.kind, art, seed}),
         fade: 1 - easeOut(clamp01(was.elapsed / REDRAW_FADE)),
         scale: 1 - REDRAW_SHRINK * easeOut(clamp01(was.elapsed / REDRAW_FADE)),
         drawn: Math.max(0.002, easeOut(clamp01(was.elapsed / enter))),
@@ -346,11 +350,12 @@ export const NodeCard: React.FC<NodeCardProps> = ({
             seed={seed}
             text={redraw.set.place}
             kind={redraw.kind}
+            {...(art ? {art} : {})}
             emblem={redraw.set.icon > 0 ? {cx: box.w / 2, cy: redraw.set.place.top + redraw.set.icon / 2, w: redraw.set.icon, h: redraw.set.icon} : null}
             {...(activity ? {activity} : {})}
             {...(clock !== undefined ? {clock} : {})}
           >
-            <CardText kind={redraw.kind} iconSize={redraw.set.icon} inkIcon={redraw.ink.icon} color={redraw.color} seed={seed} failed={failed} setting={redraw.set.setting} fitted={redraw.set.fitted} inkLabel={redraw.ink.label} sub={redraw.sub} subSize={redraw.set.subSize} inkSub={redraw.ink.sub} />
+            <CardText kind={redraw.kind} art={art} iconSize={redraw.set.icon} inkIcon={redraw.ink.icon} color={redraw.color} seed={seed} failed={failed} setting={redraw.set.setting} fitted={redraw.set.fitted} inkLabel={redraw.ink.label} sub={redraw.sub} subSize={redraw.set.subSize} inkSub={redraw.ink.sub} />
           </drawing.CardShell>
         </div>
       ) : null}
@@ -372,16 +377,17 @@ export const NodeCard: React.FC<NodeCardProps> = ({
         seed={seed}
         text={text}
         kind={kind}
+        {...(art ? {art} : {})}
         emblem={iconSize > 0 ? {cx: box.w / 2, cy: text.top + iconSize / 2, w: iconSize, h: iconSize} : null}
         {...(activity ? {activity} : {})}
         {...(clock !== undefined ? {clock} : {})}
         {...(dial ? {dial} : {})}
       >
-        <CardText kind={kind} iconSize={iconSize} inkIcon={ink.icon} color={color} seed={seed} failed={failed} setting={setting} fitted={fitted} inkLabel={ink.label} sub={sub} subSize={subSize} inkSub={ink.sub} reading={reading} />
+        <CardText kind={kind} art={art} iconSize={iconSize} inkIcon={ink.icon} color={color} seed={seed} failed={failed} setting={setting} fitted={fitted} inkLabel={ink.label} sub={sub} subSize={subSize} inkSub={ink.sub} reading={reading} />
       </drawing.CardShell>
 
       {/* A design that draws the kind as a symbol shows it failed itself. */}
-      {failed > 0.02 && iconSize > 0 && !drawing.symbol?.(kind) ? (
+      {failed > 0.02 && iconSize > 0 && !drawing.symbol?.(kind, art) ? (
         <div
           style={{
             position: 'absolute',

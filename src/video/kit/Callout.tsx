@@ -1,6 +1,6 @@
 import React from 'react';
 import {design} from '../design';
-import type {Box} from './geometry';
+import type {Box, Point} from './geometry';
 import {seedOf} from './seed';
 
 // The sizes of a callout are plain arithmetic and live with the other text measurements.
@@ -49,4 +49,23 @@ export const Callout: React.FC<CalloutProps> = ({text, box, color, appear, maxWi
   if (appear <= 0.001) return null;
   const Note = design().Note;
   return <Note text={text} box={box} color={color} appear={appear} maxWidth={maxWidth} seed={seedOf(text)} />;
+};
+
+export type SpeechBubbleProps = {
+  /** The words it says, each as far written in as `appear` says (see `BubbleProps`). */
+  words: ReadonlyArray<{text: string; appear: number}>;
+  /** Where the layout put it (`bubbleBox`), and its tail (`bubbleTail`). */
+  box: Box;
+  tail: readonly [Point, Point, Point];
+  color: string;
+  /** 0 = absent, 1 = fully in. */
+  appear: number;
+  maxWidth: number;
+};
+
+/** A speech bubble over a box (style 2), drawn by the design of the look in use. */
+export const SpeechBubble: React.FC<SpeechBubbleProps> = ({words, box, tail, color, appear, maxWidth}) => {
+  if (appear <= 0.001) return null;
+  const Bubble = design().Bubble;
+  return <Bubble words={words} box={box} tail={tail} color={color} appear={appear} maxWidth={maxWidth} seed={seedOf(words.map((word) => word.text).join(' '))} />;
 };

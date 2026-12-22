@@ -24,7 +24,7 @@ import {SketchShell} from './Shell';
 import {symbolOf} from './symbols/kinds';
 import {SketchSubscribe} from './Subscribe';
 import {SketchWire} from './Wire';
-import {SketchArrowLabel, SketchBadge, SketchBigWord, SketchDataRows, SketchMark, SketchMessageLabel, SketchNote, SketchSequenceLabel} from './Writing';
+import {SketchArrowLabel, SketchBadge, SketchBigWord, SketchBubble, SketchDataRows, SketchMark, SketchMessageLabel, SketchNote, SketchSequenceLabel} from './Writing';
 
 /**
  * The "sketch" design: the system-design whiteboard. Everything on the board is drawn by hand with markers and
@@ -52,7 +52,7 @@ export const sketch: Design = {
   Hook: SketchHook,
   EndCard: SketchEndCard,
   CardShell: SketchShell,
-  symbol: (kind) => symbolOf(kind) !== null,
+  symbol: (kind, art) => art !== undefined || symbolOf(kind) !== null,
   CardIcon: SketchIcon,
   iconInk: sketchIconInk,
   cardInk: sketchInk,
@@ -69,6 +69,7 @@ export const sketch: Design = {
   lineLayer: () => ({}),
   entrance: sketchEntrance,
   Note: SketchNote,
+  Bubble: SketchBubble,
   BigWord: SketchBigWord,
   ArrowLabel: SketchArrowLabel,
   MessageLabel: SketchMessageLabel,

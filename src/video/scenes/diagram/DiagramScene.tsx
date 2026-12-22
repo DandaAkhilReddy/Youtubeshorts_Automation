@@ -6,14 +6,14 @@ import type {ResolvedDiagram} from '../../../core/resolve';
 import {design} from '../../design';
 import {clamp01} from '../../kit/anim';
 import {angleOn, paramAtShare, pointOn, reverseCurve, route, type Box, type Curve, type Point} from '../../kit/geometry';
-import {Callout, calloutMaxWidth, stripClear, type StripWindow} from '../../kit/Callout';
+import {Callout, SpeechBubble, calloutMaxWidth, stripClear, type StripWindow} from '../../kit/Callout';
 import {NodeCard} from '../../kit/NodeCard';
 import {seedOf} from '../../kit/seed';
 import {COLOR_HEX, theme, type Rect, dimTo} from '../../theme';
 import {alikeRows} from '../alike';
 import {cameraAt, cameraPlan, type CameraBounds, type Shot} from './camera';
 import {MoveWire} from './MoveWire';
-import {MAX_DATA_ROWS, MESSAGE_DOT_RADIUS, bigWordPlace, edgeLabelBox, edgeLabelFade, edgeLabelShown, hopLengths, layoutDiagram, messageLabelBox, messageLabelShown, noteBox} from './layout';
+import {MAX_DATA_ROWS, bigWordPlace, bubbleTail, edgeLabelBox, edgeLabelFade, edgeLabelShown, headRadius, hopLengths, layoutDiagram, messageLabelBox, messageLabelShown, nearNoteBox} from './layout';
 import {computeDiagramState, edgeKey, type Hop, type NodeState, type NoteState} from './state';
 
 export type DiagramSceneProps = {
@@ -142,9 +142,12 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
 
   const drawNote = (note: NoteState): React.ReactNode => {
     const anchor = note.near ? layout.boxes[note.near] : undefined;
-    const place = noteBox(note.text, anchor, stage);
+    const place = nearNoteBox(note, anchor, stage);
     // Only a note in the strip shares its place with the hook and the end card; one above a box does not.
     const appear = anchor ? note.appear : note.appear * stripClear(frame, stripBusy);
+    if (note.bubble && anchor) {
+      return <SpeechBubble key={note.key} words={note.bubble.words} box={place} tail={bubbleTail(place, anchor)} color={note.color} appear={appear} maxWidth={calloutMaxWidth(stage)} />;
+    }
     return <Callout key={note.key} text={note.text} box={place} color={note.color} appear={appear} maxWidth={calloutMaxWidth(stage)} />;
   };
 
@@ -187,10 +190,11 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
             <g key={packet.key} opacity={packet.opacity}>
               <drawing.Packet
                 at={(back) => pointOn(curve, Math.max(0, packet.t - back))}
-                r={MESSAGE_DOT_RADIUS}
+                r={headRadius(packet)}
                 color={packet.color}
                 {...(packet.medium ? {medium: packet.medium, hop: {from: pointOn(curve, 0), elapsed: packet.elapsed ?? 0}} : {})}
                 {...(packet.lock ? {lock: true} : {})}
+                {...(packet.cargo ? {cargo: packet.cargo} : {})}
                 {...(packet.step ? {step: packet.step} : {})}
               />
             </g>
@@ -235,6 +239,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
             {...(node.was ? {was: node.was} : {})}
             {...(node.drop ? {drop: node.drop} : {})}
             {...(node.push ? {push: pushed(node.push)} : {})}
+            {...(node.art ? {art: node.art} : {})}
           />
         );
       })}
@@ -251,8 +256,8 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
           if (!packet.label) return null;
           const curve = travelCurve(packet.from, packet.to);
           if (!curve) return null;
-          const tag = messageLabelBox(curve, packet.t, packet.label, stage);
-          const shown = packet.opacity * messageLabelShown(curve, packet.t, packet.label, stage);
+          const tag = messageLabelBox(curve, packet.t, packet.label, stage, headRadius(packet));
+          const shown = packet.opacity * messageLabelShown(curve, packet.t, packet.label, stage, headRadius(packet));
           return <drawing.MessageLabel key={packet.key} box={tag} text={packet.label} color={packet.color} opacity={shown} seed={seedOf(packet.key)} />;
         })}
       </svg>

@@ -8,7 +8,7 @@ import type {CardShellProps} from '../types';
 import {boilOf, drawn, handLoop, handPatch, hatch, type Room, type Stroke} from './hand';
 import {CLEAR, FIRST_PASS, Flicks, HIT_RING, PAD, SECOND_LIT, SECOND_PASS, UNDERLINE, Underline, WASH, WASH_REST, enterInk, keepOut, passInsets, tone} from './marker';
 import {FILL_INSET, firstWeight, shellInk} from './fill';
-import {symbolOf} from './symbols/kinds';
+import {ART_SYMBOLS, symbolOf} from './symbols/kinds';
 import {SymbolShell, symbolContext} from './symbols/Symbol';
 
 // What a shell is drawn with besides its outline lives in marker.tsx, which the symbols share without importing this.
@@ -61,7 +61,7 @@ export function shellStrokes(o: {w: number; h: number; scale: number; seed: numb
  * failed is a red scribble across it; dimmed is fainter ink. All of it is drawn inside the box.
  */
 export const SketchShell: React.FC<CardShellProps> = (props) => {
-  const symbol = symbolOf(props.kind);
+  const symbol = props.art ? ART_SYMBOLS[props.art] : symbolOf(props.kind);
   const frame = useCurrentFrame();
   const onPhoto = useOnPhoto();
   const shell = symbol && (symbol.fits?.(symbolContext(props, frame)) ?? true) ? <SymbolShell {...props} def={symbol} /> : <BoxShell {...props} />;

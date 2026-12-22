@@ -504,6 +504,13 @@ describe('changesAtStart', () => {
     {frame: 0, do: 'highlight', ids: ['lb', 'users>lb'], color: 'green'},
   ];
 
+  it('is true when a box is drawn as another thing (art, style 2), and false when it stays the same thing', () => {
+    const plugged = diagram({nodes: diagram().nodes.map((node) => (node.id === 's1' ? {...node, art: 'plug' as const} : node))});
+    expect(changesAtStart(plugged, plugged, STAGE)).toBe(false);
+    expect(changesAtStart(plugged, diagram(), STAGE)).toBe(true);
+    expect(changesAtStart(diagram(), plugged, STAGE)).toBe(true);
+  });
+
   it('is false when the scene opens as the one before it ended, whatever plays at its start or happens later', () => {
     expect(changesAtStart(before, diagram({steps: kept}), STAGE)).toBe(false);
     const busier = diagram({

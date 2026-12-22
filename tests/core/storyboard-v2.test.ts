@@ -93,6 +93,52 @@ describe('the schema of version 2', () => {
     expect(refused).toContain('"style" at the top is a field of a 3-minute Short');
   });
 
+  it('takes the speech bubble, cargo and art of style 2, which a 59-second storyboard does not', () => {
+    type Board = {scenes: Array<{visual: {nodes: Array<Record<string, unknown>>; steps: unknown[]}}>};
+    const with_ = (change: (visual: Board['scenes'][number]['visual']) => void): unknown => {
+      const board = read(FIXTURE) as Board;
+      change(board.scenes[5]!.visual);
+      return board;
+    };
+    const good = with_((visual) => {
+      visual.nodes[1]!.art = 'usbc';
+      visual.steps.push(
+        {at: 'more', do: 'note', text: 'Where is it?', bubble: 'speech', near: 'lb'},
+        {at: 'front', do: 'send', path: ['users', 'lb'], cargo: 'envelope'},
+        {at: 'name', do: 'broadcast', from: 'lb', to: ['s1', 's2'], cargo: 'slip'},
+        {at: 'talk', do: 'send', path: ['users', 'lb'], cargo: 'question', outcome: 'fail'},
+      );
+    });
+    expect(errors(checkStoryboard(storyboardV2Schema.parse(good)))).toEqual([]);
+    // Each takes the values it has, and no others.
+    const unknown = [
+      with_((visual) => (visual.nodes[1]!.art = 'book')),
+      with_((visual) => visual.steps.push({at: 'more', do: 'send', path: ['users', 'lb'], cargo: 'parcel'})),
+      with_((visual) => visual.steps.push({at: 'more', do: 'note', text: 'Where?', bubble: 'thought', near: 'lb'})),
+    ];
+    for (const board of unknown) expect(storyboardV2Schema.safeParse(board).success).toBe(false);
+    // A message has one head, and a speech bubble a box to point to: it is no big word.
+    const wrong = with_((visual) => {
+      visual.steps.push(
+        {at: 'more', do: 'send', path: ['users', 'lb'], cargo: 'envelope', lock: true},
+        {at: 'front', do: 'note', text: 'Where?', bubble: 'speech'},
+        {at: 'name', do: 'note', text: '3x', bubble: 'speech', big: true},
+      );
+    });
+    expect(errors(checkStoryboard(storyboardV2Schema.parse(wrong))).map((issue) => issue.message)).toEqual([
+      'a message travels as one thing: a locked one is drawn as a padlock, so leave "cargo" or "lock" out.',
+      'a speech bubble needs "near": the box its tail points to.',
+      'a big word is not a speech bubble: leave out "big" or "bubble".',
+    ]);
+    // Version 1 has none of it, and says whose they are.
+    const old = read('content/storyboards/load-balancing.json') as Board;
+    old.scenes[0]!.visual.nodes[0]!.art = 'plug';
+    old.scenes[0]!.visual.steps.push({at: '@start', do: 'send', path: ['users', 'lb'], cargo: 'slip'}, {at: '@start', do: 'note', text: 'Hi', bubble: 'speech', near: 'lb'});
+    expect(storyboardSchema.safeParse(old).success).toBe(false);
+    const refused = validateStoryboard(old).issues.map((issue) => issue.message).join('\n');
+    for (const field of ['"art" on a node', '"cargo" on a send or a broadcast', '"bubble" on a note']) expect(refused).toContain(`${field} is a field of a 3-minute Short`);
+  });
+
   it('takes 2 to 4 parts with a title of at most 22 characters, and 8 to 28 scenes', () => {
     const ok = (board: unknown): boolean => storyboardV2Schema.safeParse(board).success;
     const board = fixture();

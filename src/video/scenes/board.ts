@@ -30,7 +30,7 @@ import {SWEEP_FRAMES, TICK_FRAMES, WRITE_AFTER, WRITE_FRAMES} from './cards/stat
 import {bandBox, layoutCode} from './code/layout';
 import {LINE_STAGGER, spanOf} from './code/state';
 import {CAMERA, cameraAt, cameraBounds, cameraPlan, heldBox, heldPoint, type CameraBounds} from './diagram/camera';
-import {MAX_DATA_ROWS, bigWordPlace, dataRowBox, hopLengths, layoutDiagram, noteBox, type DiagramLayout} from './diagram/layout';
+import {MAX_DATA_ROWS, bigWordPlace, dataRowBox, hopLengths, layoutDiagram, nearNoteBox, noteBox, type DiagramLayout} from './diagram/layout';
 import {computeDiagramState, countValue, edgeKey, type DiagramStateOptions} from './diagram/state';
 import {boundaryX, cellCentre, layoutLog} from './log/layout';
 import {HOP_FRAMES as LOG_HOP_FRAMES} from './log/state';
@@ -409,7 +409,7 @@ function planDiagram(visual: ResolvedDiagram, context: SceneContext): Planned {
         const anchor = step.near !== undefined ? layout.boxes[step.near] : undefined;
         // A note near a box is over the stage; one without is in the strip under it.
         const note: Target = anchor
-          ? {id: `note:${step.listed ?? index}`, kind: 'note', box: noteBox(step.text, anchor, context.stage)}
+          ? {id: `note:${step.listed ?? index}`, kind: 'note', box: nearNoteBox(step, anchor, context.stage)}
           : {id: `strip:note:${step.listed ?? index}`, kind: 'strip', box: noteBox(step.text, undefined, context.stage)};
         beat('note', anchor ? [note, boxTarget(step.near!)] : [note], {...(step.color ? {color: step.color} : {}), ...(anchor ? {namesBox: true} : {})});
         break;

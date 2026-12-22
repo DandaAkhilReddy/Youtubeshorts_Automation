@@ -19,7 +19,13 @@ export type StepOrder = {n: number; reply: boolean};
  * The part of a step the order is worked out from: when it goes, the hops it makes (none for a step that sends
  * nothing), and, where the caller can tell from what the message is, whether it is a reply.
  */
-export type OrderedStep = {frame: number; hops: ReadonlyArray<readonly [string, string]>; reply?: boolean | undefined};
+export type OrderedStep = {
+  frame: number;
+  hops: ReadonlyArray<readonly [string, string]>;
+  reply?: boolean | undefined;
+  /** It takes no number (a message that travels as a thing): the hops it makes still say what a reply comes back along. */
+  unnumbered?: boolean;
+};
 
 /** The fewest messages a scene numbers. */
 export const LEAST_NUMBERED = 2;
@@ -28,22 +34,28 @@ export const LEAST_NUMBERED = 2;
 export function stepOrder(steps: readonly OrderedStep[]): Map<number, StepOrder> {
   const sending = steps.map((step, index) => ({...step, index})).filter((step) => step.hops.length > 0);
   const order = new Map<number, StepOrder>();
-  if (sending.length < LEAST_NUMBERED) return order;
+  if (sending.filter((step) => !step.unnumbered).length < LEAST_NUMBERED) return order;
   const sorted = [...sending].sort((a, b) => a.frame - b.frame || a.index - b.index);
   // Only messages that went at an earlier moment make one coming back a reply; those of the same moment go together.
   const went = new Set<string>();
   let n = 0;
   let at = Number.NaN;
+  // Whether the moment being walked has been given its number.
+  let numbered = false;
   let moment: string[] = [];
   for (const step of sorted) {
     if (step.frame !== at) {
       for (const hop of moment) went.add(hop);
       moment = [];
-      n += 1;
+      numbered = false;
       at = step.frame;
     }
-    const [from, to] = step.hops[0]!;
-    order.set(step.index, {n, reply: step.reply ?? went.has(`${to}>${from}`)});
+    if (!step.unnumbered) {
+      if (!numbered) n += 1;
+      numbered = true;
+      const [from, to] = step.hops[0]!;
+      order.set(step.index, {n, reply: step.reply ?? went.has(`${to}>${from}`)});
+    }
     for (const [a, b] of step.hops) moment.push(`${a}>${b}`);
   }
   return order;

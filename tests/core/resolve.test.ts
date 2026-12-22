@@ -4,7 +4,7 @@ import {DEFAULT_BRAND} from '../../src/core/brand';
 import {FPS, TOTAL_FRAMES} from '../../src/core/constants';
 import {LANGUAGES} from '../../src/core/languages';
 import {standingAtEnd} from '../../src/core/build';
-import {LATE_STEP_FRAMES, MOVE_LEAD, SUBSCRIBE_TAP, SUBSCRIBE_WORD, resolveStoryboard, sceneStartSeconds, type AnyResolvedScene, type ResolvedDiagram} from '../../src/core/resolve';
+import {LATE_STEP_FRAMES, MOVE_LEAD, SUBSCRIBE_TAP, SUBSCRIBE_WORD, resolveStoryboard, sceneStartSeconds, type AnyResolvedScene, type ResolvedDiagram, type ResolvedNote} from '../../src/core/resolve';
 import {buildCues, buildSrt} from '../../src/core/srt';
 import {storyboardSchema, storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
 import {estimateTiming, type VoiceTiming} from '../../src/core/timing';
@@ -179,6 +179,36 @@ describe('resolveStoryboard: style 2', () => {
     return {timing, props: resolveStoryboard(board, timing, {brand: DEFAULT_BRAND})};
   };
   const stepsOf = (scene: AnyResolvedScene) => (scene.visual as ResolvedDiagram).steps;
+
+  it('says when each word of a speech bubble is written, as the voice says it from the cue, and keeps a box its art', () => {
+    const board = short3();
+    const visual = board.scenes[5]!.visual as Extract<StoryboardV2['scenes'][number]['visual'], {type: 'diagram'}>;
+    visual.nodes[1]!.art = 'usbc';
+    visual.steps!.push(
+      {at: 'more', do: 'note', text: 'more servers: three identical copies', bubble: 'speech', near: 'lb'},
+      {at: 'more', do: 'note', text: 'Nobody says this', bubble: 'speech', near: 's1'},
+    );
+    const {timing, props} = resolve(board);
+    const scene = props.scenes[5]!;
+    expect((scene.visual as ResolvedDiagram).nodes[1]).toMatchObject({id: 'lb', art: 'usbc'});
+    const [said, unsaid] = stepsOf(scene).filter((step) => step.do === 'note') as ResolvedNote[];
+    const spoken = timing.scenes[5]!.words;
+    const cue = timing.scenes[5]!.cueTimes['more']!;
+    const after = (seconds: number) => Math.round(seconds * FPS) - scene.from - said!.frame;
+    // Each word on the frame the voice says it.
+    const heard = spoken.filter((word) => word.start >= cue - 1e-3).slice(0, 5);
+    expect(said!.words).toEqual(['more', 'servers:', 'three', 'identical', 'copies'].map((text, k) => ({text, after: after(heard[k]!.start)})));
+    expect(said!.words![0]!.after).toBe(0);
+    // A bubble the narration does not say is written evenly over the sentence that starts at its cue.
+    const offsets = unsaid!.words!.map((word) => word.after);
+    const end = after(spoken.find((word) => word.start >= cue && /[.?!]$/.test(word.text))!.end);
+    expect(offsets[0]).toBe(0);
+    expect(offsets[1]).toBeGreaterThan(0);
+    expect(offsets[2]).toBeGreaterThan(offsets[1]!);
+    expect(offsets[2]).toBeLessThan(end);
+    // Words of no other note.
+    expect(stepsOf(resolve(short3()).props.scenes[5]!).some((step) => 'words' in step)).toBe(false);
+  });
 
   it('gives a move the frames it starts early by, never more than its scene has had', () => {
     const board = short3();

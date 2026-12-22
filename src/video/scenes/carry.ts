@@ -309,7 +309,7 @@ function standing(visual: ResolvedDiagram | ResolvedRing | ResolvedLog, stage: R
           (node) =>
             there(node.appear)
               ? {
-                  is: [node.kind, node.label, node.sub, node.color],
+                  is: [node.kind, node.label, node.sub, node.color, ...(node.art ? [node.art] : [])],
                   failed: there(node.failed),
                   glow: lit(node.glow, node.glowColor),
                   dim: there(node.dim),

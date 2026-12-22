@@ -15,7 +15,7 @@
  * Everything is worked out from the box, the text in it and its seed, and moves only with the frame and what the box
  * is doing (`Activity`). Pure: colours are named (`Ink`), and the shell turns them into the look's colours.
  */
-import type {NodeKind} from '../../../../core/storyboard';
+import type {NodeArt, NodeKind} from '../../../../core/storyboard';
 import type {Box, Point} from '../../../kit/geometry';
 import {unit} from '../../../kit/seed';
 import type {Dial} from '../../../scenes/diagram/state';
@@ -625,6 +625,56 @@ const mcp: SymbolDef = {
   },
   ring: (c) => {
     const {body} = plugOf(c);
+    return {x: 0, y: body - 2, w: c.w, h: c.h - body + 2};
+  },
+};
+
+/** The blades of a power plug: how long and how wide, how far each is from the middle, and where its body starts. */
+const bladesOf = (c: SymbolContext): {long: number; wide: number; apart: number; body: number} => {
+  const room = aboveText(c, 2) - c.inset;
+  const long = clamp(Math.min(0.66 * room, 0.3 * c.w), 10, 62);
+  const wide = clamp(0.38 * long, 6, 20);
+  const apart = clamp(0.17 * c.w, wide, 0.25 * c.w);
+  return {long, wide, apart, body: c.inset + long - 2};
+};
+
+/** A power plug (`art: plug`, style 2): two blades on a body whose shoulders come in towards them. */
+const plug: SymbolDef = {
+  outline: (c, i) => {
+    const {body} = bladesOf(c);
+    const top = body + (i - c.inset);
+    const lean = Math.max(0, Math.min(c.w * 0.1, (c.h - top) * 0.18));
+    return polygonRim([
+      {x: i + lean, y: top, r: c.radius * 0.6},
+      {x: c.w - i - lean, y: top, r: c.radius * 0.6},
+      {x: c.w - i, y: top + lean * 1.4, r: c.radius * 0.6},
+      {x: c.w - i, y: c.h - i, r: c.radius * 1.3},
+      {x: i, y: c.h - i, r: c.radius * 1.3},
+      {x: i, y: top + lean * 1.4, r: c.radius * 0.6},
+    ]);
+  },
+  marks: (c) => {
+    const {wide, apart, body} = bladesOf(c);
+    const marks: Mark[] = [];
+    for (const side of [-1, 1]) {
+      const x = c.w / 2 + side * apart;
+      const [y0, y1] = [c.inset, body + 3];
+      // A blade, its corners cut at the tip, with the hole a plug's blade has near it.
+      const blade = [
+        {x: x - wide / 2, y: y1},
+        {x: x - wide / 2, y: y0 + wide * 0.4},
+        {x: x - wide * 0.2, y: y0},
+        {x: x + wide * 0.2, y: y0},
+        {x: x + wide / 2, y: y0 + wide * 0.4},
+        {x: x + wide / 2, y: y1},
+      ];
+      marks.push({kind: 'line', points: blade, closed: true, width: 0.7, fill: {ink: 'neutral', share: 0.14}, sharp: true, jitter: 0.3});
+      if (wide > 9 && y1 - y0 > wide * 1.6) marks.push({kind: 'dot', c: {x, y: y0 + wide * 0.95}, r: wide * 0.17, ink: 'box', hollow: true});
+    }
+    return marks;
+  },
+  ring: (c) => {
+    const {body} = bladesOf(c);
     return {x: 0, y: body - 2, w: c.w, h: c.h - body + 2};
   },
 };
@@ -1941,6 +1991,9 @@ export const SYMBOLS: Readonly<Partial<Record<NodeKind, SymbolDef>>> = {
 };
 
 export const symbolOf = (kind: NodeKind | null | undefined): SymbolDef | null => (kind ? (SYMBOLS[kind] ?? null) : null);
+
+/** What a box drawn as a thing of its own is (`art`, style 2), in place of its kind: the USB-C plug is MCP's symbol. */
+export const ART_SYMBOLS: Readonly<Record<NodeArt, SymbolDef>> = {plug, usbc: mcp};
 
 /**
  * The ring round a character's head, clockwise. The label is outside it, under the head, so the way it makes way

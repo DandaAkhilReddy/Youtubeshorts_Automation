@@ -3,11 +3,13 @@ import {useCurrentFrame} from 'remotion';
 import {useOnPhoto} from '../../kit/surface';
 import {clamp01, easeOut} from '../../kit/anim';
 import type {Point} from '../../kit/geometry';
-import {seedOf} from '../../kit/seed';
+import {seedOf, unit} from '../../kit/seed';
+import type {Cargo} from '../../../core/storyboard';
 import {theme} from '../../theme';
 import type {StepOrder} from '../../scenes/order';
 import type {PacketProps} from '../types';
-import {boilOf, handBlob, handRing} from './hand';
+import {handSetting} from './faces';
+import {boilOf, handBlob, handDash, handRing} from './hand';
 
 /**
  * The dashes behind a message: where each starts and ends, in radii behind its centre, and how far to the side of
@@ -18,6 +20,12 @@ const DASHES = [
   {from: 1.7, to: 3.3, side: 0.95, opacity: 0.9},
   {from: 2.2, to: 3.4, side: -0.95, opacity: 0.75},
   {from: 4.0, to: 4.8, side: 0.95, opacity: 0.45},
+];
+
+/** The dashes behind a message that travels as a thing: two short ones, within 2 radii of its head. */
+const CARGO_DASHES = [
+  {from: 1.3, to: 1.9, side: 0.55, opacity: 0.85},
+  {from: 1.4, to: 1.95, side: -0.4, opacity: 0.6},
 ];
 
 /**
@@ -56,7 +64,7 @@ function backAlong(points: ReadonlyArray<Point & {behind: number}>, distance: nu
  * three short dashes trailing beside its way, the speed lines that say which way it is going. No glow: on a
  * whiteboard, things are drawn, not lit.
  */
-export const SketchPacket: React.FC<PacketProps> = ({at, r, color, medium, hop, lock, step}) => {
+export const SketchPacket: React.FC<PacketProps> = ({at, r, color, medium, hop, lock, step, cargo}) => {
   const frame = useCurrentFrame();
   const onPhoto = useOnPhoto();
   const boil = boilOf(frame);
@@ -68,7 +76,7 @@ export const SketchPacket: React.FC<PacketProps> = ({at, r, color, medium, hop, 
   const from = behind ?? hop?.from ?? null;
   const length = from ? Math.hypot(head.x - from.x, head.y - from.y) : 0;
   const way = from && length > 0.01 ? {x: (head.x - from.x) / length, y: (head.y - from.y) / length} : {x: 0, y: 1};
-  const dashes = DASHES.map((dash, index) => {
+  const dashes = (cargo ? CARGO_DASHES : DASHES).map((dash, index) => {
     const a = backAlong(points, r * dash.from);
     const b = backAlong(points, r * dash.to);
     if (!a || !b) return null;
@@ -80,33 +88,37 @@ export const SketchPacket: React.FC<PacketProps> = ({at, r, color, medium, hop, 
         key={index}
         d={`M ${(a.x + nx).toFixed(1)} ${(a.y + ny).toFixed(1)} L ${(b.x + nx).toFixed(1)} ${(b.y + ny).toFixed(1)}`}
         stroke={color}
-        strokeWidth={Math.max(2.5, r * 0.26)}
+        strokeWidth={cargo ? CARGO_STROKE : Math.max(2.5, r * 0.26)}
         strokeLinecap="round"
         opacity={dash.opacity}
       />
     );
   });
-  // What it travels as: a padlock when it is locked; else a dot, ringed when it crosses a plain arrow.
-  // In a look that fills its pictures a message the scene numbers carries its number on a badge instead of a dot.
+  // What it travels as: a thing of its own, or a padlock when it is locked; else a dot, ringed when it crosses a
+  // plain arrow. In a look that fills its pictures a message the scene numbers carries its number on a badge instead.
   const fills = theme.fills;
-  const badge = step && fills && !lock ? step : null;
-  const body = lock ? (
+  const badge = step && fills && !lock && !cargo ? step : null;
+  const body = cargo ? (
+    <CargoHead cargo={cargo} head={head} r={r} color={color} seed={seed} boil={boil} />
+  ) : lock ? (
     <LockHead head={head} r={r} color={color} seed={seed} boil={boil} />
   ) : badge ? (
     <StepBadge head={head} r={r} step={badge} />
   ) : (
     <path d={handBlob(head, r * (medium ? 0.6 : 0.82), seed, boil)} fill={color} />
   );
+  // A thing is large enough as it is: the arrow under it says what it crosses, and it keeps to the room the layout
+  // checked, with no arcs round it and no streaks behind it.
   if (medium === 'radio') {
     return (
       <>
         {hop ? <Ripple from={hop.from} way={way} elapsed={hop.elapsed} color={color} /> : null}
-        <RadioArcs head={head} way={way} r={r} color={color} elapsed={hop?.elapsed ?? 0} />
+        {cargo ? null : <RadioArcs head={head} way={way} r={r} color={color} elapsed={hop?.elapsed ?? 0} />}
         {body}
       </>
     );
   }
-  if (medium === 'fiber') {
+  if (medium === 'fiber' && !cargo) {
     return (
       <>
         <LightStreaks points={points} color={color} />
@@ -115,13 +127,76 @@ export const SketchPacket: React.FC<PacketProps> = ({at, r, color, medium, hop, 
     );
   }
   // Over a photo a dot is carried on a halo the size of its ring, so it reads on whatever it passes over.
-  const halo = onPhoto && !lock && !badge ? <circle cx={head.x.toFixed(1)} cy={head.y.toFixed(1)} r={(r * 1.62).toFixed(2)} fill={theme.overlay.halo} opacity={theme.overlay.haloAlpha} /> : null;
+  const halo = onPhoto && !lock && !badge && !cargo ? <circle cx={head.x.toFixed(1)} cy={head.y.toFixed(1)} r={(r * 1.62).toFixed(2)} fill={theme.overlay.halo} opacity={theme.overlay.haloAlpha} /> : null;
   return (
     <>
       {dashes}
       {halo}
-      {lock || badge ? null : <path d={handRing(head, r * 1.5, {seed, boil, turns: 1.15, open: 0.16}).d} fill="none" stroke={color} strokeWidth={Math.max(2, r * 0.18)} strokeLinecap="round" opacity={0.9} />}
+      {lock || badge || cargo ? null : <path d={handRing(head, r * 1.5, {seed, boil, turns: 1.15, open: 0.16}).d} fill="none" stroke={color} strokeWidth={Math.max(2, r * 0.18)} strokeLinecap="round" opacity={0.9} />}
       {body}
+    </>
+  );
+};
+
+/**
+ * The things a message travels as (`cargo`, style 2), as shares of the head's radius `r`: an envelope, a slip of paper
+ * with a folded corner, and a round token with a question mark. Each is paper filled with the board's, outlined in the
+ * message's colour with a line `CARGO_STROKE` wide, and stays within `r` of the head.
+ */
+export const CARGO = {envelope: {w: 1.94, h: 1.36}, slip: {w: 1.44, h: 1.84, fold: 0.42}, question: {r: 0.9}} as const;
+export const CARGO_STROKE = 3.5;
+
+/** A closed outline through `points` with its sides a little bowed, differently on every boil: drawn by hand. */
+function wobbly(points: readonly Point[], seed: number, boil: number): string {
+  const f = (v: number): string => v.toFixed(1);
+  const sides = points.map((a, i) => {
+    const b = points[(i + 1) % points.length]!;
+    const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const bend = (unit(seed + 131 * boil, i) * 2 - 1) * Math.min(2, length * 0.04);
+    const control = {x: (a.x + b.x) / 2 - ((b.y - a.y) / length) * bend, y: (a.y + b.y) / 2 + ((b.x - a.x) / length) * bend};
+    return `Q ${f(control.x)} ${f(control.y)} ${f(b.x)} ${f(b.y)}`;
+  });
+  return `M ${f(points[0]!.x)} ${f(points[0]!.y)} ${sides.join(' ')} Z`;
+}
+
+const CargoHead: React.FC<{cargo: Cargo; head: Point; r: number; color: string; seed: number; boil: number}> = ({cargo, head, r, color, seed, boil}) => {
+  const line = {fill: 'none', stroke: color, strokeWidth: CARGO_STROKE, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const};
+  const paper = {...line, fill: theme.chip};
+  if (cargo === 'question') {
+    const size = r * 1.35;
+    const set = handSetting('?', size, 'latin', 800);
+    return (
+      <>
+        <path d={handBlob(head, r * CARGO.question.r, seed, boil)} {...paper} />
+        <text x={head.x.toFixed(1)} y={(head.y + set.size * 0.34).toFixed(1)} textAnchor="middle" fontFamily={set.family} fontWeight={set.weight} fontSize={set.size.toFixed(1)} fill={color}>
+          ?
+        </text>
+      </>
+    );
+  }
+  const {w, h} = CARGO[cargo];
+  const [hw, hh] = [(w * r) / 2 - CARGO_STROKE / 2, (h * r) / 2 - CARGO_STROKE / 2];
+  const [x0, x1, y0, y1] = [head.x - hw, head.x + hw, head.y - hh, head.y + hh];
+  if (cargo === 'envelope') {
+    const tip = {x: head.x, y: head.y + hh * 0.15};
+    return (
+      <>
+        <path d={wobbly([{x: x0, y: y0}, {x: x1, y: y0}, {x: x1, y: y1}, {x: x0, y: y1}], seed, boil)} {...paper} />
+        <path d={`${handDash({x: x0 + 2, y: y0 + 2}, tip, 1.5)} ${handDash(tip, {x: x1 - 2, y: y0 + 2}, 1.5)}`} {...line} />
+        <path d={`${handDash({x: x0 + 3, y: y1 - 3}, {x: head.x - hw * 0.36, y: head.y + hh * 0.05}, -1)} ${handDash({x: x1 - 3, y: y1 - 3}, {x: head.x + hw * 0.36, y: head.y + hh * 0.05}, 1)}`} {...line} strokeWidth={CARGO_STROKE * 0.7} />
+      </>
+    );
+  }
+  const fold = CARGO.slip.fold * r;
+  const rows = [0.3, 0.52, 0.74].map((share, k) => {
+    const y = y0 + (y1 - y0) * share;
+    return handDash({x: x0 + hw * 0.3, y}, {x: x1 - hw * (k === 2 ? 0.85 : 0.3), y}, 1);
+  });
+  return (
+    <>
+      <path d={wobbly([{x: x0, y: y0}, {x: x1 - fold, y: y0}, {x: x1, y: y0 + fold}, {x: x1, y: y1}, {x: x0, y: y1}], seed, boil)} {...paper} />
+      <path d={wobbly([{x: x1 - fold, y: y0}, {x: x1 - fold, y: y0 + fold}, {x: x1, y: y0 + fold}], seed + 7, boil)} {...line} strokeWidth={CARGO_STROKE * 0.7} />
+      <path d={rows.join(' ')} {...line} strokeWidth={CARGO_STROKE * 0.85} opacity={0.75} />
     </>
   );
 };

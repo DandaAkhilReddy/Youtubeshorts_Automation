@@ -6,7 +6,7 @@ import type {Box, Point} from '../../kit/geometry';
 import {unit} from '../../kit/seed';
 import {CALLOUT_CHROME, calloutFontSize, fitFontSize, textWidth} from '../../kit/text';
 import {TYPE, theme, dimTo} from '../../theme';
-import type {ArrowLabelProps, BadgeProps, BigWordProps, DataRowsProps, MarkProps, MessageLabelProps, NoteProps, SequenceLabelProps} from '../types';
+import type {ArrowLabelProps, BadgeProps, BigWordProps, BubbleProps, DataRowsProps, MarkProps, MessageLabelProps, NoteProps, SequenceLabelProps} from '../types';
 import {faceFor, handSetting, inkReach, type HandSetting} from './faces';
 import {boilOf, drawn, handDash, handHighlight, handLoop, handPatch, handRing, type Stroke} from './hand';
 
@@ -127,6 +127,71 @@ export const SketchNote: React.FC<NoteProps> = ({text, box, color, appear, maxWi
         }}
       >
         {text}
+      </div>
+    </div>
+  );
+};
+
+/** A speech bubble's tail: how its sides bow, and how far its filled foot covers the loop it grows out of. */
+const TAIL = {bend: 3, over: 7, tuck: 2} as const;
+
+/**
+ * A speech bubble on the whiteboard: a note with a tail down to the box that says it, its words written by hand one
+ * at a time as the voice says them. Each word has its place from the start, so nothing moves as they are written.
+ */
+export const SketchBubble: React.FC<BubbleProps> = ({words, box, tail, color, appear, maxWidth, seed}) => {
+  const frame = useCurrentFrame();
+  if (appear <= 0.001) return null;
+  const boil = boilOf(frame);
+  const text = words.map((word) => word.text).join(' ');
+  const size = calloutFontSize(text, maxWidth);
+  const set = handSetting(text, size, 'latin', 700, [text], Math.min(textWidth(text, size, 'latin'), box.w - CALLOUT_CHROME));
+  const ring = insideLoop(box.w, box.h, {...NOTE_LOOP, seed, boil, radius: 18});
+  const left = box.cx - box.w / 2;
+  const top = box.cy - box.h / 2;
+  // The tail grows out of the loop on the side facing its box: its fill wipes the loop between its two sides.
+  const [a, tip, b] = tail;
+  const way = tip.y > box.cy ? 1 : -1;
+  const foot = box.cy + way * (box.h / 2 - loopInset(NOTE_LOOP));
+  const from = {x: a.x, y: foot};
+  const to = {x: b.x, y: foot};
+  const under = `M ${a.x + TAIL.tuck} ${foot - way * TAIL.over} L ${a.x + TAIL.tuck} ${foot} L ${tip.x} ${tip.y} L ${b.x - TAIL.tuck} ${foot} L ${b.x - TAIL.tuck} ${foot - way * TAIL.over} Z`;
+  return (
+    <div style={{position: 'absolute', left, top, width: box.w, height: box.h, opacity: clamp01(appear * 1.6)}}>
+      <svg width={box.w} height={box.h} viewBox={`${left} ${top} ${box.w} ${box.h}`} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible'}}>
+        <g transform={`translate(${left}, ${top})`}>
+          <path d={sheet(box.w, box.h, seed, boil, 20)} fill={theme.chip} />
+          <path d={ring.d} fill="none" stroke={color} strokeWidth={NOTE_LOOP.width} strokeLinecap="round" strokeLinejoin="round" {...drawn(ring, clamp01(appear * 1.25))} />
+        </g>
+        <path d={under} fill={theme.chip} />
+        <path d={`${handDash(from, tip, -way * TAIL.bend)} ${handDash(tip, to, -way * TAIL.bend)}`} fill="none" stroke={color} strokeWidth={NOTE_LOOP.width} strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: `0 ${CALLOUT_CHROME / 2}px`,
+          fontFamily: set.family,
+          fontWeight: set.weight,
+          fontSize: set.size,
+          lineHeight: 1.15,
+          color,
+          textAlign: 'center',
+          whiteSpace: set.hand ? 'nowrap' : 'normal',
+          textWrap: 'balance',
+        }}
+      >
+        <span>
+          {words.map((word, k) => (
+            <React.Fragment key={k}>
+              {k > 0 ? ' ' : null}
+              <span style={{opacity: clamp01(word.appear)}}>{word.text}</span>
+            </React.Fragment>
+          ))}
+        </span>
       </div>
     </div>
   );

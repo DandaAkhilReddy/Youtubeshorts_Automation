@@ -5,7 +5,7 @@ import {chipBorder, chipDrop, chipEdge, chipFace, chipRadius} from '../../kit/ch
 import {StatusMark} from '../../kit/icons';
 import {calloutFontSize} from '../../kit/text';
 import {TYPE, hexToRgba, shadowColor, theme} from '../../theme';
-import type {ArrowLabelProps, BadgeProps, BigWordProps, DataRowsProps, MarkProps, MessageLabelProps, NoteProps, SequenceLabelProps} from '../types';
+import type {ArrowLabelProps, BadgeProps, BigWordProps, BubbleProps, DataRowsProps, MarkProps, MessageLabelProps, NoteProps, SequenceLabelProps} from '../types';
 
 /**
  * The small things the first design writes over the picture: chips with the look's corners, border, fill and
@@ -44,6 +44,57 @@ export const ClassicNote: React.FC<NoteProps> = ({text, box, color, appear, maxW
       }}
     >
       {text}
+    </div>
+  );
+};
+
+/** A speech bubble: the note's box with a tail to the box that says it, its words shown as they are said. */
+export const ClassicBubble: React.FC<BubbleProps> = ({words, box, tail, color, appear, maxWidth}) => {
+  if (appear <= 0.001) return null;
+  const face = chipFace(color, 0.94);
+  const text = words.map((word) => word.text).join(' ');
+  const left = box.cx - box.w / 2;
+  const top = box.cy - box.h / 2;
+  const border = chipBorder(2.5);
+  const [a, tip, b] = tail;
+  const way = tip.y > box.cy ? 1 : -1;
+  const foot = box.cy + way * (box.h / 2 - border);
+  return (
+    <div style={{position: 'absolute', left, top, width: box.w, height: box.h, opacity: clamp01(appear)}}>
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderRadius: chipRadius(16),
+          background: face.fill,
+          border: `${border}px solid ${chipEdge(color)}`,
+          color: face.text,
+          fontFamily: theme.fontLatin,
+          fontWeight: 700,
+          fontSize: calloutFontSize(text, maxWidth),
+          lineHeight: 1.15,
+          boxSizing: 'border-box',
+          textAlign: 'center',
+          textWrap: 'balance',
+          boxShadow: chipDrop() ?? `0 10px 30px ${shadowColor(0.5)}, 0 0 26px ${hexToRgba(color, 0.25 * theme.glow)}`,
+        }}
+      >
+        <span>
+          {words.map((word, k) => (
+            <React.Fragment key={k}>
+              {k > 0 ? ' ' : null}
+              <span style={{opacity: clamp01(word.appear)}}>{word.text}</span>
+            </React.Fragment>
+          ))}
+        </span>
+      </div>
+      <svg width={box.w} height={box.h} viewBox={`${left} ${top} ${box.w} ${box.h}`} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible'}}>
+        <path d={`M ${a.x} ${foot} L ${tip.x} ${tip.y} L ${b.x} ${foot} Z`} fill={face.fill} />
+        <path d={`M ${a.x} ${foot + (way * border) / 2} L ${tip.x} ${tip.y} L ${b.x} ${foot + (way * border) / 2}`} fill="none" stroke={chipEdge(color)} strokeWidth={border} strokeLinejoin="round" />
+      </svg>
     </div>
   );
 };

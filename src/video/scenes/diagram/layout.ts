@@ -4,7 +4,7 @@ import {CARD, MARK, fitCardText, sharedLabelSize} from '../../kit/card';
 import {ROUTE_PAD, leavesVertically, onCircle, pointOn, route, type Box, type Curve, type Point, type RouteStyle} from '../../kit/geometry';
 import {cssEase} from '../../kit/anim';
 import {calloutFontSize, calloutMaxWidth, calloutWidth, textWidth} from '../../kit/text';
-import {TYPE, calloutCentre, type Rect} from '../../theme';
+import {HEADER, TYPE, calloutCentre, type Rect} from '../../theme';
 
 export type DiagramLayout = {
   boxes: Record<string, Box>;
@@ -292,6 +292,12 @@ export function messageLabelY(curve: Curve, y: number): number {
 
 /** Radius of the dot a message travels as. */
 export const MESSAGE_DOT_RADIUS = 13;
+/** Radius of the head of a message that travels as a thing (`cargo`, style 2): about 64 px across. */
+export const CARGO_RADIUS = 32;
+/** How far the head of a message reaches from its middle: a thing is larger than a dot, and its label rides further off. */
+export const headRadius = (message: {cargo?: unknown}): number => (message.cargo === undefined ? MESSAGE_DOT_RADIUS : CARGO_RADIUS);
+/** The room a message that travels as a thing takes with its head at `head`, a little inside its corners. */
+export const cargoBox = (head: Point): Box => ({cx: head.x, cy: head.y, w: 2 * CARGO_RADIUS - 6, h: 2 * CARGO_RADIUS - 12});
 /** How much wider than its text the label of a travelling message is, and how far from the centre of its dot it rides. */
 const MESSAGE_LABEL_PAD = 28;
 export const MESSAGE_LABEL_OFFSET = 28;
@@ -306,20 +312,24 @@ export const MESSAGE_LABEL_OFFSET = 28;
  * one edge of the stage to the other, the side with room where it arrives, because
  * a label held back by the edge of the stage there would sit on the arrowhead.
  */
-function messageLabelSide(curve: Curve, width: number, stage: Rect): 1 | -1 {
-  const reach = MESSAGE_LABEL_OFFSET + width;
+function messageLabelSide(curve: Curve, width: number, stage: Rect, offset: number): 1 | -1 {
+  const reach = offset + width;
   const xs = [0, 0.5, 1].map((t) => pointOn(curve, t).x);
   const hasRoom = (side: 1 | -1): boolean => xs.every((x) => (side > 0 ? x + reach <= stage.x + stage.width : x - reach >= stage.x));
   const roomier: 1 | -1 = curve.p1.x > stage.x + stage.width / 2 ? -1 : 1;
   return hasRoom(roomier) || !hasRoom(-roomier as 1 | -1) ? roomier : (-roomier as 1 | -1);
 }
 
-/** The label of a message that is at `t` along `curve`: beside its dot, and inside the stage. */
-export function messageLabelBox(curve: Curve, t: number, label: string, stage: Rect): Box {
+/** How far from the middle of a head `radius` in size its label rides. */
+const labelOffset = (radius: number): number => MESSAGE_LABEL_OFFSET + Math.max(0, radius - MESSAGE_DOT_RADIUS);
+
+/** The label of a message that is at `t` along `curve`: beside its head, `radius` in size, and inside the stage. */
+export function messageLabelBox(curve: Curve, t: number, label: string, stage: Rect, radius: number = MESSAGE_DOT_RADIUS): Box {
   const head = pointOn(curve, t);
+  const offset = labelOffset(radius);
   const w = textWidth(label, TYPE.technical, 'mono') + MESSAGE_LABEL_PAD;
-  const side = messageLabelSide(curve, w, stage);
-  const cx = Math.min(Math.max(head.x + side * (w / 2 + MESSAGE_LABEL_OFFSET), stage.x + w / 2), stage.x + stage.width - w / 2);
+  const side = messageLabelSide(curve, w, stage, offset);
+  const cx = Math.min(Math.max(head.x + side * (w / 2 + offset), stage.x + w / 2), stage.x + stage.width - w / 2);
   return {cx, cy: messageLabelY(curve, head.y), w, h: 2 * MESSAGE_LABEL_HALF};
 }
 
@@ -329,11 +339,11 @@ export function messageLabelBox(curve: Curve, t: number, label: string, stage: R
  * off: held back by the edge of the stage, it would sit on its own dot. So it is
  * left out there, and comes in as the dot makes room for it.
  */
-export function messageLabelShown(curve: Curve, t: number, label: string, stage: Rect): number {
-  const box = messageLabelBox(curve, t, label, stage);
-  // From the centre of the dot to the near edge of the label: the full offset, unless the stage held the label back.
+export function messageLabelShown(curve: Curve, t: number, label: string, stage: Rect, radius: number = MESSAGE_DOT_RADIUS): number {
+  const box = messageLabelBox(curve, t, label, stage, radius);
+  // From the centre of the head to the near edge of the label: the full offset, unless the stage held the label back.
   const clear = Math.abs(box.cx - pointOn(curve, t).x) - box.w / 2;
-  return Math.min(1, Math.max(0, (clear - MESSAGE_DOT_RADIUS) / (MESSAGE_LABEL_OFFSET - MESSAGE_DOT_RADIUS)));
+  return Math.min(1, Math.max(0, (clear - radius) / (labelOffset(radius) - radius)));
 }
 
 /** The label an arrow carries at its middle. */
@@ -430,6 +440,53 @@ export function noteBox(text: string, anchor: Box | undefined, stage: Rect): Box
     return {cx: strip.x, cy: strip.y, w, h};
   }
   return {cx: Math.min(Math.max(anchor.cx, stage.x + w / 2), stage.x + stage.width - w / 2), cy: anchor.cy - anchor.h / 2 - NOTE_LIFT, w, h};
+}
+
+/**
+ * How far from its box a speech bubble is centred, further than a note so that its tail has room, and how much lower it
+ * is than a note: together they let it stand between two rows of a picture.
+ */
+const BUBBLE_LIFT = 54;
+const BUBBLE_TIGHT = 10;
+/**
+ * The tail of a speech bubble: half the width of its foot, how far above its box its tip stops, how short it may be,
+ * how far to the side of the middle of the box it points (as a share of the box's width, clear of an arrow into the
+ * middle of its top edge), and how far further to that side its foot is.
+ */
+const BUBBLE_TAIL = {half: 13, gap: 4, least: 8, aside: 0.28, lean: 12} as const;
+
+/**
+ * A speech bubble about its box (`bubble`, style 2): as wide as a note and a little lower, and further above its box to
+ * leave room for its tail. Over a box near the header it stays under the header, with a shorter tail, and under a box
+ * too high even for that.
+ */
+export function bubbleBox(text: string, anchor: Box, stage: Rect): Box {
+  const note = noteBox(text, anchor, stage);
+  const h = note.h - BUBBLE_TIGHT;
+  const top = anchor.cy - anchor.h / 2;
+  const above = Math.max(top - BUBBLE_LIFT, HEADER.y + HEADER.height - 3 + h / 2);
+  return {...note, h, cy: above + h / 2 + BUBBLE_TAIL.gap + BUBBLE_TAIL.least <= top ? above : anchor.cy + anchor.h / 2 + BUBBLE_LIFT};
+}
+
+/** The note about a box as it is drawn: a speech bubble, or a plain note. */
+export const nearNoteBox = (note: {text: string; bubble?: unknown}, anchor: Box | undefined, stage: Rect): Box =>
+  note.bubble !== undefined && anchor ? bubbleBox(note.text, anchor, stage) : noteBox(note.text, anchor, stage);
+
+/**
+ * The tail of a speech bubble to its box: the two ends of its foot on the edge of the bubble that faces the box (its
+ * foot, or its top under a box), and its tip between them, just clear of the box. It points to one side of the box, the
+ * side the bubble is pulled towards, or the left.
+ */
+export function bubbleTail(bubble: Box, anchor: Box): readonly [Point, Point, Point] {
+  const side = anchor.cx < bubble.cx - 0.5 ? 1 : -1;
+  const reach = Math.max(0, bubble.w / 2 - 36);
+  const within = (x: number): number => Math.min(bubble.cx + reach, Math.max(bubble.cx - reach, x));
+  const tip = anchor.cx + side * BUBBLE_TAIL.aside * anchor.w;
+  const foot = within(tip + side * BUBBLE_TAIL.lean);
+  // Down from a bubble above its box, up from one under it.
+  const way = bubble.cy < anchor.cy ? 1 : -1;
+  const edge = bubble.cy + (way * bubble.h) / 2;
+  return [{x: foot - BUBBLE_TAIL.half, y: edge}, {x: tip, y: anchor.cy - way * (anchor.h / 2 + BUBBLE_TAIL.gap)}, {x: foot + BUBBLE_TAIL.half, y: edge}];
 }
 
 /** A big word ("style 2"): the sizes it is written between, and the room kept clear of the stage's sides. */

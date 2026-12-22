@@ -1,5 +1,5 @@
 import React from 'react';
-import type {NodeKind} from '../../core/storyboard';
+import type {NodeArt, NodeKind} from '../../core/storyboard';
 
 /**
  * Line icons on a 48x48 grid. Every icon is stroke-only so it takes the node's
@@ -261,6 +261,31 @@ export const KindIcon: React.FC<{kind: NodeKind; size: number; color: string; st
     style={{display: 'block', overflow: 'visible'}}
   >
     {ICONS[kind]}
+  </svg>
+);
+
+/** The things a box may be drawn as in place of its kind (`art`, style 2), on the same 48 grid: a power plug, a USB-C plug. */
+const ART_ICONS: Record<NodeArt, React.ReactNode> = {
+  plug: (
+    <>
+      <path d="M18 5v11M30 5v11" />
+      <rect x="11" y="16" width="26" height="18" rx="5" />
+      <path d="M24 34v9" />
+    </>
+  ),
+  usbc: (
+    <>
+      <rect x="13" y="7" width="22" height="11" rx="5.5" />
+      <path d="M19 12.5h10" />
+      <rect x="10" y="20" width="28" height="15" rx="4" />
+      <path d="M24 35v8" />
+    </>
+  ),
+};
+
+export const ArtIcon: React.FC<{art: NodeArt; size: number; color: string; strokeWidth?: number}> = ({art, size, color, strokeWidth = 3}) => (
+  <svg width={size} height={size} viewBox="0 0 48 48" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" style={{display: 'block', overflow: 'visible'}}>
+    {ART_ICONS[art]}
   </svg>
 );
 

@@ -6,11 +6,11 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {afterEach, describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {DEFAULT_BRAND, TEMPLATE_IDS} from '../../src/core/brand';
-import type {ColorName} from '../../src/core/storyboard';
+import {CARGOES, type Cargo, type ColorName, type NodeArt} from '../../src/core/storyboard';
 import {DESIGNS, design} from '../../src/video/design';
-import {labelSetting} from '../../src/video/kit/NodeCard';
+import {NodeCard, labelSetting} from '../../src/video/kit/NodeCard';
 import {pop} from '../../src/video/kit/anim';
 import {entrance} from '../../src/video/kit/entrance';
 import {canDraw, textWidth} from '../../src/video/kit/text';
@@ -18,6 +18,9 @@ import {TEMPLATES} from '../../src/video/templates';
 import {midnight} from '../../src/video/templates/midnight';
 import {labelInk, labelSurfaces, mix} from '../../src/video/templates/surfaces';
 import {COLOR_HEX, accentColor, applyTemplate, borderStrength, cardFill, shadowColor, theme} from '../../src/video/theme';
+
+// A card drawn on the board asks which frame it is at; none of these is drawn in a video.
+vi.mock('remotion', async (importOriginal) => ({...(await importOriginal<typeof import('remotion')>()), useCurrentFrame: () => 0}));
 
 afterEach(() => applyTemplate(DEFAULT_BRAND.template));
 
@@ -290,6 +293,7 @@ describe('designs', () => {
     'entrance',
     'Note',
     'BigWord',
+    'Bubble',
     'ArrowLabel',
     'MessageLabel',
     'SequenceLabel',
@@ -312,6 +316,36 @@ describe('designs', () => {
       const drawing = DESIGNS[TEMPLATES[id].design];
       expect(drawing, id).toBeDefined();
       for (const piece of PIECES) expect(typeof drawing[piece], `${id}.${piece}`).toBe('function');
+    }
+  });
+
+  it('draws a speech bubble, a message\'s cargo and a box\'s art in every look', () => {
+    for (const id of TEMPLATE_IDS) {
+      applyTemplate(id);
+      const drawing = design();
+      // A bubble lays every word out, those not said yet out of sight.
+      const words = [
+        {text: 'Where', appear: 1},
+        {text: 'now?', appear: 0},
+      ];
+      const tail = [{x: 430, y: 633}, {x: 410, y: 650}, {x: 456, y: 633}] as const;
+      const bubble = renderToStaticMarkup(React.createElement(drawing.Bubble, {words, box: {cx: 540, cy: 600, w: 300, h: 66}, tail, maxWidth: 856, color: '#ffaa00', appear: 1, seed: 1}));
+      for (const word of words) expect(bubble, id).toContain(word.text);
+      expect(bubble, id).toMatch(/opacity:0[;"]/);
+      // A message that travels as a thing is drawn as it, not as the dot, each thing its own way.
+      const packet = (cargo?: Cargo): string =>
+        renderToStaticMarkup(React.createElement('svg', null, React.createElement(drawing.Packet, {at: (back: number) => ({x: 500 - 100 * back, y: 500}), r: cargo ? 32 : 13, color: '#ffaa00', ...(cargo ? {cargo} : {})})));
+      expect(new Set([packet(), ...CARGOES.map((cargo) => packet(cargo))]).size, id).toBe(1 + CARGOES.length);
+      // Over a radio link or a fiber it is still just the thing, which keeps to the room the layout checked: no arcs.
+      const over = (medium: 'radio' | 'fiber', at = (back: number) => ({x: 500 - 100 * back, y: 500})): string =>
+        renderToStaticMarkup(React.createElement('svg', null, React.createElement(drawing.Packet, {at, r: 32, color: '#ffaa00', cargo: 'slip', medium, hop: {from: {x: 0, y: 500}, elapsed: 100}})));
+      const still = renderToStaticMarkup(React.createElement('svg', null, React.createElement(drawing.Packet, {at: () => ({x: 500, y: 500}), r: 32, color: '#ffaa00', cargo: 'slip'})));
+      expect([packet('slip'), still], id).toContain(over('radio'));
+      expect(over('fiber'), id).toBe(packet('slip'));
+      // A box with art shows that in place of its kind's picture.
+      const card = (art?: NodeArt): string =>
+        renderToStaticMarkup(React.createElement(NodeCard, {box: {cx: 150, cy: 100, w: 300, h: 190}, id: 'a', scale: 1, kind: 'server', label: 'Phone', color: '#ffaa00', appear: 1, ...(art ? {art} : {})}));
+      expect(new Set([card(), card('plug'), card('usbc')]).size, id).toBe(3);
     }
   });
 

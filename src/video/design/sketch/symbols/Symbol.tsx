@@ -197,7 +197,7 @@ export const SymbolShell: React.FC<CardShellProps & {def: SymbolDef}> = (props) 
   const c = symbolContext(props, frame);
   // The clip's id is drawn from the box itself, never from where it sits in the page: a frame is drawn the same in a
   // Short, a lesson and a contact sheet. Two boxes that share it are the same box drawn on the same boil, clipped alike.
-  const clipId = `symbol-${props.kind ?? 'none'}-${seed}-${Math.round(w)}x${Math.round(h)}-${c.boil}`;
+  const clipId = `symbol-${props.art ? `art-${props.art}` : (props.kind ?? 'none')}-${seed}-${Math.round(w)}x${Math.round(h)}-${c.boil}`;
   const {boil, border} = c;
   const shown = clamp01(appear);
   const down = clamp01(failed);

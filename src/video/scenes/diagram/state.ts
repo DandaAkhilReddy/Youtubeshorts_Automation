@@ -7,8 +7,8 @@
  * lets any frame be drawn without having drawn the ones before it.
  */
 import {keyOf, namedBy, withEnds} from '../../../core/build';
-import {countFigure, type Counting, type Reading, type ResolvedDiagram} from '../../../core/resolve';
-import {HARDWARE_KINDS, type ColorName, type Medium, type NodeKind, type StampType} from '../../../core/storyboard';
+import {countFigure, type BubbleWord, type Counting, type Reading, type ResolvedDiagram} from '../../../core/resolve';
+import {HARDWARE_KINDS, type Cargo, type ColorName, type Medium, type NodeArt, type NodeKind, type StampType} from '../../../core/storyboard';
 import {bell, clamp01, cssEase, easeIn, easeInOut, easeOut, pop, popAt, ramp, shake, swell} from '../../kit/anim';
 import {STEADY_TEMPO, type Tempo} from '../../templates';
 import {againstArrow, pathHops, stepOrder, type StepOrder} from '../order';
@@ -34,6 +34,10 @@ export const LATE_RESERVE = EXIT_FRAMES + 2;
 const ENTRANCE_STAGGER = 3;
 /** How long a note stays up. */
 const NOTE_FRAMES = 84;
+/** A speech bubble stays at least this long after its last word is written. */
+const BUBBLE_HOLD = 36;
+/** How many frames a word of a speech bubble takes to be written in. */
+export const BUBBLE_WORD_FRAMES = 4;
 /** A big word (`big`): how long it takes to pop in, how long it is up before it leaves (1.2 s), and how long it takes to go. */
 export const BIG_WORD_FRAMES = {pop: 6, hold: 36, leave: 8} as const;
 const FADE = 8;
@@ -124,6 +128,8 @@ export type NodeState = {
   drop?: DropState;
   /** While a plug seats into it (`plug`, style 2): pushed `px` along the way the arrow `edge` comes in at its `end`. */
   push?: {edge: string; end: 'from' | 'to'; px: number};
+  /** Drawn as this in place of its kind's symbol (`art`, style 2). Left out otherwise. */
+  art?: NodeArt;
 };
 
 /** What a box is doing at a frame (see `Activity` in design/types.ts), with the id of the box at the other end of it. */
@@ -188,6 +194,8 @@ export type PacketState = {
   elapsed?: number;
   /** It travels locked: drawn as a padlock. Left out otherwise. */
   lock?: true;
+  /** It travels as this thing, in place of a dot (`cargo`, style 2). Left out otherwise. */
+  cargo?: Cargo;
   /** Its place in the order the messages of the scene go (order.ts), for a numbered badge; left out where the scene numbers none. */
   step?: StepOrder;
 };
@@ -200,6 +208,8 @@ export type NoteState = {
   appear: number;
   /** A big word over the dimmed picture: how large it is drawn now; `appear` is how much of it there is. */
   big?: {scale: number};
+  /** A speech bubble (`bubble`, style 2): its words, each as far written in as the voice has come to it, 0 to 1. */
+  bubble?: {words: Array<{text: string; appear: number}>};
 };
 
 /** How large a big word is drawn `elapsed` frames after its cue: up from 0.6, a little past its size, and back to it. */
@@ -567,13 +577,15 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
   const readings = new Map<string, {count: Reading; frame: number; color: string | null}>();
   /** The latest change of kind of each box (on a board it is drawn again): what it was until then. */
   const redraws = new Map<string, {kind: NodeKind; label: string; sub: string | undefined; color: string; frame: number}>();
-  const notes: Array<{key: string; text: string; color: string; near: string | undefined; start: number; end: number; big?: true}> = [];
+  const notes: Array<{key: string; text: string; color: string; near: string | undefined; start: number; end: number; big?: true; words?: BubbleWord[]}> = [];
   const packets: PacketState[] = [];
   // A message is a reply by what it is: it goes against the way its first arrow was drawn, in whatever scene it goes.
   const order = stepOrder(
     visual.steps.map((step) => {
       const hops = step.do === 'send' ? pathHops(step.path) : step.do === 'broadcast' ? step.to.map((to) => [step.from, to] as const) : [];
-      return {frame: step.frame, hops, reply: hops[0] ? againstArrow(hops[0], visual.edges ?? []) : undefined};
+      // A message that travels as a thing carries no number: those that travel as dots are numbered without a gap.
+      const thing = (step.do === 'send' || step.do === 'broadcast') && step.cargo !== undefined;
+      return {frame: step.frame, hops, reply: hops[0] ? againstArrow(hops[0], visual.edges ?? []) : undefined, ...(thing ? {unnumbered: true} : {})};
     }),
   );
   const edgeActivity = new Map<string, {strength: number; color: string}>();
@@ -595,6 +607,7 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     outcome: 'ok' | 'fail' | undefined,
     isLast: boolean,
     lock: boolean,
+    cargo: Cargo | undefined,
   ): void => {
     for (let hop = 0; hop < path.length - 1; hop++) {
       const from = path[hop]!;
@@ -627,6 +640,7 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
           opacity: shown * (lost ? 1 - clamp01((raw - 0.75) * 4) : 1),
           ...(medium ? {medium, elapsed: frame - hopStart} : {}),
           ...(lock ? {lock: true as const} : {}),
+          ...(cargo ? {cargo} : {}),
           ...(order.has(stepIndex) ? {step: order.get(stepIndex)!} : {}),
         });
       }
@@ -740,10 +754,13 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
         // A big word takes the place only of a big word, and a note only of a note: each has a place of its own.
         const big = 'big' in s && s.big === true;
         for (const note of notes) if ((note.big === true) === big) note.end = Math.min(note.end, s.frame);
+        // A speech bubble says its words as the voice does, and stays until they have been read.
+        const words = !big && s.near !== undefined && s.bubble !== undefined ? (s.words ?? s.text.split(' ').map((text) => ({text, after: 0}))) : undefined;
+        const stays = words ? Math.max(NOTE_FRAMES, ...words.map((word) => word.after + BUBBLE_HOLD)) : NOTE_FRAMES;
         notes.push(
           big
             ? {key: `note-${stepIndex}`, text: s.text, color: hex(s.color, theme.text), near: undefined, start: s.frame, end: s.frame + BIG_WORD_FRAMES.hold, big: true}
-            : {key: `note-${stepIndex}`, text: s.text, color: hex(s.color, COLOR_HEX.amber), near: s.near, start: s.frame, end: s.frame + NOTE_FRAMES},
+            : {key: `note-${stepIndex}`, text: s.text, color: hex(s.color, COLOR_HEX.amber), near: s.near, start: s.frame, end: s.frame + stays, ...(words ? {words} : {})},
         );
         break;
       }
@@ -754,14 +771,14 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
         const gap = burstGapOf(s.frame, s.path.length - 1, count);
         const way = wayOf(s.frame, s.path, count, gap);
         for (let k = 0; k < count; k++) {
-          fly(stepIndex, k, s.path, s.frame + k * gap, way, color, s.label, s.outcome, k === count - 1, s.lock === true);
+          fly(stepIndex, k, s.path, s.frame + k * gap, way, color, s.label, s.outcome, k === count - 1, s.lock === true, s.cargo);
         }
         break;
       }
       case 'broadcast': {
         const source = visual.nodes[nodeIndex.get(s.from) ?? 0];
         const color = hex(s.color, source ? COLOR_HEX[source.color ?? KIND_COLOR[source.kind]] : COLOR_HEX.cyan);
-        s.to.forEach((target, k) => fly(stepIndex, k, [s.from, target], s.frame, wayOf(s.frame, [s.from, target], 1, 0), color, k === 0 ? s.label : undefined, s.outcome, true, s.lock === true));
+        s.to.forEach((target, k) => fly(stepIndex, k, [s.from, target], s.frame, wayOf(s.frame, [s.from, target], 1, 0), color, k === 0 ? s.label : undefined, s.outcome, true, s.lock === true, s.cargo));
         // Every broadcast message carries the label, but it is drawn once to keep the frame calm.
         break;
       }
@@ -867,6 +884,7 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
       ...(redrawn ? {was: {kind: redrawn.kind, label: redrawn.label, sub: redrawn.sub, color: redrawn.color, elapsed: frame - redrawn.frame}} : {}),
       ...(falling ? {drop: falling} : {}),
       ...(push ? {push} : {}),
+      ...(node.art !== undefined ? {art: node.art} : {}),
     };
   });
 
@@ -956,7 +974,11 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
   const noteStates: NoteState[] = notes
     .map((note): NoteState => {
       const said = {key: note.key, text: note.text, color: note.color, near: note.near};
-      if (!note.big) return {...said, appear: pop(frame, note.start) * (1 - easeOut(ramp(frame, note.end, FADE)))};
+      if (!note.big) {
+        const up = {...said, appear: pop(frame, note.start) * (1 - easeOut(ramp(frame, note.end, FADE)))};
+        if (!note.words) return up;
+        return {...up, bubble: {words: note.words.map((word) => ({text: word.text, appear: clamp01((frame - note.start - word.after + 1) / BUBBLE_WORD_FRAMES)}))}};
+      }
       const leaving = ramp(frame, note.end, BIG_WORD_FRAMES.leave);
       return {
         ...said,

@@ -24,7 +24,7 @@ import {RX_LINES_MOST} from '../../core/written';
 import {easeInOut, easeOut, ramp} from '../kit/anim';
 import type {Box} from '../kit/geometry';
 import {textWidth} from '../kit/text';
-import {DATA_ROW_OFFSET, DATA_ROW_PITCH, MAX_DATA_ROWS, layoutDiagram, noteBox, storedRows} from '../scenes/diagram/layout';
+import {DATA_ROW_OFFSET, DATA_ROW_PITCH, MAX_DATA_ROWS, layoutDiagram, nearNoteBox, storedRows} from '../scenes/diagram/layout';
 import {STAGE_WITH_CAST, STRIP_REACH, TYPE, calloutCentre, type Rect} from '../theme';
 import {subscribeBox} from './Subscribe';
 
@@ -341,7 +341,7 @@ export function sceneTop(scene: Pick<AnyResolvedScene, 'visual'>, stage: Rect): 
       if (step.do !== 'note' || step.near === undefined) return [];
       const anchor = layout.boxes[step.near];
       if (!anchor) return [];
-      const box = noteBox(step.text, anchor, stage);
+      const box = nearNoteBox(step, anchor, stage);
       return [box.cy - box.h / 2];
     }),
   ];

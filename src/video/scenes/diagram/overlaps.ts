@@ -11,6 +11,7 @@
  * Pure: no React.
  */
 import type {ResolvedDiagram} from '../../../core/resolve';
+import type {Cargo} from '../../../core/storyboard';
 import {badgeBox, cardSwell, markShown, markSize} from '../../kit/card';
 import {angleOn, arrowHeadCorners, distanceToSegment, pointOn, reverseCurve, route, segmentDistance, type Box, type Curve, type Point} from '../../kit/geometry';
 import type {Rect} from '../../theme';
@@ -19,14 +20,17 @@ import {
   ARROW_HEAD,
   MAX_DATA_ROWS,
   arrowHeadShown,
+  bubbleTail,
+  cargoBox,
   dataRowBox,
   edgeLabelBox,
   edgeLabelShown,
   groupTitleBox,
   groupTitleInk,
+  headRadius,
   messageLabelBox,
   messageLabelShown,
-  noteBox,
+  nearNoteBox,
   type DiagramLayout,
   hopLengths,
 } from './layout';
@@ -44,7 +48,8 @@ export type Covered =
   | {kind: 'mark'; id: string; type: MarkType; held: boolean}
   | {kind: 'arrow label'; from: string; to: string; text: string}
   | {kind: 'group title'; id: string; text: string}
-  | {kind: 'note'; near: string; text: string}
+  /** A note about a box; `bubble` when it is a speech bubble (style 2). */
+  | {kind: 'note'; near: string; text: string; bubble?: true}
   | {kind: 'message label'; step: number; text: string};
 
 /**
@@ -95,7 +100,12 @@ export type Overlap =
     }
   /** A note about a box, over the head of an arrow, or over the start of one that has no head there. */
   | {kind: 'note over arrow'; step: number; edge: number; part: 'head' | 'start'}
-  | {kind: 'note over'; step: number; covered: Covered};
+  | {kind: 'note over'; step: number; covered: Covered}
+  /**
+   * A message that travels as a thing (`cargo`, style 2), on its way over or under something: a box it does not leave
+   * or reach, or something on one, a label, a title or a note.
+   */
+  | {kind: 'cargo'; step: number; cargo: Cargo; from: string; to: string; covered: Covered};
 
 /** Pairs the layout alone puts on top of each other. Whether they are ever on screen together is for the replay to find. */
 export type Clashes = {
@@ -257,6 +267,33 @@ function segmentToBox(a: Point, b: Point, box: Box): number {
   ];
   return Math.min(...corners.map((p, index) => segmentDistance(a, b, p, corners[(index + 1) % 4]!)));
 }
+
+/** Whether the tail of a speech bubble, the two ends of its foot and its tip between them, runs over a box by more than a touch. */
+export function tailOver([a, tip, b]: readonly [Point, Point, Point], box: Box): boolean {
+  const core = {cx: box.cx, cy: box.cy, w: Math.max(0, box.w - 2 * TOUCH), h: Math.max(0, box.h - 2 * TOUCH)};
+  return segmentToBox(a, tip, core) === 0 || segmentToBox(tip, b, core) === 0 || insideConvex({x: core.cx, y: core.cy}, [a, tip, b]);
+}
+
+/** Whether the sides of a speech bubble's tail cross any of the ink of the arrowhead with these corners, point first. */
+function tailOverHead([a, tip, b]: readonly [Point, Point, Point], corners: readonly [Point, Point, Point]): boolean {
+  const ink = headInk(corners);
+  return inkDistance(a, tip, ink) <= 0 || inkDistance(tip, b, ink) <= 0;
+}
+
+/** Whether a point is on a speech bubble's tail. */
+const onTail = (tail: readonly [Point, Point, Point], p: Point): boolean =>
+  insideConvex(p, tail) || distanceToSegment(p, tail[0], tail[1]) <= LINE_HALF || distanceToSegment(p, tail[1], tail[2]) <= LINE_HALF;
+
+/** The box the tail of a speech bubble takes: between its foot and its tip. */
+const tailBox = ([a, tip, b]: readonly [Point, Point, Point]): Box => {
+  const xs = [a.x, tip.x, b.x];
+  const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
+  return {cx: (x0 + x1) / 2, cy: (a.y + tip.y) / 2, w: x1 - x0, h: Math.abs(tip.y - a.y)};
+};
+
+/** Whether something is on one of these cards: the card itself, its badge, a row stored under it or its mark. */
+const onCardOf = (covered: Covered, ids: readonly string[]): boolean =>
+  (covered.kind === 'box' || covered.kind === 'badge' || covered.kind === 'row' || covered.kind === 'mark') && ids.includes(covered.id);
 
 /** Where the strokes of the arrowhead with these corners, point first, end at the furthest (`HEAD_STROKE_END`). */
 export function headStrokeEnds([tip, left, right]: readonly [Point, Point, Point]): [Point, Point] {
@@ -599,24 +636,50 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes, t
       const anchor = note.near === undefined ? undefined : layout.boxes[note.near];
       if (note.near === undefined || !anchor || note.appear < THERE) continue;
       const step = Number(note.key.slice('note-'.length));
-      const box = noteBox(note.text, anchor, stage);
+      const box = nearNoteBox(note, anchor, stage);
+      // A speech bubble's tail reaches down to its box, so it can cross what the bubble itself clears.
+      const tail = note.bubble ? bubbleTail(box, anchor) : null;
       heads.forEach((triangles, index) => {
         if (!arrowThere.has(keyOf(index))) return;
-        if (triangles.some((corners) => noteOverHead(box, corners))) report(`note ${step} arrow ${index}`, {kind: 'note over arrow', step, edge: index, part: 'head'});
-        else if (!edges[index]!.both && starts[index]!.some((point) => inside(point, box))) report(`note ${step} arrow ${index}`, {kind: 'note over arrow', step, edge: index, part: 'start'});
+        if (triangles.some((corners) => noteOverHead(box, corners) || (tail !== null && tailOverHead(tail, corners)))) {
+          report(`note ${step} arrow ${index}`, {kind: 'note over arrow', step, edge: index, part: 'head'});
+        } else if (!edges[index]!.both && starts[index]!.some((point) => inside(point, box) || (tail !== null && onTail(tail, point)))) {
+          report(`note ${step} arrow ${index}`, {kind: 'note over arrow', step, edge: index, part: 'start'});
+        }
       });
-      for (const thing of things) if (overlap(box, thing.box)) report(`note ${step} ${nameOf(thing.covered)}`, {kind: 'note over', step, covered: thing.covered});
-      notes.push({covered: {kind: 'note', near: note.near, text: note.text}, box});
+      for (const thing of things) {
+        const tailed = tail !== null && !(thing.covered.kind === 'box' && thing.covered.id === note.near) && tailOver(tail, thing.box);
+        if (tailed || overlap(box, thing.box)) report(`note ${step} ${nameOf(thing.covered)}`, {kind: 'note over', step, covered: thing.covered});
+      }
+      const covered: Covered = {kind: 'note', near: note.near, text: note.text, ...(tail ? {bubble: true as const} : {})};
+      notes.push({covered, box}, ...(tail ? [{covered, box: tailBox(tail)}] : []));
     }
     things.push(...notes);
+
+    // A message that travels as a thing is as large as a small box: it meets what a dot slips past. It sets off from
+    // under its own box and lands under the other, so what is on those two is not in its way.
+    const cargos = state.packets.flatMap((packet) => {
+      const curve = packet.cargo ? travel(packet.from, packet.to) : null;
+      if (!packet.cargo || !curve || packet.opacity < THERE) return [];
+      return [{step: Number(packet.key.split('-')[0]), cargo: packet.cargo, from: packet.from, to: packet.to, box: cargoBox(pointOn(curve, packet.t))}];
+    });
+    const crossed = (cargo: (typeof cargos)[number], covered: Covered): void =>
+      report(`cargo ${cargo.step} ${nameOf(covered)}`, {kind: 'cargo', step: cargo.step, cargo: cargo.cargo, from: cargo.from, to: cargo.to, covered});
+    for (const cargo of cargos) {
+      for (const thing of things) if (!onCardOf(thing.covered, [cargo.from, cargo.to]) && overlap(cargo.box, thing.box)) crossed(cargo, thing.covered);
+    }
 
     const labels = state.packets.flatMap((packet) => {
       if (!packet.label) return [];
       const curve = travel(packet.from, packet.to);
-      if (!curve || packet.opacity * messageLabelShown(curve, packet.t, packet.label, stage) < THERE) return [];
+      if (!curve || packet.opacity * messageLabelShown(curve, packet.t, packet.label, stage, headRadius(packet)) < THERE) return [];
       // A packet's key starts with the index of its step.
-      return [{step: Number(packet.key.split('-')[0]), text: packet.label, from: packet.from, to: packet.to, box: messageLabelBox(curve, packet.t, packet.label, stage)}];
+      return [{step: Number(packet.key.split('-')[0]), text: packet.label, from: packet.from, to: packet.to, box: messageLabelBox(curve, packet.t, packet.label, stage, headRadius(packet))}];
     });
+    // A message label rides over the things of other messages.
+    for (const cargo of cargos) {
+      for (const label of labels) if (label.step !== cargo.step && overlap(label.box, cargo.box)) crossed(cargo, {kind: 'message label', step: label.step, text: label.text});
+    }
     for (const label of labels) {
       const cover = (covered: Covered): void => report(`label ${label.step} ${nameOf(covered)}`, {kind: 'label', step: label.step, label: label.text, from: label.from, to: label.to, covered});
       for (const thing of things) {

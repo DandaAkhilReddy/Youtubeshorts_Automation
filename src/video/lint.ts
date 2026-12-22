@@ -33,7 +33,7 @@ import {
   type ResolvedSequence,
   type ResolvedVisual,
 } from '../core/resolve';
-import type {AnyStoryboard, SequenceVisual} from '../core/storyboard';
+import type {AnyStoryboard, Cargo, SequenceVisual} from '../core/storyboard';
 import {estimateTiming, type PacingOf, type VoiceTiming} from '../core/timing';
 import type {Issue} from '../core/validate';
 import {CASE_FRAMES, CLEAR, QUESTION_SIZE, RX_LINE_SIZE, caseDimAt, caseNoteAt, casePlan, caseZoomAt, paperReach, sceneBottom, sceneTop, stripNotesFrom, stripsWritten, zoomedY} from './chrome/caseNote';
@@ -45,7 +45,7 @@ import {CARDS, CARDS_LEAST, layoutCards} from './scenes/cards/layout';
 import {NEAR_ENOUGH, sameBox, sameIcons, samePicture, sameTextSize} from './scenes/carry';
 import {CODE, layoutCode} from './scenes/code/layout';
 import {CAMERA, cameraAt, cameraBounds, cameraPlan, cameraWindow, fitScale, focusOf, shownShare} from './scenes/diagram/camera';
-import {BIG_WORD, bigWordPlace, dataRowBox, edgeLabelBox, groupTitleBox, groupTitleWidth, hopLengths, layoutDiagram, nodeTexts, noteBox, storedRoom, type DiagramLayout} from './scenes/diagram/layout';
+import {BIG_WORD, CARGO_RADIUS, bigWordPlace, dataRowBox, edgeLabelBox, groupTitleBox, groupTitleWidth, hopLengths, layoutDiagram, nearNoteBox, nodeTexts, noteBox, storedRoom, type DiagramLayout} from './scenes/diagram/layout';
 import {DROP, SNAP, moveFrames} from './scenes/diagram/moves';
 import {
   SWELL_CAUSES,
@@ -286,9 +286,9 @@ function lintDiagram(visual: ResolvedDiagram, layout: DiagramLayout, stage: Rect
     }
     if (step.do === 'note' && step.near !== undefined) {
       const anchor = layout.boxes[step.near];
-      const note = anchor ? noteBox(step.text, anchor, stage) : null;
+      const note = anchor ? nearNoteBox(step, anchor, stage) : null;
       if (note && note.cy - note.h / 2 < HEADER_BOTTOM) {
-        add('warning', stepPath, `the note near ${quote(step.near)} reaches into the header: there is no room for a note above ${quote(step.near)}. ${NOTE_ADVICE}`);
+        add('warning', stepPath, `${noteName(step.near, step.bubble !== undefined)} reaches into the header: there is no room for ${step.bubble ? 'a speech bubble' : 'a note'} above ${quote(step.near)}. ${noteAdvice(step.bubble !== undefined)}`);
       }
     }
     if (step.do === 'store') {
@@ -307,6 +307,14 @@ function lintDiagram(visual: ResolvedDiagram, layout: DiagramLayout, stage: Rect
 const listedAt = (visual: ResolvedDiagram, step: ResolvedDiagram['steps'][number]): number => step.listed ?? visual.steps.indexOf(step);
 
 const NOTE_ADVICE = 'Leave out "near", so that the note goes in the strip under the diagram. If it has to stay by a box, pick one with nothing in the space above it: no arrowhead, label, title, badge or stored row.';
+const BUBBLE_ADVICE =
+  'Say it from a box with nothing above it, such as one at the top of the picture: no arrow, label, title, badge or stored row there. Or leave out "bubble" and "near", so that it is a note in the strip under the diagram.';
+/** What a note about a box is called, and what to do when it is in the way. */
+const noteName = (near: string, bubble: boolean): string => (bubble ? `the speech bubble by ${quote(near)}` : `the note near ${quote(near)}`);
+const noteAdvice = (bubble: boolean): string => (bubble ? BUBBLE_ADVICE : NOTE_ADVICE);
+
+/** What a message that travels as a thing is called (`cargo`). */
+const CARGO_NAMES: Readonly<Record<Cargo, string>> = {envelope: 'envelope', slip: 'slip', question: 'question mark'};
 
 /**
  * Something found by playing a scene: where, what, and what to do about it. The lint adds in which languages.
@@ -363,7 +371,7 @@ const coveredName = (covered: Covered): string => {
     case 'group title':
       return `the title of the group ${quote(covered.text)}`;
     case 'note':
-      return `the note ${quote(covered.text)} near ${quote(covered.near)}`;
+      return covered.bubble ? `the speech bubble ${quote(covered.text)} by ${quote(covered.near)}` : `the note ${quote(covered.text)} near ${quote(covered.near)}`;
     case 'message label':
       return `the message label ${quote(covered.text)}`;
   }
@@ -390,7 +398,9 @@ const coveredAdvice = (covered: Covered, from: string, to: string, circle: boole
     case 'group title':
       return 'Send the message without a label, or shorten the title.';
     case 'note':
-      return 'Leave out "near", so that the note goes in the strip under the diagram, or send the message without a label.';
+      return covered.bubble
+        ? 'Leave out "bubble" and "near", so that it is a note in the strip under the diagram, or send the message without a label.'
+        : 'Leave out "near", so that the note goes in the strip under the diagram, or send the message without a label.';
     case 'message label':
       return 'Label only one of the two messages, or send them from different cues.';
   }
@@ -649,13 +659,25 @@ function describeOverlaps(overlaps: readonly Overlap[], visual: ResolvedDiagram,
         if (!step || step.do !== 'note' || step.near === undefined) break;
         const edge = edges[found.edge]!;
         const arrow = edge.from === step.near ? `it and ${quote(edge.to)}` : edge.to === step.near ? `it and ${quote(edge.from)}` : ends(found.edge);
-        findings.push({path: stepPath(found.step), fact: `the note near ${quote(step.near)} is drawn over the ${found.part} of the arrow between ${arrow}`, advice: NOTE_ADVICE});
+        findings.push({path: stepPath(found.step), fact: `${noteName(step.near, step.bubble !== undefined)} is drawn over the ${found.part} of the arrow between ${arrow}`, advice: noteAdvice(step.bubble !== undefined)});
         break;
       }
       case 'note over': {
         const step = visual.steps[found.step];
         if (!step || step.do !== 'note' || step.near === undefined) break;
-        findings.push({path: stepPath(found.step), fact: `the note near ${quote(step.near)} is drawn over ${coveredName(found.covered)}`, advice: NOTE_ADVICE});
+        findings.push({path: stepPath(found.step), fact: `${noteName(step.near, step.bubble !== undefined)} is drawn over ${coveredName(found.covered)}`, advice: noteAdvice(step.bubble !== undefined)});
+        break;
+      }
+      case 'cargo': {
+        const thing = CARGO_NAMES[found.cargo];
+        findings.push({
+          path: stepPath(found.step),
+          fact: `the ${thing} travelling from ${quote(found.from)} to ${quote(found.to)} meets ${coveredName(found.covered)}`,
+          advice:
+            found.covered.kind === 'arrow label'
+              ? 'Label the arrow or send the thing along it, not both.'
+              : `A thing is ${2 * CARGO_RADIUS} px across and needs a clear way: send this message as a dot (leave out "cargo"), or along an arrow with nothing beside it.`,
+        });
         break;
       }
     }

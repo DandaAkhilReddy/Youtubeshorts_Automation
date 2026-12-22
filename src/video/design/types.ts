@@ -13,7 +13,7 @@ import type {Language} from '../../core/languages';
 import type {PhotoPlacement} from '../../core/photo';
 import type {PhotoAmbient} from '../../core/storyboard';
 import type {CaptionPage, SubscribeSize} from '../../core/resolve';
-import type {Medium, NodeKind} from '../../core/storyboard';
+import type {Cargo, Medium, NodeArt, NodeKind} from '../../core/storyboard';
 import type {CaseNoteLayout, CaseNoteState} from '../chrome/caseNote';
 import type {EndCardProps} from '../chrome/EndCard';
 import type {HeaderProps} from '../chrome/Header';
@@ -82,6 +82,8 @@ export type CardShellProps = CardState & {
    * or left out for a block that is no kind of thing (the block of a lane without an icon).
    */
   kind?: NodeKind | null;
+  /** What the box is drawn as instead of its kind (`art`, style 2): a design draws that in place of the kind's symbol. */
+  art?: NodeArt;
   /** The square NodeCard keeps for the icon above the label, in the box's own coordinates; null when there is none. */
   emblem?: Box | null;
   /** What the box is doing (`IDLE` when left out). */
@@ -114,6 +116,8 @@ export type CardInk = {label: string; sub: string; icon: string};
 
 export type CardIconProps = {
   kind: NodeKind;
+  /** Drawn in place of the kind's icon (`art`, style 2). */
+  art?: NodeArt;
   /** The square the icon may fill, in px. */
   size: number;
   /** The ink colour from `cardInk`. */
@@ -170,6 +174,11 @@ export type PacketProps = {
   /** It travels locked: its head is a padlock, whatever it crosses. Everything of it stays within 2 radii of its head. */
   lock?: boolean;
   /**
+   * It travels as this thing (`cargo`, style 2): `r` is then `CARGO_RADIUS`, and the thing stays within `r` of its head,
+   * so that it covers no more than the layout checked.
+   */
+  cargo?: Cargo;
+  /**
    * Its place in the order the messages of its scene go (scenes/order.ts): a design may write the number on its head,
    * within 2 radii of it, as a reply in a colour of its own. Left out where the scene numbers none.
    */
@@ -218,6 +227,20 @@ export type NoteProps = {
   text: string;
   /** Where it goes (`noteBox`). A text too long for one line even at the smallest size wraps, as wide as `maxWidth`. */
   box: Box;
+  maxWidth: number;
+  color: string;
+  /** 0 = absent, 1 = fully in. */
+  appear: number;
+  seed: number;
+};
+
+/** A speech bubble (`bubble`, style 2): a note with a tail down to the box that says it. */
+export type BubbleProps = {
+  /** The words it says, each written in as far as `appear` says (0 to 1): the ones to come are left out of sight. */
+  words: ReadonlyArray<{text: string; appear: number}>;
+  /** Where it goes (`bubbleBox`), and its tail (`bubbleTail`): the two ends of its foot on the box's foot, and its tip. */
+  box: Box;
+  tail: readonly [Point, Point, Point];
   maxWidth: number;
   color: string;
   /** 0 = absent, 1 = fully in. */
@@ -595,13 +618,13 @@ export type Design = {
    * a laptop): its shell then draws the whole thing in the box the layout gave it, emblem and failed state
    * included, `CardIcon` draws nothing in the icon's square and NodeCard adds no cross of its own. Left out: none.
    */
-  symbol?: (kind: NodeKind) => boolean;
+  symbol?: (kind: NodeKind, art?: NodeArt) => boolean;
   CardIcon: React.FC<CardIconProps>;
   /**
    * The box all the ink `CardIcon` draws reaches, on every frame, for an icon of `kind` in a square `size` px wide
    * drawn with `seed`, in the square's own coordinates: what a shell keeps clear of. Without it, the whole square.
    */
-  iconInk?: (kind: NodeKind, size: number, seed: number) => Box;
+  iconInk?: (kind: NodeKind, size: number, seed: number, art?: NodeArt) => Box;
   cardInk: (state: {color: string; failed: number; energy: number}) => CardInk;
 
   /** An arrow of a diagram. SVG: it is drawn inside a <g>. */
@@ -633,6 +656,8 @@ export type Design = {
   entrance: (appear: number) => Entrance;
 
   Note: React.FC<NoteProps>;
+  /** A speech bubble over a box (style 2). */
+  Bubble: React.FC<BubbleProps>;
   BigWord: React.FC<BigWordProps>;
   ArrowLabel: React.FC<ArrowLabelProps>;
   MessageLabel: React.FC<MessageLabelProps>;

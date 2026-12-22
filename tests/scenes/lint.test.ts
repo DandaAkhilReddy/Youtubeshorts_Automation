@@ -14,7 +14,7 @@ import {badgeBox, fitCardText} from '../../src/video/kit/card';
 import {angleOn, arrowHeadCorners, distanceToSegment, route, segmentDistance, type Point} from '../../src/video/kit/geometry';
 import {unit} from '../../src/video/kit/seed';
 import {CAST_STAGE_ROWS, HEADER_BOTTOM, lintStoryboard} from '../../src/video/lint';
-import {ARROW_HEAD, layoutDiagram, noteBox} from '../../src/video/scenes/diagram/layout';
+import {ARROW_HEAD, bubbleBox, bubbleTail, layoutDiagram, noteBox} from '../../src/video/scenes/diagram/layout';
 import {HEAD_REACH, headInk, headStrokeEnds, inkDistance} from '../../src/video/scenes/diagram/overlaps';
 import {computeDiagramState} from '../../src/video/scenes/diagram/state';
 import {TEMPLATES} from '../../src/video/templates';
@@ -1786,5 +1786,62 @@ describe('lintStoryboard: the moves ("style 2")', () => {
     expect(saidOf(withSteps(2, [move('orders', 'snap', ['db>chat'])]), MOVE_SAID)).toEqual([expect.stringMatching(/^warning scenes\[2\]\.visual\.steps\[\d+\]: the message crosses "chat>db" while it is snapped/)]);
     // Mended by a plug before the message sets off, nothing is crossed.
     expect(saidOf(withSteps(2, [move('@5%', 'snap', ['chat>db']), move('orders', 'plug', ['chat>db'])]), MOVE_SAID)).toEqual([]);
+  });
+});
+
+describe('lintStoryboard: speech bubbles and cargo ("style 2")', () => {
+  const bubble = (at: string, near: string): unknown => ({at, do: 'note', near, text: 'Where is order 42?', bubble: 'speech'});
+  /** What the layout check says about a picture put in the third scene of video 1, whose cues it takes. */
+  const inScene2 = (visual: unknown): string[] => {
+    const board = mcpShort();
+    const changed = storyboardV2Schema.parse({...board, scenes: board.scenes.map((each, k) => (k === 2 ? {...each, visual} : each))});
+    return lintStoryboard(changed, {stage: STAGE_WITH_CAST})
+      .filter((issue) => issue.message.includes('travelling'))
+      .map((issue) => `${issue.level} ${issue.path}: ${issue.message}`);
+  };
+  const box = (id: string) => ({id, kind: 'server', label: id.toUpperCase()});
+
+  it('has nothing to say about a bubble with room over its box, and says what one without it is drawn over', () => {
+    // The customer is at the top of the picture: the bubble stands over it.
+    expect(saidOf(withSteps(1, [bubble('where', 'customer')]), /speech bubble/)).toEqual([]);
+    // The files are in the bottom row, under the chat app, which their bubble would cover.
+    expect(saidOf(withSteps(1, [bubble('fortytwo', 'files')]), /speech bubble/)).toEqual([expect.stringMatching(/^warning scenes\[1\]\.visual\.steps\[\d+\]: the speech bubble by "files" is drawn over the box "chat"/)]);
+  });
+
+  it('stands a bubble over its box, on a shorter tail where the header is near, or under a box too high even for that', () => {
+    const ceiling = HEADER.y + HEADER.height - 3;
+    const at = (top: number) => {
+      const anchor = {cx: 540, cy: top + 75, w: 300, h: 150};
+      const drawn = bubbleBox('Hello', anchor, STAGE);
+      const [left, tip, right] = bubbleTail(drawn, anchor);
+      return {top: drawn.cy - drawn.h / 2, over: drawn.cy < anchor.cy, tail: Math.abs(left.y - tip.y), foot: right.x - left.x, clear: Math.abs(tip.y - anchor.cy) - anchor.h / 2};
+    };
+    const low = at(600);
+    expect(low).toMatchObject({over: true, foot: expect.closeTo(26, 6), clear: 4});
+    expect(low.tail).toBeGreaterThan(14);
+    // Close under the header, it keeps below it and its tail is shorter.
+    const near = at(ceiling + 80);
+    expect(near).toMatchObject({top: ceiling, over: true, clear: 4});
+    expect(near.tail).toBeGreaterThanOrEqual(8);
+    expect(near.tail).toBeLessThan(low.tail);
+    // Higher still, it goes under its box, its tail up to it.
+    const high = at(ceiling + 60);
+    expect(high).toMatchObject({over: false, clear: 4, tail: low.tail});
+  });
+
+  it('says what a thing meets on its way that a dot slips past', () => {
+    const pair = {type: 'diagram', rows: [['you'], ['app']], nodes: [box('you'), box('app')], edges: [{from: 'you', to: 'app', label: 'gRPC'}]};
+    const send = (cargo?: string) => [{at: 'you', do: 'send', path: ['you', 'app'], ...(cargo ? {cargo} : {})}];
+    expect(inScene2({...pair, steps: send()})).toEqual([]);
+    expect(inScene2({...pair, steps: send('envelope')})).toEqual([
+      'warning scenes[2].visual.steps[0]: the envelope travelling from "you" to "app" meets the arrow label "gRPC" between "you" and "app". Label the arrow or send the thing along it, not both.',
+    ]);
+    // Crossing another message, it meets that one's label.
+    const cross = {type: 'diagram', rows: [['a', 'b'], ['c', 'd']], nodes: ['a', 'b', 'c', 'd'].map(box), edges: [{from: 'a', to: 'd'}, {from: 'b', to: 'c'}]};
+    const both = [
+      {at: 'you', do: 'send', path: ['a', 'd'], label: 'order 42?'},
+      {at: 'you', do: 'send', path: ['b', 'c'], cargo: 'envelope'},
+    ];
+    expect(inScene2({...cross, steps: both})).toEqual([expect.stringMatching(/^warning scenes\[2\]\.visual\.steps\[1\]: the envelope travelling from "b" to "c" meets the message label "order 42\?"\. A thing is 64 px across/)]);
   });
 });

@@ -18,7 +18,7 @@ import {ClassicKeyLabel, ClassicTally} from './Ring';
 import {ClassicFailMark, ClassicSequenceArrow} from './SequenceArrow';
 import {ClassicIcon, ClassicShell, classicInk} from './Shell';
 import {ClassicWire} from './Wire';
-import {ClassicArrowLabel, ClassicBadge, ClassicBigWord, ClassicDataRows, ClassicMark, ClassicMessageLabel, ClassicNote, ClassicSequenceLabel} from './Writing';
+import {ClassicArrowLabel, ClassicBadge, ClassicBigWord, ClassicBubble, ClassicDataRows, ClassicMark, ClassicMessageLabel, ClassicNote, ClassicSequenceLabel} from './Writing';
 
 /**
  * The first design, and what every other design starts from: a design only
@@ -46,6 +46,7 @@ export const classic: Design = {
   lineLayer: () => ({}),
   entrance,
   Note: ClassicNote,
+  Bubble: ClassicBubble,
   BigWord: ClassicBigWord,
   ArrowLabel: ClassicArrowLabel,
   MessageLabel: ClassicMessageLabel,

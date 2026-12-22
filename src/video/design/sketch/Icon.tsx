@@ -1,6 +1,6 @@
 import React from 'react';
 import {useCurrentFrame} from 'remotion';
-import type {NodeKind} from '../../../core/storyboard';
+import type {NodeArt, NodeKind} from '../../../core/storyboard';
 import type {Box} from '../../kit/geometry';
 import {ICON_LINES, KindIcon} from '../../kit/icons';
 import {unit} from '../../kit/seed';
@@ -34,9 +34,10 @@ const SOFT_EDGE = 1;
  * square's own coordinates: its lines (`ICON_LINES`) as wide as each pass draws them, the faint pass where it sits on
  * each boil, the whole set turned as far as it is askew, and the soft edge of the strokes.
  */
-export function sketchIconInk(kind: NodeKind, size: number, seed: number): Box {
-  // A kind drawn as a symbol has no icon in the square: the symbol draws what it shows there itself.
-  if (symbolOf(kind)) return {cx: size / 2, cy: size / 2, w: 0, h: 0};
+export function sketchIconInk(kind: NodeKind, size: number, seed: number, art?: NodeArt): Box {
+  // A kind drawn as a symbol has no icon in the square: the symbol draws what it shows there itself. So does a box drawn
+  // as a thing of its own (`art`).
+  if (art !== undefined || symbolOf(kind)) return {cx: size / 2, cy: size / 2, w: 0, h: 0};
   const lines = ICON_LINES[kind];
   const k = size / 48;
   const middle = size / 2;
@@ -64,10 +65,10 @@ export function sketchIconInk(kind: NodeKind, size: number, seed: number): Box {
  * off it, the whole set a few degrees askew. The second pass boils with the outline, so the icon is as alive as
  * the box around it without being redrawn into something else.
  */
-export const SketchIcon: React.FC<CardIconProps> = ({kind, size, color, seed}) => {
+export const SketchIcon: React.FC<CardIconProps> = ({kind, art, size, color, seed}) => {
   const frame = useCurrentFrame();
   // The square is kept, so that the label stands where it always did; the symbol fills it (symbols/kinds.ts).
-  if (symbolOf(kind)) return <div style={{width: size, height: size}} />;
+  if (art !== undefined || symbolOf(kind)) return <div style={{width: size, height: size}} />;
   const {tilt, dx, dy} = iconPose(size, seed, boilOf(frame));
   return (
     <div style={{position: 'relative', width: size, height: size, transform: `rotate(${tilt.toFixed(2)}deg)`}}>

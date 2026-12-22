@@ -302,6 +302,12 @@ function checkDiagram(visual: DiagramVisual | DiagramVisualV2, path: string, add
   const checkNode = (id: string, p: string): void => {
     if (!nodeSet.has(id)) add('error', p, `"${id}" is not a node in this diagram`);
   };
+  /** A message has one head: a locked one is a padlock, so it cannot be a thing as well. */
+  const checkHead = (message: object, p: string): void => {
+    if ('cargo' in message && message.cargo !== undefined && 'lock' in message && message.lock === true) {
+      add('error', p, 'a message travels as one thing: a locked one is drawn as a padlock, so leave "cargo" or "lock" out.');
+    }
+  };
 
   (visual.steps ?? []).forEach((s, i) => {
     const p = `${path}.steps[${i}]`;
@@ -314,6 +320,7 @@ function checkDiagram(visual: DiagramVisual | DiagramVisualV2, path: string, add
         s.ids.forEach((ref) => checkRef(ref, p));
         break;
       case 'send':
+        checkHead(s, p);
         s.path.forEach((id) => checkNode(id, p));
         for (let k = 1; k < s.path.length; k++) {
           const a = s.path[k - 1]!;
@@ -324,6 +331,7 @@ function checkDiagram(visual: DiagramVisual | DiagramVisualV2, path: string, add
         }
         break;
       case 'broadcast':
+        checkHead(s, p);
         checkNode(s.from, p);
         for (const target of s.to) {
           checkNode(target, p);
@@ -384,6 +392,10 @@ function checkDiagram(visual: DiagramVisual | DiagramVisualV2, path: string, add
         if ('big' in s && s.big === true) {
           if (s.near !== undefined) add('error', p, 'a big word is written in the middle of the stage, not near a box: leave out "near".');
           if (s.text.length > BIG_WORD_CHARS) add('error', `${p}.text`, `a big word is a keyword or a number of at most ${BIG_WORD_CHARS} characters ("${s.text}" is ${s.text.length}).`);
+        }
+        if ('bubble' in s && s.bubble !== undefined) {
+          if ('big' in s && s.big === true) add('error', p, 'a big word is not a speech bubble: leave out "big" or "bubble".');
+          else if (s.near === undefined) add('error', p, 'a speech bubble needs "near": the box its tail points to.');
         }
         break;
       case 'zoom':
@@ -2466,7 +2478,18 @@ function checkShort3Narration(
 }
 
 /** The fields of a diagram that only a 3-minute Short has, and what each goes on; and the steps only its diagram has. */
-const SHORT3_FIELDS: Readonly<Record<string, string>> = {medium: 'on an arrow', lock: 'on a send or a broadcast', shake: 'on a send, a fail, a stamp or a snap', big: 'on a note', hookWritten: 'at the top', hookKey: 'at the top', style: 'at the top'};
+const SHORT3_FIELDS: Readonly<Record<string, string>> = {
+  medium: 'on an arrow',
+  art: 'on a node',
+  lock: 'on a send or a broadcast',
+  cargo: 'on a send or a broadcast',
+  shake: 'on a send, a fail, a stamp or a snap',
+  big: 'on a note',
+  bubble: 'on a note',
+  hookWritten: 'at the top',
+  hookKey: 'at the top',
+  style: 'at the top',
+};
 const SHORT3_STEPS: readonly string[] = ['count', 'stamp', 'zoom', 'drop', 'snap', 'plug'];
 
 /**

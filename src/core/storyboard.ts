@@ -442,6 +442,7 @@ export type Visual = z.infer<typeof visualSchema>;
 export type VisualType = Visual['type'];
 export type DiagramVisual = z.infer<typeof diagramVisualSchema>;
 export type DiagramNode = z.infer<typeof diagramNodeSchema>;
+export type DiagramNodeV2 = z.infer<typeof diagramNodeV2Schema>;
 export type DiagramEdge = z.infer<typeof diagramEdgeSchema>;
 export type DiagramGroup = z.infer<typeof diagramGroupSchema>;
 export type DiagramStep = z.infer<typeof diagramStepSchema>;
@@ -521,6 +522,17 @@ export type Medium = (typeof MEDIA)[number];
  */
 export const diagramEdgeV2Schema = diagramEdgeSchema.extend({medium: z.enum(MEDIA).optional()});
 
+/** What a box of a 3-minute Short's diagram may be drawn as, in place of its kind's symbol ("style 2"): a power plug, a USB-C plug. */
+export const NODE_ART = ['plug', 'usbc'] as const;
+export type NodeArt = (typeof NODE_ART)[number];
+
+/** A box of a 3-minute Short's diagram: the box of version 1, which may be drawn as a thing of its own. */
+export const diagramNodeV2Schema = z.strictObject({
+  ...diagramNodeSchema.shape,
+  /** Drawn as this instead of its kind's symbol ("style 2"). */
+  art: z.enum(NODE_ART).optional(),
+});
+
 /** A message of a 3-minute Short's diagram may travel locked. */
 const locked = {
   /** The message travels locked (encrypted): its head is drawn as a padlock, whatever it crosses. */
@@ -535,9 +547,17 @@ const shaken = {
   shake: z.boolean().optional(),
 };
 
-/** A message of a 3-minute Short: as in version 1, and it may travel locked, and jolt the board as it lands. */
-export const sendStepV2Schema = step('send', {...sendShape, ...locked, ...shaken});
-export const broadcastStepV2Schema = step('broadcast', {...broadcastShape, ...locked});
+/** What a message of a 3-minute Short's diagram may travel as, instead of a dot ("style 2"). */
+export const CARGOES = ['envelope', 'slip', 'question'] as const;
+export type Cargo = (typeof CARGOES)[number];
+const carried = {
+  /** The message's head is this thing, about 64 px across, in place of the dot, and it takes no step number. */
+  cargo: z.enum(CARGOES).optional(),
+};
+
+/** A message of a 3-minute Short: as in version 1, and it may travel locked or as a thing, and jolt the board as it lands. */
+export const sendStepV2Schema = step('send', {...sendShape, ...locked, ...carried, ...shaken});
+export const broadcastStepV2Schema = step('broadcast', {...broadcastShape, ...locked, ...carried});
 
 /** What a stamp leaves by a box: a tick, a cross, a closed padlock or an open one; "none" takes it off. */
 export const STAMPS = ['ok', 'fail', 'locked', 'unlocked', 'none'] as const;
@@ -557,10 +577,11 @@ export const failStepV2Schema = step('fail', {...failShape, ...shaken});
 export const BIG_WORD_CHARS = 14;
 
 /**
- * A note of a 3-minute Short: the note of version 1, or a big word ("style 2"), which is written large in the middle of
- * the stage over the picture dimmed under it, pops in, and leaves a second later: a keyword or a number.
+ * A note of a 3-minute Short: the note of version 1, a big word ("style 2"), which is written large in the middle of
+ * the stage over the picture dimmed under it, pops in, and leaves a second later: a keyword or a number; or a speech
+ * bubble ("style 2") with a tail to the box "near" names, its words written as the voice says them.
  */
-export const noteStepV2Schema = step('note', {...noteShape, big: z.boolean().optional()});
+export const noteStepV2Schema = step('note', {...noteShape, big: z.boolean().optional(), bubble: z.enum(['speech']).optional()});
 
 /**
  * The camera of a 3-minute Short's diagram ("style 2"): from its cue it pushes in to the named things (boxes, groups or
@@ -615,6 +636,7 @@ export const diagramStepV2Schema = z.discriminatedUnion('do', [
  */
 export const diagramVisualV2Schema = z.strictObject({
   ...diagramVisualSchema.shape,
+  nodes: z.array(diagramNodeV2Schema).min(1).max(14),
   edges: z.array(diagramEdgeV2Schema).max(20).optional(),
   /**
    * Whether the picture is built as it is explained: nothing is on the stage until a step names it (a `show`, a
