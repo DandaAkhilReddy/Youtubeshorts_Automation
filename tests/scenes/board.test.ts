@@ -107,3 +107,33 @@ describe('planBoard', () => {
     }
   });
 });
+
+describe('planBoard with the camera pushed in (style 2)', () => {
+  it("follows a message's head where the camera draws it", () => {
+    const written = JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8'));
+    const answer = written.scenes.findIndex((scene: {id: string}) => scene.id === 'answer');
+    written.scenes[answer].visual.steps.unshift({at: 'finds', do: 'zoom', ids: ['db']});
+    const storyboard = storyboardV2Schema.parse(written);
+    const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en', 0.9), {brand: {...DEFAULT_BRAND, template: 'sketch', cast: {design: 'placeholder'}}, episode: 1});
+    const zoomed = planBoard(props, {stage: STAGE_WITH_CAST, lane: CAST_LANE, tempo: theme.tempo});
+    const plain = boards.find(({topic}) => topic === 'what-is-mcp')!.plan;
+    // The first message of the scene, from the server to the database, comes while the camera is on the database.
+    const sent = (plan: BoardPlan) => plan.beats.find((beat) => beat.scene === answer && beat.does === 'send' && beat.head !== undefined)!;
+    const [beat, was] = [sent(zoomed), sent(plain)];
+    expect(beat.frame).toBe(was.frame);
+    const frames = Array.from({length: beat.until - beat.frame}, (_, k) => beat.frame + k);
+    for (const frame of frames) {
+      const point = beat.head!(frame);
+      if (point) expect(onBoard({cx: point.x, cy: point.y, w: 0, h: 0}), `head at ${frame}`).toBe(true);
+    }
+    // It ends by the database where that is drawn, which is not where the layout has it.
+    const destination = beat.targets[0]!;
+    expect(destination.id).toBe('box:db');
+    expect(destination.box.w).toBeGreaterThan(was.targets[0]!.box.w * 1.5);
+    const last = beat.head!(beat.until - 1)!;
+    const near = Math.hypot(Math.max(0, Math.abs(last.x - destination.box.cx) - destination.box.w / 2), Math.max(0, Math.abs(last.y - destination.box.cy) - destination.box.h / 2));
+    expect(near).toBeLessThan(60 * 1.8);
+    const moved = was.head!(was.until - 1)!;
+    expect(Math.hypot(last.x - moved.x, last.y - moved.y)).toBeGreaterThan(20);
+  });
+});

@@ -44,7 +44,7 @@ import {textWidth} from './kit/text';
 import {CARDS, CARDS_LEAST, layoutCards} from './scenes/cards/layout';
 import {NEAR_ENOUGH, sameBox, sameIcons, samePicture, sameTextSize} from './scenes/carry';
 import {CODE, layoutCode} from './scenes/code/layout';
-import {CAMERA, cameraAt, cameraBounds, cameraPlan, cameraWindow, fitScale, focusOf, hasCamera, shownShare} from './scenes/diagram/camera';
+import {CAMERA, cameraAt, cameraBounds, cameraPlan, cameraWindow, fitScale, focusOf, shownShare} from './scenes/diagram/camera';
 import {BIG_WORD, bigWordPlace, dataRowBox, edgeLabelBox, groupTitleBox, groupTitleWidth, layoutDiagram, nodeTexts, noteBox, storedRoom, type DiagramLayout} from './scenes/diagram/layout';
 import {
   SWELL_CAUSES,
