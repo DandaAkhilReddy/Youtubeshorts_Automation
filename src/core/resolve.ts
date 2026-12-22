@@ -65,14 +65,29 @@ export const countFigure = (value: number, count: Pick<Counting, 'unit' | 'decim
 type DiagramStepAt = WithFrame<DiagramStepV2>;
 
 /**
+ * How long each move of a diagram ("style 2") takes to reach its landing, in frames: a dropped box falls, a plug's
+ * line grows into its socket, a snapping arrow strains before it breaks. Each lands on its cue word, so it starts that
+ * much early, but never before its scene does.
+ */
+export const MOVE_LEAD = {drop: 10, plug: 12, snap: 5} as const;
+export type Move = keyof typeof MOVE_LEAD;
+
+/**
+ * A move of style 2 as it is resolved: `frame` is its cue, the word it lands on, and `lead` how many frames before it it
+ * starts, `MOVE_LEAD` or all of the scene before the cue when that is less. A scene run early (carry.ts) keeps it.
+ */
+export type ResolvedMove = Extract<DiagramStepAt, {do: Move}> & {lead?: number};
+
+/**
  * A step of a resolved diagram. A `count` step of a 3-minute Short is resolved to the badge it is drawn as: the
  * badge of its box, saying what the count ends on (which is what places and sizes it), with `count` for the drawing
  * code to run the number up to it. A count written as the box's second line stays a `count`, with its `Reading`.
  */
 export type ResolvedDiagramStep =
-  | Exclude<DiagramStepAt, {do: 'badge' | 'count'}>
+  | Exclude<DiagramStepAt, {do: 'badge' | 'count' | Move}>
   | (Extract<DiagramStepAt, {do: 'badge'}> & {count?: Counting})
-  | ResolvedReading;
+  | ResolvedReading
+  | ResolvedMove;
 
 /** A count resolved as the reading its box's second line shows: what it reads, and when. */
 export type ResolvedReading = {do: 'count'; id: string; color?: ColorName; frame: number; listed?: number; count: Reading};
@@ -178,6 +193,11 @@ export type SubscribeWindow = {
    * one of a 3-minute Short holds like this to the last frame of the video, since that format has no end card.
    */
   hold?: true;
+  /**
+   * The frame of the window the button is pressed on, when the narration's word "subscribe" says where ("style 2").
+   * Left out, the press comes where it always has (`tapFrame` in video/chrome/Subscribe.tsx).
+   */
+  tap?: number;
 };
 
 export type RenderProps<V = AnyResolvedVisual> = {
@@ -375,6 +395,7 @@ function resolveVisual(scene: AnyScene, sceneTiming: SceneTiming, toFrame: (seco
       if (!('role' in scene)) return {...visual, steps: withFrames((visual as DiagramVisual).steps ?? [], sceneTiming, toFrame, where)} as ResolvedDiagram;
       const {build, steps, ...rest} = visual as DiagramVisualV2;
       const resolved = withFrames(steps ?? [], sceneTiming, toFrame, where).map((step): ResolvedDiagramStep => {
+        if (step.do === 'drop' || step.do === 'plug' || step.do === 'snap') return {...step, lead: Math.min(MOVE_LEAD[step.do], step.frame)};
         if (step.do !== 'count') return step;
         const {do: _count, to, from, unit, decimals, where: place, turn, ...kept} = step;
         const count: Counting = {from: from ?? 0, to, unit: unit ?? '', ...(decimals !== undefined ? {decimals} : {})};
@@ -599,14 +620,39 @@ export type ResolveOptions = {
 /**
  * The stretches of a 3-minute Short in which its subscribe animation plays: over the speech of its `subscribe`
  * scene, small, in the strip under the stage, and from the first word of its `outro`, full. The closing one is
- * what the video ends on: it holds through the tail after the last word, to the last frame of its scene.
+ * what the video ends on: it holds through the tail after the last word, to the last frame of its scene. With `said`,
+ * the timing of a storyboard of style 2, each button is pressed on its narration's word "subscribe" (`onTheWord`).
  */
-function subscribeWindows(scenes: readonly AnyResolvedScene[]): SubscribeWindow[] {
-  return scenes.flatMap((scene): SubscribeWindow[] => {
-    if (scene.role === 'outro') return [{from: scene.from + scene.speechStart, durationInFrames: Math.max(0, scene.durationInFrames - scene.speechStart), size: 'full', hold: true}];
-    if (scene.role !== 'subscribe') return [];
-    return [{from: scene.from + scene.speechStart, durationInFrames: Math.max(0, scene.speechEnd - scene.speechStart), size: 'small'}];
+function subscribeWindows(scenes: readonly AnyResolvedScene[], said?: {timing: VoiceTiming; totalFrames: number}): SubscribeWindow[] {
+  return scenes.flatMap((scene, index): SubscribeWindow[] => {
+    let window: SubscribeWindow;
+    if (scene.role === 'outro') window = {from: scene.from + scene.speechStart, durationInFrames: Math.max(0, scene.durationInFrames - scene.speechStart), size: 'full', hold: true};
+    else if (scene.role === 'subscribe') window = {from: scene.from + scene.speechStart, durationInFrames: Math.max(0, scene.speechEnd - scene.speechStart), size: 'small'};
+    else return [];
+    const word = said?.timing.scenes[index]!.words.findLast((each) => SUBSCRIBE_WORD.test(each.text));
+    return [word === undefined ? window : onTheWord(window, scene.from, framesFromSeconds(word.start), said!.totalFrames)];
   });
+}
+
+/**
+ * The word of a narration that asks for the button: "subscribe", as a code-mixed narration writes it, or in its own
+ * script. The ask ends both the lines that hold it, so the last one said is the one the button is pressed on.
+ */
+export const SUBSCRIBE_WORD = /^[^\p{L}]*(subscribe(?![a-z])|सब्स्?क्राइब|సబ్\u200c?స్క్రైబ్)/iu;
+
+/**
+ * When the narration says the word: the press is on it. The window keeps the frames it had; it opens earlier when the
+ * word comes too soon for the hand to reach it (`lead`), never before its scene, and runs on after the press so that
+ * the press is seen through (`tail`, and `least` of them at the very end of the video, where it cannot).
+ */
+export const SUBSCRIBE_TAP = {lead: 14, tail: 30, least: 22} as const;
+
+function onTheWord(window: SubscribeWindow, sceneFrom: number, word: number, totalFrames: number): SubscribeWindow {
+  const {lead, tail, least} = SUBSCRIBE_TAP;
+  const from = Math.max(sceneFrom, Math.min(window.from, word - lead));
+  const tap = Math.max(lead, word - from);
+  const end = Math.min(totalFrames, Math.max(window.from + window.durationInFrames, from + tap + tail));
+  return {...window, from, durationInFrames: end - from, tap: Math.max(lead, Math.min(tap, end - from - least))};
 }
 
 /**
@@ -695,7 +741,7 @@ export function resolveStoryboard(storyboard: AnyStoryboard, timing: VoiceTiming
     height: format.height,
     durationInFrames: totalFrames,
     parts: storyboard.parts,
-    subscribe: subscribeWindows(scenes),
+    subscribe: subscribeWindows(scenes, storyboard.style === 2 ? {timing, totalFrames} : undefined),
     ...(caseNotes.length > 0 ? {caseNotes} : {}),
     // The words the cast's mouth follows, as long as the video is: a chapter of a lesson ends before its take does.
     ...(cast ? {speech: timing.scenes.flatMap((scene) => scene.words).filter((word) => word.start < totalFrames / FPS)} : {}),

@@ -361,6 +361,9 @@ function isPrimary(beat: Beat, all: readonly Beat[]): boolean {
     case 'store':
     case 'fail':
     case 'recover':
+    case 'drop':
+    case 'plug':
+    case 'snap':
     case 'count':
     case 'mark':
     case 'card':
@@ -1509,6 +1512,8 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
         accent('curious', F, F + 26, `a ${beat.does}`, 2);
         return;
       case 'show':
+      case 'drop':
+      case 'plug':
       case 'add':
       case 'append':
         accent('curiousLight', F, F + 24, `a ${beat.does}`, 2);
@@ -1526,6 +1531,7 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
         accent((beat.ticks?.length ?? 0) > 8 ? 'excited' : 'curious', F, Math.max(F + 20, beat.until), 'a count', 2);
         return;
       case 'fail':
+      case 'snap':
       case 'remove':
       case 'truncate':
         return;

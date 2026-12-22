@@ -152,8 +152,8 @@ export const SketchWire: React.FC<WireProps> = ({curve, draw, lit, color, dashed
   // The head comes in when the layout says it does: the checks count it as there from then on.
   const headIn = arrowHeadShown(share);
   const size = headLength(width);
-  const ends: Array<{tip: Point; angle: number}> = [{tip: curve.p1, angle: angleOn(curve, 1)}];
-  if (heads === 'both') ends.push({tip: curve.p0, angle: angleOn(curve, 0) + 180});
+  const ends: Array<{tip: Point; angle: number}> = heads === 'end' || heads === 'both' ? [{tip: curve.p1, angle: angleOn(curve, 1)}] : [];
+  if (heads === 'start' || heads === 'both') ends.push({tip: curve.p0, angle: angleOn(curve, 0) + 180});
   const head = (colour: string, strokeWidth: number, opacity: number, key: string): React.ReactNode =>
     headIn > 0.01
       ? ends.flatMap(({tip, angle}, end) =>

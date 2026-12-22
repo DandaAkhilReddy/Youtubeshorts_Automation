@@ -14,6 +14,7 @@ import {STEADY_TEMPO, type Tempo} from '../../templates';
 import {againstArrow, pathHops, stepOrder, type StepOrder} from '../order';
 import {COLOR_HEX, KIND_COLOR, theme} from '../../theme';
 import {EXIT_FRAMES} from '../transition';
+import {PLUG, SNAP, breakState, dropState, moveFrames, planMoves, plugPush, plugState, type BreakState, type DropMove, type DropState, type PlugMove, type PlugState, type SnapMove} from './moves';
 
 /** Frames a message takes to cross one arrow. */
 export const HOP_FRAMES = 16;
@@ -119,6 +120,10 @@ export type NodeState = {
   dial?: Dial;
   /** While a box is drawn again after a `set` changed its kind, on a board: what it was. Left out otherwise. */
   was?: Redraw;
+  /** While it is dropped into place (`drop`, style 2): see moves.ts. Left out otherwise. */
+  drop?: DropState;
+  /** While a plug seats into it (`plug`, style 2): pushed `px` along the way the arrow `edge` comes in at its `end`. */
+  push?: {edge: string; end: 'from' | 'to'; px: number};
 };
 
 /** What a box is doing at a frame (see `Activity` in design/types.ts), with the id of the box at the other end of it. */
@@ -160,6 +165,12 @@ export type EdgeState = {
   activeColor: string;
   /** What the arrow is, when it is a medium: the air a radio wave crosses, or a glass fiber. Left out for a plain arrow. */
   medium?: Medium;
+  /** While a plug grows into it or has just seated (`plug`, style 2): see moves.ts. Left out otherwise. */
+  plug?: PlugState;
+  /** While it strains and once it has snapped (`snap`, style 2), until a `clear` or a later plug mends it. Left out otherwise. */
+  broken?: BreakState;
+  /** A spark where a plug seated or where it snapped: how far along the arrow (0 its from, 1 its to), how far it has flown (0 to 1) and its colour. */
+  spark?: {at: number; t: number; color: string};
 };
 
 export type PacketState = {
@@ -409,6 +420,13 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
 
   const board = tempo.board;
   const {burstGapOf, wayOf, failEvents, isDownAt} = messageTiming(visual, options);
+  const moves = planMoves(visual.steps, findEdge);
+  /** A box still to be dropped is not brought in ahead of its drop by what the drop's word, or a later one, brings: the drop brings it. */
+  const held = (key: string, at: number, cue: number): number => {
+    let drop: DropMove | undefined;
+    for (const each of moves.drops) if (each.id === key && each.cue <= cue) drop = each;
+    return drop && at < drop.start ? drop.start : at;
+  };
 
   // Everything that shows or hides a node, group or arrow, in the order it happens. Besides the
   // storyboard's own show and hide steps, a message shows whatever it is about to travel over.
@@ -463,10 +481,14 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
       if (s.frame > 0) for (const key of s.ids.flatMap((ref) => (s.do === 'show' ? shownBy(ref) : [refKey(ref)]))) toggle(key, s.frame, s.do === 'show');
       continue;
     }
+    // A drop and a plug bring their things in as they start, below.
+    if (s.do === 'drop' || s.do === 'plug') continue;
     // Built, whatever a step lights up, marks or writes on is brought in by it, if it is not there yet: an arrow
-    // with its two boxes. A message brings what it travels over a little ahead of itself, below, as it always has.
+    // with its two boxes (a snap, as it starts to strain). A message brings what it travels over a little ahead of
+    // itself, below, as it always has.
     if (kept && s.do !== 'send' && s.do !== 'broadcast') {
-      for (const key of namedBy(s).flatMap(withEnds).map((ref) => keyOf(edgesDef, ref))) toggle(key, Math.max(0, s.frame), true);
+      const at = s.do === 'snap' ? moveFrames(s, SNAP.least).start : s.frame;
+      for (const key of namedBy(s).flatMap(withEnds).map((ref) => keyOf(edgesDef, ref))) toggle(key, held(key, Math.max(0, at), s.frame), true);
     }
     const paths = s.do === 'send' ? [s.path] : s.do === 'broadcast' ? s.to.map((target) => [s.from, target]) : [];
     for (const path of paths) {
@@ -475,18 +497,36 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
       for (let hop = 0; hop < path.length - 1; hop++) {
         const at = s.frame + way.starts[hop]! - REVEAL_LEAD;
         const edge = findEdge(path[hop]!, path[hop + 1]!);
-        for (const key of [path[hop]!, path[hop + 1]!, ...(edge ? [edge] : [])]) toggle(key, Math.max(at, entrance.get(key) ?? -Infinity), true);
+        for (const key of [path[hop]!, path[hop + 1]!, ...(edge ? [edge] : [])]) toggle(key, held(key, Math.max(at, entrance.get(key) ?? -Infinity), s.frame), true);
       }
     }
   }
+  // A plug brings its arrow in as it starts to grow, with the boxes it joins.
+  for (const plug of moves.plugs) for (const key of [plug.from, plug.to, plug.key]) toggle(key, held(key, Math.max(plug.start, entrance.get(key) ?? -Infinity), plug.cue), true);
+  // A drop brings its box in as it starts to fall, unless the box stands there by then: then there is nothing to drop.
+  const dropped = new Map<string, DropMove>();
+  for (const drop of moves.drops) {
+    const node = visual.nodes[nodeIndex.get(drop.id) ?? -1];
+    if (!node) continue;
+    const list = [...(toggles.get(drop.id) ?? [])].sort((a, b) => a.frame - b.frame);
+    const before = visibility(list, drop.start - 1);
+    // There from the start of the scene, whether popped in yet or not, and not taken off since: it stands.
+    const stood = startOf(node.id, node.hidden) !== 'hidden' && !list.some((each) => !each.show && each.frame < drop.start);
+    if (stood || (before.since !== undefined && before.leaving === undefined)) continue;
+    toggle(drop.id, drop.start, true);
+    dropped.set(`${drop.id} ${drop.start}`, drop);
+  }
   for (const list of toggles.values()) list.sort((a, b) => a.frame - b.frame);
+  /** The drop that brought a box in, when what has it on screen since `since` is one. */
+  const dropOf = (id: string, since: number | undefined): DropMove | undefined => (since === undefined ? undefined : dropped.get(`${id} ${since}`));
   const seen = (key: string): ReturnType<typeof visibility> => visibility(toggles.get(key), frame);
   /** How far in a box, an arrow or a group is at a frame: 0 not there, 1 whole (a box may overshoot a little as it pops). */
   const appearAt = (id: string, at: number): number => {
     const {since, leaving} = visibility(toggles.get(id), at);
     if (since === undefined) return 0;
     // On a board a box is drawn in over the frames its outline takes, at the size it has; elsewhere it springs in.
-    const shown = board ? (at < since ? 0 : Math.max(0.002, easeOut(ramp(at, since, board.enter.outline)))) : pop(at, since);
+    // A dropped box is whole from the moment it falls: it is moved in, not drawn in.
+    const shown = dropOf(id, since) ? 1 : board ? (at < since ? 0 : Math.max(0.002, easeOut(ramp(at, since, board.enter.outline)))) : pop(at, since);
     return leaving === undefined ? shown : shown * (1 - easeOut(ramp(at, leaving, FADE)));
   };
 
@@ -617,6 +657,10 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
       case 'show':
       case 'hide':
         break; // handled through toggles
+      case 'drop':
+      case 'plug':
+      case 'snap':
+        break; // handled through moves (moves.ts)
       case 'highlight':
         for (const ref of s.ids) {
           const key = refKey(ref);
@@ -771,6 +815,13 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     };
   };
 
+  /** The box a plug seats into is pushed for a moment as it lands: the latest, when two seat at once. */
+  const pushes = new Map<string, {edge: string; end: 'from' | 'to'; px: number}>();
+  for (const plug of moves.plugs) {
+    const px = plugPush(frame, plug.land);
+    if (px > 0) pushes.set(plug.to, {edge: plug.key, end: plug.reverse ? 'from' : 'to', px});
+  }
+
   const nodes: NodeState[] = visual.nodes.map((node) => {
     const override = overrides.get(node.id);
     const kind = override?.kind ?? node.kind;
@@ -788,6 +839,10 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     const mark = stamp && (!message || stamp.strength >= message.strength) ? stamp : message;
     const redraw = redraws.get(node.id);
     const redrawn = redraw && frame >= redraw.frame && frame - redraw.frame < REDRAW_FRAMES ? redraw : null;
+    const stands = seen(node.id);
+    const drop = stands.leaving === undefined ? dropOf(node.id, stands.since) : undefined;
+    const falling = drop ? dropState(frame, drop) : null;
+    const push = pushes.get(node.id);
     return {
       id: node.id,
       kind,
@@ -810,21 +865,60 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
       ...(readingWritten ? {reading: true as const} : {}),
       ...(reading ? {dial: reading.dial} : {}),
       ...(redrawn ? {was: {kind: redrawn.kind, label: redrawn.label, sub: redrawn.sub, color: redrawn.color, elapsed: frame - redrawn.frame}} : {}),
+      ...(falling ? {drop: falling} : {}),
+      ...(push ? {push} : {}),
     };
   });
 
+  /** The frame from which an arrow is drawn to a box that has been in since `since`: a moment after, or as a dropped box lands. */
+  const readyAt = (id: string, since: number): number => dropOf(id, since)?.land ?? since + 5;
+  /** How much of an arrow is drawn at a frame: once it is shown and both of its boxes are there; hiding it removes it at once. */
+  const drawAt = (edge: {from: string; to: string}, key: string, at: number): number => {
+    const line = visibility(toggles.get(key), at);
+    const fromStart = visibility(toggles.get(edge.from), at).since;
+    const toStart = visibility(toggles.get(edge.to), at).since;
+    if (line.since === undefined || line.leaving !== undefined || fromStart === undefined || toStart === undefined) return 0;
+    const start = Math.max(line.since, readyAt(edge.from, fromStart), readyAt(edge.to, toStart));
+    // On a board a line is drawn along the curve browsers call "ease": a slow first frame, quickest in its first third, long in settling.
+    return (board ? cssEase : easeOut)(ramp(at, start, tempo.draw));
+  };
+  /**
+   * The plug and the snap on an arrow at this frame, each over once the arrow has been taken off and shown again: what
+   * of them shows, how much of the arrow is drawn, whether a plug has made it solid, and the spark of either.
+   */
+  const movesOn = (edge: {from: string; to: string}, key: string): {draw: number; solid: boolean; plug?: PlugState; broken?: BreakState; spark?: EdgeState['spark']} => {
+    const draw = drawAt(edge, key, frame);
+    const line = seen(key);
+    if (line.since === undefined || line.leaving !== undefined || (moves.plugs.length === 0 && moves.snaps.length === 0)) return {draw, solid: false};
+    const latest = <T extends PlugMove | SnapMove>(list: readonly T[]): T | undefined => {
+      let found: T | undefined;
+      for (const each of list) if (each.key === key && each.start <= frame && line.since! <= each.start) found = each;
+      return found;
+    };
+    const plug = latest(moves.plugs);
+    const snap = latest(moves.snaps);
+    const under = plug !== undefined && drawAt(edge, key, plug.start - 1) > 0.001;
+    const plugged = plug ? plugState(frame, plug, plug.reverse, under) : null;
+    const solid = plug !== undefined && frame >= plug.land;
+    // A later plug that has landed mends a snap at once; a `clear` after it mends it as its halves come back.
+    const mended = snap !== undefined && moves.plugs.some((each) => each.key === key && each.index > snap.index && each.land <= frame);
+    const cleared = snap ? moves.clears.find((each) => each.index > snap.index && each.frame >= snap.start && each.frame <= frame) : undefined;
+    const broken = snap && !mended ? breakState(frame, snap, cleared?.frame) : null;
+    let spark: EdgeState['spark'];
+    if (plug && frame >= plug.land && frame < plug.land + PLUG.spark) spark = {at: plug.reverse ? 0 : 1, t: (frame - plug.land) / PLUG.spark, color: COLOR_HEX.amber};
+    if (broken && frame >= snap!.land && frame < snap!.land + SNAP.spark) spark = {at: 0.5, t: (frame - snap!.land) / SNAP.spark, color: theme.fail};
+    return {
+      draw: solid ? 1 : plugged && !under ? plugged.grown : draw,
+      solid,
+      ...(plugged ? {plug: plugged} : {}),
+      ...(broken ? {broken} : {}),
+      ...(spark ? {spark} : {}),
+    };
+  };
+
   const edges: EdgeState[] = edgesDef.map((edge) => {
     const key = edgeKey(edge.from, edge.to);
-    const line = seen(key);
-    const fromStart = seen(edge.from).since;
-    const toStart = seen(edge.to).since;
-    let draw = 0;
-    // An arrow is drawn once it is shown and both of its boxes are there; hiding it removes it at once.
-    if (line.since !== undefined && line.leaving === undefined && fromStart !== undefined && toStart !== undefined) {
-      const start = Math.max(line.since, fromStart + 5, toStart + 5);
-      // On a board a line is drawn along the curve browsers call "ease": a slow first frame, quickest in its first third, long in settling.
-      draw = (board ? cssEase : easeOut)(ramp(frame, start, tempo.draw));
-    }
+    const {draw, solid, plug, broken, spark} = movesOn(edge, key);
     const glow = glows.get(key);
     const activity = edgeActivity.get(key);
     return {
@@ -832,7 +926,7 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
       from: edge.from,
       to: edge.to,
       label: edge.label,
-      dashed: edge.dashed ?? false,
+      dashed: !solid && (edge.dashed ?? false),
       both: edge.both ?? false,
       draw,
       opacity: Math.min(clamp01(appearOf(edge.from)), clamp01(appearOf(edge.to))),
@@ -842,6 +936,9 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
       active: activity?.strength ?? 0,
       activeColor: activity?.color ?? COLOR_HEX.cyan,
       ...(edge.medium ? {medium: edge.medium} : {}),
+      ...(plug ? {plug} : {}),
+      ...(broken ? {broken} : {}),
+      ...(spark ? {spark} : {}),
     };
   });
 

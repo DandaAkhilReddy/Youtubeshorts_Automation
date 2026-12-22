@@ -59,7 +59,7 @@ export const CastLayer: React.FC<{props: RenderProps; stage: Rect; lane: Rect; b
       {/* The small subscribe, standing in the lane as a button behind the doctor's pressing hand: the template's own piece, without its hand. */}
       {prop && prop.kind === 'subscribe' ? (
         <div style={{position: 'absolute', left: -lane.x, top: -lane.y, width: lane.x + lane.width, height: lane.y + lane.height}}>
-          <Subscribe box={prop.box} size="small" frame={prop.frame} durationInFrames={prop.durationInFrames} accent={accentColor(props.brand.accent)} seed={1} hand={false} bell={prop.bell} />
+          <Subscribe box={prop.box} size="small" frame={prop.frame} durationInFrames={prop.durationInFrames} accent={accentColor(props.brand.accent)} seed={1} hand={false} bell={prop.bell} tap={prop.press} />
         </div>
       ) : null}
       {cast.layer === 'html' ? (

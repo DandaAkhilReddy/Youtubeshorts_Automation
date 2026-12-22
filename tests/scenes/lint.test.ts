@@ -1762,3 +1762,29 @@ describe('lintStoryboard: the camera ("style 2")', () => {
     expect(saidOf(withSteps(1, [zoom('@10%', ['db'])]), /out of the camera/)).toContainEqual(expect.stringMatching(/^warning .*"customer" is named here/));
   });
 });
+
+describe('lintStoryboard: the moves ("style 2")', () => {
+  const move = (at: string, does: 'drop' | 'plug' | 'snap', ids: string[]): unknown => ({at, do: does, ids});
+  const MOVE_SAID = /drop|snap|plug/;
+
+  it('has nothing to say about a move that shows: a box brought in, an arrow plugged, an arrow drawn that snaps', () => {
+    const board = mcpShort();
+    const shop = board.scenes[1]!.visual as {nodes: Array<{id: string; hidden?: boolean}>; steps: Array<{do: string}>};
+    shop.nodes.find((node) => node.id === 'customer')!.hidden = true;
+    shop.steps = shop.steps.filter((step) => step.do !== 'show');
+    expect(saidOf(withSteps(1, [move('customer', 'drop', ['customer']), move('@60%', 'plug', ['chat>db'])], board), MOVE_SAID)).toEqual([]);
+    // Cued late in its scene, after every message across it; one restated as the next scene starts is in place.
+    expect(saidOf(withSteps(2, [move('@95%', 'snap', ['chat>db'])]), MOVE_SAID)).toEqual([]);
+    expect(saidOf(withSteps(2, [move('@start', 'snap', ['you>chat'])]), /not drawn/)).toEqual([]);
+  });
+
+  it('warns of a drop with nothing to drop, of a snap of an arrow not drawn yet, and of a message over a snapped arrow', () => {
+    expect(saidOf(withSteps(1, [move('@60%', 'drop', ['you'])]), MOVE_SAID)).toEqual([expect.stringMatching(/^warning scenes\[1\]\.visual\.steps\[\d+\]: "you" is on the board already, so there is nothing to drop/)]);
+    // The connector scene hides the arrow to the database as it starts and shows it on "custom".
+    expect(saidOf(withSteps(3, [move('@5%', 'snap', ['chat>db'])]), /not drawn/)).toEqual([expect.stringMatching(/^warning scenes\[3\]\.visual\.steps\[\d+\]: "chat>db" is not drawn yet when it snaps/)]);
+    // The message to the database comes after the arrow has broken, whichever way round the break names it.
+    expect(saidOf(withSteps(2, [move('orders', 'snap', ['db>chat'])]), MOVE_SAID)).toEqual([expect.stringMatching(/^warning scenes\[2\]\.visual\.steps\[\d+\]: the message crosses "chat>db" while it is snapped/)]);
+    // Mended by a plug before the message sets off, nothing is crossed.
+    expect(saidOf(withSteps(2, [move('@5%', 'snap', ['chat>db']), move('orders', 'plug', ['chat>db'])]), MOVE_SAID)).toEqual([]);
+  });
+});

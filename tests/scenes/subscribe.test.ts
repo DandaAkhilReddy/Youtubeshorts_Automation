@@ -18,6 +18,7 @@ import {
   subscribeInk,
   subscribeParts,
   subscribeState,
+  subscribeWindows,
   tapFrame,
 } from '../../src/video/chrome/Subscribe';
 import {DESIGNS} from '../../src/video/design';
@@ -116,6 +117,49 @@ describe('the subscribe animation', () => {
 
   it('is a pure function of its frame', () => {
     for (let frame = 0; frame < 150; frame += 7) expect(subscribeState(frame, 150)).toEqual(subscribeState(frame, 150));
+  });
+
+  it('presses on the word its window names (style 2), the hand waiting and then coming in', () => {
+    for (const [length, tap] of [[150, 100], [150, 14], [90, 60], [300, 270]] as const) {
+      const at = (frame: number): ReturnType<typeof subscribeState> => subscribeState(frame, length, false, tap);
+      expect(at(tap - 4).press, `${length} ${tap}`).toBe(0);
+      expect(at(tap + 1).press, `${length} ${tap}`).toBe(1);
+      expect(at(tap - 1).turned, `${length} ${tap}`).toBe(0);
+      expect(at(tap + 8).turned, `${length} ${tap}`).toBeCloseTo(1, 5);
+      expect(at(tap - 2).approach, `${length} ${tap}`).toBeGreaterThan(0.99);
+    }
+    // Pressed late, the hand waits beside the button and comes in over 40 frames, rather than creeping up to it.
+    expect(subscribeState(56, 150, false, 100).approach).toBe(0);
+    expect(subscribeState(70, 150, false, 100).approach).toBeGreaterThan(0);
+    // Left out, the press is where it has always been, to the last figure.
+    for (let frame = -2; frame < 152; frame++) expect(subscribeState(frame, 150, false, undefined)).toEqual(subscribeState(frame, 150));
+  });
+
+  it('keeps a press on its word when the strip shortens its window, as far as the window allows', () => {
+    const window = {from: 100, durationInFrames: 150, size: 'small', tap: 90} as const;
+    expect(subscribeWindows([window], {from: 0, to: 1000})).toEqual([window]);
+    // Opened 20 frames later, the press stays on its frame of the video.
+    expect(subscribeWindows([window], {from: 120, to: 1000})).toEqual([{from: 120, durationInFrames: 130, size: 'small', tap: 70}]);
+    // Closed before the press, it is pressed while there is still time to see it.
+    expect(subscribeWindows([window], {from: 100, to: 180})[0]!.tap).toBe(80 - 22);
+    // The closing card is over the stage, and is never cut.
+    const full = {from: 100, durationInFrames: 150, size: 'full', tap: 90, hold: true} as const;
+    expect(subscribeWindows([full], {from: 200, to: 220})).toEqual([full]);
+  });
+
+  it('is pressed at its window\'s tap by every design', () => {
+    for (const id of LOOKS) {
+      applyTemplate(id);
+      const Subscribe = DESIGNS[TEMPLATES[id].design].Subscribe;
+      for (const size of SIZES) {
+        const box = subscribeBox(size, STAGE);
+        const draw = (frame: number, tap?: number): string =>
+          renderToStaticMarkup(React.createElement(Subscribe, {box, size, frame, durationInFrames: 150, accent: TEMPLATES[id].colors.blue, seed: 1, ...(tap === undefined ? {} : {tap})}));
+        // A window of 150 frames is pressed at its frame 60 unless told otherwise.
+        expect(draw(70, 100), `${id} ${size}`).not.toBe(draw(70));
+        expect(draw(70, tapFrame(150)), `${id} ${size}`).toBe(draw(70));
+      }
+    }
   });
 
   it('writes both words of its button at one size that fits the button, and large enough to read', () => {

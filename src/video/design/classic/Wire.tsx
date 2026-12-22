@@ -46,8 +46,8 @@ export const ClassicWire: React.FC<WireProps> = ({curve, draw, lit, color, dashe
         strokeDashoffset={dashed ? 0 : curve.length * (1 - draw)}
         opacity={dashed ? draw : 1}
       />
-      {shown > 0 ? <path d={arrowHead(curve.p1, angleOn(curve, 1), head)} fill={headColor} opacity={shown} /> : null}
-      {heads === 'both' && shown > 0 ? <path d={arrowHead(curve.p0, angleOn(curve, 0) + 180, head)} fill={headColor} opacity={shown} /> : null}
+      {shown > 0 && (heads === 'end' || heads === 'both') ? <path d={arrowHead(curve.p1, angleOn(curve, 1), head)} fill={headColor} opacity={shown} /> : null}
+      {shown > 0 && (heads === 'start' || heads === 'both') ? <path d={arrowHead(curve.p0, angleOn(curve, 0) + 180, head)} fill={headColor} opacity={shown} /> : null}
     </>
   );
 };

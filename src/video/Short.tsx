@@ -246,6 +246,7 @@ const SubscribeAt: React.FC<{window: SubscribeWindow; stage: Rect; accent: strin
       accent={accent}
       seed={seed}
       {...(window.hold ? {hold: true} : {})}
+      {...(window.tap !== undefined ? {tap: window.tap} : {})}
     />
   );
 };

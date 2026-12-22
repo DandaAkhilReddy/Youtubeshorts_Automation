@@ -340,6 +340,17 @@ function planDiagram(visual: ResolvedDiagram, context: SceneContext): Planned {
       case 'recover':
         beat(step.do, step.ids.map(boxTarget), {outcome: step.do === 'fail' ? 'fail' : 'ok', namesBox: true});
         break;
+      // The moves of style 2, each on the word it lands on: a box dropped in; a plug, at the box it seats into; an
+      // arrow that snaps, at its break.
+      case 'drop':
+        beat('drop', step.ids.map(boxTarget), {namesBox: true});
+        break;
+      case 'plug':
+        beat('plug', [...step.ids.map((ref) => boxTarget(ref.split('>')[1] ?? ref)), ...step.ids.map(arrowTarget)], {namesBox: true});
+        break;
+      case 'snap':
+        beat('snap', [...step.ids.map(arrowTarget), ...step.ids.flatMap((ref) => ref.split('>').map(boxTarget))], {namesBox: true, outcome: 'fail'});
+        break;
       case 'badge': {
         const card = layout.boxes[step.id];
         const badge: Target | null = card && step.text !== '' ? {id: `badge:${step.id}`, kind: 'badge', box: badgeBox(step.text, card)} : null;
@@ -754,7 +765,7 @@ export function planBoard(props: RenderProps, where: {stage: Rect; lane: Rect; t
   }
   const subscribe: SubscribePlan[] = schedule.subscribe.map((window) => {
     const box = subscribeBox(window.size, stage);
-    const press = window.from + tapFrame(window.durationInFrames);
+    const press = window.from + (window.tap ?? tapFrame(window.durationInFrames));
     if (window.size === 'small') stripUses.push({from: window.from, to: window.from + window.durationInFrames, what: 'subscribe', box});
     const scene = Math.max(0, props.scenes.findIndex((entry) => window.from < entry.from + entry.durationInFrames));
     beats.push({

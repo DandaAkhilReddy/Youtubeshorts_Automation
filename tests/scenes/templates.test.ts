@@ -278,6 +278,8 @@ describe('designs', () => {
     'CardIcon',
     'cardInk',
     'Wire',
+    'PlugHead',
+    'Spark',
     'Packet',
     'SequenceArrow',
     'GroupFrame',

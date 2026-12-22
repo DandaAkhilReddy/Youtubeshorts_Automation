@@ -16,7 +16,7 @@
  * its author, and treat what it returns like validator issues.
  */
 import {DEFAULT_BRAND} from '../core/brand';
-import {isBigWord, namedBy} from '../core/build';
+import {arrowRef, isBigWord, keyOf, namedBy} from '../core/build';
 import {FPS} from '../core/constants';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
 import {
@@ -45,7 +45,8 @@ import {CARDS, CARDS_LEAST, layoutCards} from './scenes/cards/layout';
 import {NEAR_ENOUGH, sameBox, sameIcons, samePicture, sameTextSize} from './scenes/carry';
 import {CODE, layoutCode} from './scenes/code/layout';
 import {CAMERA, cameraAt, cameraBounds, cameraPlan, cameraWindow, fitScale, focusOf, shownShare} from './scenes/diagram/camera';
-import {BIG_WORD, bigWordPlace, dataRowBox, edgeLabelBox, groupTitleBox, groupTitleWidth, layoutDiagram, nodeTexts, noteBox, storedRoom, type DiagramLayout} from './scenes/diagram/layout';
+import {BIG_WORD, bigWordPlace, dataRowBox, edgeLabelBox, groupTitleBox, groupTitleWidth, hopLengths, layoutDiagram, nodeTexts, noteBox, storedRoom, type DiagramLayout} from './scenes/diagram/layout';
+import {DROP, SNAP, moveFrames} from './scenes/diagram/moves';
 import {
   SWELL_CAUSES,
   arrowThroughTitle,
@@ -60,7 +61,7 @@ import {
   type SwellCause,
 } from './scenes/diagram/overlaps';
 import {layoutLog} from './scenes/log/layout';
-import {BIG_WORD_FRAMES, computeDiagramState, type MarkType} from './scenes/diagram/state';
+import {BIG_WORD_FRAMES, computeDiagramState, messageHops, type DiagramStateOptions, type MarkType} from './scenes/diagram/state';
 import {playScene, type ScenePlay} from './scenes/play';
 import {layoutRing} from './scenes/ring/layout';
 import {shortSchedule} from './scenes/schedule';
@@ -990,6 +991,7 @@ export function lintIssues(storyboard: AnyStoryboard, options: LintOptions = {})
     videos.forEach((video) => lintCaseNotes(video, stage, add));
     videos.forEach((video) => lintBigWords(video, stage, add));
     videos.forEach((video) => lintCameras(video, stage, add));
+    videos.forEach((video) => lintMoves(video, stage, options.tempo, add));
   }
 
   // A scene that declares what the scene before it shows is meant to continue its picture. When
@@ -1209,6 +1211,51 @@ function lintCameras(video: RenderProps, stage: Rect, add: Add): void {
         const which = out.map((id) => `"${id}"`).join(' and ');
         add('warning', at(step), `${which} ${out.length > 1 ? 'are' : 'is'} named here but out of the camera's frame: zoom out first, or zoom to what this names.`);
       }
+    }
+  });
+}
+
+/**
+ * The moves of style 2 on a diagram (a drop, a plug, a snap), by playing each scene that has them: a drop has a box to
+ * bring in, a snap an arrow that is drawn to break, and no message crosses an arrow while it is snapped.
+ */
+function lintMoves(video: RenderProps, stage: Rect, tempo: Tempo | undefined, add: Add): void {
+  const moving = (visual: AnyResolvedVisual): visual is ResolvedDiagram => visual.type === 'diagram' && visual.steps.some((step) => step.do === 'drop' || step.do === 'plug' || step.do === 'snap');
+  if (!video.scenes.some((scene) => moving(scene.visual))) return;
+  const {runs} = shortSchedule(video, stage);
+  video.scenes.forEach((scene, index) => {
+    if (!moving(scene.visual)) return;
+    const {visual, entranceLead, sceneFrames} = playScene(scene.visual, scene.durationInFrames, {isFirst: index === 0, isLast: index === video.scenes.length - 1, carried: runs[index]!.carried});
+    const options: DiagramStateOptions = {entranceLead, sceneFrames, hopLength: hopLengths(visual, layoutDiagram(visual, stage)), ...(tempo ? {tempo} : {})};
+    const at = (step: ResolvedDiagram['steps'][number]): string => `scenes[${index}].visual.steps[${listedAt(visual, step)}]`;
+    for (const step of visual.steps) {
+      if (step.do === 'drop') {
+        const {nodes} = computeDiagramState(visual, moveFrames(step, DROP.least).land, options);
+        for (const id of step.ids) {
+          if (nodes.find((node) => node.id === id)?.drop) continue;
+          add('warning', at(step), `"${id}" is on the board already, so there is nothing to drop: a drop brings its box in. Declare it "hidden": true (a teach scene that builds its picture starts without it), and drop it before anything else shows it.`);
+        }
+      }
+      // A snap cued as the scene starts restates one the scene before showed.
+      const snap = step.do === 'snap' ? moveFrames(step, SNAP.least) : null;
+      if (step.do === 'snap' && snap && snap.start > 0) {
+        const {edges} = computeDiagramState({...visual, steps: visual.steps.filter((each) => each !== step)}, snap.land, options);
+        for (const ref of step.ids) {
+          const edge = edges.find((each) => each.key === keyOf(visual.edges, ref));
+          if (edge && edge.draw * edge.opacity < 0.9) add('warning', at(step), `"${ref}" is not drawn yet when it snaps: show it before, so that the break is seen.`);
+        }
+      }
+    }
+    const fails = visual.steps.filter((step) => step.do === 'fail' || step.do === 'recover');
+    for (const step of visual.steps) {
+      if (step.do !== 'send' && step.do !== 'broadcast') continue;
+      // Its own hops, lost where a box is down.
+      const hops = messageHops({...visual, steps: [...fails, step].sort((a, b) => a.frame - b.frame)}, options);
+      const crossed = hops.find((hop) => {
+        const key = keyOf(visual.edges, arrowRef(hop.from, hop.to));
+        return [hop.start, Math.floor((hop.start + hop.arrival) / 2), hop.arrival - 1].some((frame) => computeDiagramState(visual, frame, options).edges.some((edge) => edge.key === key && (edge.broken?.gap ?? 0) > 0));
+      });
+      if (crossed) add('warning', at(step), `the message crosses "${crossed.from}>${crossed.to}" while it is snapped: mend it first with a "clear" or a "plug", or send it another way.`);
     }
   });
 }

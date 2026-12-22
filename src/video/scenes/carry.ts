@@ -323,8 +323,8 @@ function standing(visual: ResolvedDiagram | ResolvedRing | ResolvedLog, stage: R
         edges: byId(
           state.edges,
           (edge) => edge.key,
-          // What an arrow is includes what it is drawn as: radio, a fiber, or a line.
-          (edge) => (there(edge.draw * edge.opacity) ? {is: [edge.label, edge.dashed, edge.both, edge.medium ?? null], glow: lit(edge.glow, edge.glowColor), dim: there(edge.dim)} : null),
+          // What an arrow is includes what it is drawn as: radio, a fiber, or a line; and whether it is snapped.
+          (edge) => (there(edge.draw * edge.opacity) ? {is: [edge.label, edge.dashed, edge.both, edge.medium ?? null], glow: lit(edge.glow, edge.glowColor), dim: there(edge.dim), ...(edge.broken ? {broken: true} : {})} : null),
         ),
         groups: byId(
           state.groups,

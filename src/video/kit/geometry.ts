@@ -58,6 +58,35 @@ export const makeCurve = (p0: Point, c1: Point, c2: Point, p1: Point): Curve => 
 /** The same curve travelled in the opposite direction. */
 export const reverseCurve = (curve: Curve): Curve => makeCurve(curve.p1, curve.c2, curve.c1, curve.p0);
 
+const between = (a: Point, b: Point, t: number): Point => ({x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t});
+
+/** The part of a curve from parameter `from` to parameter `to`, as a curve of its own along the same points. */
+export const curvePart = (curve: Curve, from: number, to: number): Curve => {
+  // Each control point of the part is the curve's points lerped three times over, at its own mix of the two ends.
+  const at = (t1: number, t2: number, t3: number): Point => {
+    const [a, b, c] = [between(curve.p0, curve.c1, t1), between(curve.c1, curve.c2, t1), between(curve.c2, curve.p1, t1)];
+    return between(between(a, b, t2), between(b, c, t2), t3);
+  };
+  return makeCurve(at(from, from, from), at(from, from, to), at(from, to, to), at(to, to, to));
+};
+
+/** The parameter at which `share` (0 to 1) of a curve's length lies behind it: where a line drawn that far ends. */
+export const paramAtShare = (curve: Curve, share: number): number => {
+  if (share <= 0) return 0;
+  if (share >= 1) return 1;
+  const lengths = [0];
+  let previous = curve.p0;
+  for (let i = 1; i <= 48; i++) {
+    const point = pointOn(curve, i / 48);
+    lengths.push(lengths[i - 1]! + Math.hypot(point.x - previous.x, point.y - previous.y));
+    previous = point;
+  }
+  const wanted = share * lengths[48]!;
+  const next = lengths.findIndex((length) => length >= wanted);
+  const last = lengths[next - 1]!;
+  return (next - 1 + (wanted - last) / (lengths[next]! - last || 1)) / 48;
+};
+
 /** Where the ray from the centre of `box` towards `target` leaves the box (grown by `pad`). */
 export const boxExit = (box: Box, target: Point, pad = 0): Point => {
   const dx = target.x - box.cx;

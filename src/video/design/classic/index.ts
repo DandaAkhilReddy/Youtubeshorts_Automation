@@ -11,6 +11,7 @@ import {entrance} from '../../kit/entrance';
 import type {Design} from '../types';
 import {ClassicGroupFrame} from './GroupFrame';
 import {ClassicCommitMarker, ClassicLaneName, ClassicLogCell, ClassicLogMiss, ClassicLogTape, ClassicReadPointer} from './Log';
+import {ClassicPlugHead, ClassicSpark} from './Moves';
 import {ClassicPacket} from './Packet';
 import {ClassicCodeBand, ClassicCodeLine, ClassicCodePanel, ClassicPartCard} from './Parts';
 import {ClassicKeyLabel, ClassicTally} from './Ring';
@@ -33,6 +34,8 @@ export const classic: Design = {
   CardIcon: ClassicIcon,
   cardInk: classicInk,
   Wire: ClassicWire,
+  PlugHead: ClassicPlugHead,
+  Spark: ClassicSpark,
   Packet: ClassicPacket,
   SequenceArrow: ClassicSequenceArrow,
   GroupFrame: ClassicGroupFrame,

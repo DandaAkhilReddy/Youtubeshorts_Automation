@@ -3,9 +3,10 @@ import {describe, expect, it} from 'vitest';
 import {DEFAULT_BRAND} from '../../src/core/brand';
 import {FPS, TOTAL_FRAMES} from '../../src/core/constants';
 import {LANGUAGES} from '../../src/core/languages';
-import {LATE_STEP_FRAMES, resolveStoryboard, sceneStartSeconds} from '../../src/core/resolve';
+import {standingAtEnd} from '../../src/core/build';
+import {LATE_STEP_FRAMES, MOVE_LEAD, SUBSCRIBE_TAP, resolveStoryboard, sceneStartSeconds, type AnyResolvedScene, type ResolvedDiagram} from '../../src/core/resolve';
 import {buildCues, buildSrt} from '../../src/core/srt';
-import {storyboardSchema} from '../../src/core/storyboard';
+import {storyboardSchema, storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
 import {estimateTiming, type VoiceTiming} from '../../src/core/timing';
 
 const sample = storyboardSchema.parse(JSON.parse(fs.readFileSync('content/storyboards/load-balancing.json', 'utf8')));
@@ -163,5 +164,83 @@ describe('buildSrt', () => {
     // A mark that would have been a cue by itself is in the cue of the word before it, still spaced as typed.
     expect(track('Every user sees an error. ... Then it comes back.')).toEqual(['Every user sees an error. ...', 'Then it comes back.']);
     expect(track('हर user को error दिखता है । फिर ?')).toEqual(['हर user को error दिखता है ।', 'फिर ?']);
+  });
+});
+
+describe('resolveStoryboard: style 2', () => {
+  const short3 = (): StoryboardV2 => storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/load-balancing.json', 'utf8')));
+  const resolve = (board: StoryboardV2) => {
+    const timing = estimateTiming(board, 'en');
+    return {timing, props: resolveStoryboard(board, timing, {brand: DEFAULT_BRAND})};
+  };
+  const stepsOf = (scene: AnyResolvedScene) => (scene.visual as ResolvedDiagram).steps;
+
+  it('gives a move the frames it starts early by, never more than its scene has had', () => {
+    const board = short3();
+    const visual = board.scenes[5]!.visual as Extract<StoryboardV2['scenes'][number]['visual'], {type: 'diagram'}>;
+    visual.steps!.unshift({at: '@start', do: 'drop', ids: ['s1']});
+    visual.steps!.push({at: 'more', do: 'drop', ids: ['s2']}, {at: 'front', do: 'plug', ids: ['users>lb']}, {at: 'hides', do: 'snap', ids: ['users>lb']});
+    const steps = stepsOf(resolve(board).props.scenes[5]!);
+    const moves = steps.filter((step) => step.do === 'drop' || step.do === 'plug' || step.do === 'snap');
+    expect(moves.map((step) => [step.do, step.frame === 0, 'lead' in step ? step.lead : undefined])).toEqual([
+      ['drop', true, 0],
+      ['drop', false, MOVE_LEAD.drop],
+      ['plug', false, MOVE_LEAD.plug],
+      ['snap', false, MOVE_LEAD.snap],
+    ]);
+    // The cue is still where the word is: a move lands on it.
+    expect(moves[1]!.frame).toBe(steps.find((step) => step.do === 'show' && step.ids.includes('s2'))!.frame);
+  });
+
+  it('leaves what a drop or a plug brought in standing for the scene after, and a snapped arrow with it', () => {
+    const visual = {
+      nodes: [{id: 'app'}, {id: 'db', hidden: true}, {id: 'files', hidden: true}],
+      edges: [{from: 'app', to: 'db', hidden: true}, {from: 'app', to: 'files', hidden: true}],
+      steps: [
+        {do: 'drop' as const, ids: ['db']},
+        {do: 'plug' as const, ids: ['db>app']},
+        {do: 'snap' as const, ids: ['app>files']},
+      ],
+    };
+    // In a picture not built, the plug brings its arrow and boxes; a snap brings nothing.
+    expect(standingAtEnd(visual)).toEqual(['app', 'app>db', 'db']);
+    expect(standingAtEnd({...visual, build: true})).toEqual(['app', 'app>db', 'app>files', 'db', 'files']);
+  });
+
+  it('presses subscribe on the word "subscribe", mid-video and at the end, for a storyboard of style 2 only', () => {
+    const board = short3();
+    const before = resolve(board);
+    const usual = before.props.subscribe!;
+    expect(usual.map((window) => window.size)).toEqual(['small', 'full']);
+    for (const window of usual) expect(window).not.toHaveProperty('tap');
+    const after = resolve({...board, style: 2});
+    const said = (index: number) => before.timing.scenes[index]!.words.find((word) => /^subscribe/i.test(word.text))!.start;
+    for (const [k, index] of [4, 12].entries()) {
+      const window = after.props.subscribe![k]!;
+      expect(window.from + window.tap!, window.size).toBe(Math.round(said(index) * FPS));
+      // It opens where it did, and stays on past the press.
+      expect(window.from).toBe(usual[k]!.from);
+      expect(window.from + window.durationInFrames).toBeGreaterThanOrEqual(Math.min(after.props.durationInFrames!, window.from + window.tap! + SUBSCRIBE_TAP.tail));
+      expect(window.from + window.durationInFrames).toBeGreaterThanOrEqual(usual[k]!.from + usual[k]!.durationInFrames);
+    }
+    // Nothing else of the video moves.
+    expect({...after.props, subscribe: []}).toEqual({...before.props, subscribe: []});
+  });
+
+  it('opens the window early for a word said at once, and keeps the press inside the video', () => {
+    const board = {...short3(), style: 2 as const};
+    board.scenes[4]!.narration = {...board.scenes[4]!.narration, en: 'Subscribe now, if this is making sense. It keeps these videos coming.'};
+    board.scenes[12]!.narration = {...board.scenes[12]!.narration, en: 'That was load balancing. I will see you in the next one, so subscribe.'};
+    const {timing, props} = resolve(board);
+    const [mid, end] = [props.subscribe![0]!, props.subscribe![1]!];
+    // The hand has its time to come in: the window opens before the speech, never before its scene.
+    const speech = props.scenes[4]!.from + props.scenes[4]!.speechStart;
+    const word = Math.round(timing.scenes[4]!.words[0]!.start * FPS);
+    expect(word).toBe(speech);
+    expect(mid.from).toBe(Math.max(props.scenes[4]!.from, speech - SUBSCRIBE_TAP.lead));
+    expect(mid.tap).toBeGreaterThanOrEqual(SUBSCRIBE_TAP.lead);
+    // Said last, its press is followed by at least the frames it needs to be seen.
+    expect(end.from + end.durationInFrames).toBeLessThanOrEqual(props.durationInFrames!);
+    expect(end.durationInFrames - end.tap!).toBeGreaterThanOrEqual(SUBSCRIBE_TAP.least);
   });
 });

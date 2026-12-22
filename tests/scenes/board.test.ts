@@ -137,3 +137,18 @@ describe('planBoard with the camera pushed in (style 2)', () => {
     expect(Math.hypot(last.x - moved.x, last.y - moved.y)).toBeGreaterThan(20);
   });
 });
+
+describe('planBoard with the subscribe tap on its word (style 2)', () => {
+  it('presses each button, in the strip, on the card and in his lane, on the frame its window says', () => {
+    const written = JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8'));
+    const storyboard = storyboardV2Schema.parse({...written, style: 2});
+    const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en', 0.9), {brand: {...DEFAULT_BRAND, template: 'sketch', cast: {design: 'placeholder'}}, episode: 1});
+    const plan = planBoard(props, {stage: STAGE_WITH_CAST, lane: CAST_LANE, tempo: theme.tempo});
+    expect(plan.subscribe.map((window) => window.size)).toEqual(['small', 'full']);
+    for (const window of plan.subscribe) {
+      expect(window.tap, window.size).toBeGreaterThan(0);
+      expect(window.press, window.size).toBe(window.from + window.tap!);
+      expect(plan.beats.find((beat) => beat.does === 'subscribe' && beat.frame === window.press), window.size).toBeDefined();
+    }
+  });
+});

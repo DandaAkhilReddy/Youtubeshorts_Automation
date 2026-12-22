@@ -57,6 +57,42 @@ describe('the schema of version 2', () => {
     expect(anyStoryboardSchema.safeParse({...board, schemaVersion: 3}).success).toBe(false);
   });
 
+  it('takes the moves of style 2 (drop, plug, snap) and "style": 2, which a 59-second storyboard does not', () => {
+    const moved = (steps: unknown[], style?: unknown): unknown => {
+      const board = read(FIXTURE) as {scenes: Array<{visual: {steps: unknown[]}}>; style?: unknown};
+      board.scenes[5]!.visual.steps.push(...steps);
+      if (style !== undefined) board.style = style;
+      return board;
+    };
+    const moves = [
+      {at: 'more', do: 'drop', ids: ['s2', 's3']},
+      {at: 'front', do: 'plug', ids: ['users>lb', 'lb>s1']},
+      {at: 'hides', do: 'snap', ids: ['lb>s1'], shake: true},
+    ];
+    expect(storyboardV2Schema.safeParse(moved(moves, 2)).success).toBe(true);
+    expect(errors(checkStoryboard(storyboardV2Schema.parse(moved(moves, 2))))).toEqual([]);
+    for (const style of [1, 3, '2']) expect(storyboardV2Schema.safeParse(moved([], style)).success, `${style}`).toBe(false);
+    // A diagram takes up to 28 steps.
+    const steps = (count: number) => moved(Array.from({length: count - 8}, () => ({at: 'name', do: 'pulse', ids: ['lb']})));
+    expect(storyboardV2Schema.safeParse(steps(28)).success).toBe(true);
+    expect(storyboardV2Schema.safeParse(steps(29)).success).toBe(false);
+    // A plug and a snap go on arrows, a drop on boxes: the check says which the diagram does not have.
+    const wrong = storyboardV2Schema.parse(moved([{at: 'more', do: 'plug', ids: ['lb']}, {at: 'front', do: 'snap', ids: ['s1>s2']}, {at: 'hides', do: 'drop', ids: ['s9']}]));
+    expect(errors(checkStoryboard(wrong)).map((issue) => issue.message)).toEqual([
+      '"plug" names arrows, written "from>to": "lb" is not one',
+      expect.stringContaining('s1>s2'),
+      expect.stringContaining('s9'),
+    ]);
+    // Version 1 has none of it, and says whose they are.
+    const old = read('content/storyboards/load-balancing.json') as {scenes: Array<{visual: {steps: unknown[]}}>; style?: unknown};
+    old.scenes[0]!.visual.steps.push({at: '@start', do: 'drop', ids: ['lb']});
+    old.style = 2;
+    const refused = validateStoryboard(old).issues.map((issue) => issue.message).join('\n');
+    expect(storyboardSchema.safeParse(old).success).toBe(false);
+    expect(refused).toContain('"drop" is a step of a 3-minute Short');
+    expect(refused).toContain('"style" at the top is a field of a 3-minute Short');
+  });
+
   it('takes 2 to 4 parts with a title of at most 22 characters, and 8 to 28 scenes', () => {
     const ok = (board: unknown): boolean => storyboardV2Schema.safeParse(board).success;
     const board = fixture();

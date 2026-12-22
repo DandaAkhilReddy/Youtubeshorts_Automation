@@ -18,7 +18,7 @@ import type {Box, Point} from '../kit/geometry';
 import {fitFontSize, type FontName} from '../kit/text';
 import {calloutCentre, theme, type Rect} from '../theme';
 import type {SubscribeProps, SubscribeSize} from '../design/types';
-import type {SubscribeWindow} from '../../core/resolve';
+import {SUBSCRIBE_TAP, type SubscribeWindow} from '../../core/resolve';
 import {COVER_FRAMES} from '../scenes/transition';
 
 /** How long each size is usually shown, in frames at 30 fps: about 3 s in the strip, the last 5 s at the end. */
@@ -56,7 +56,9 @@ export function subscribeWindows(windows: readonly SubscribeWindow[], strip: {fr
     const from = Math.max(window.from, strip.from);
     const to = Math.min(window.from + window.durationInFrames, strip.to);
     if (from === window.from && to === window.from + window.durationInFrames) return [window];
-    return to - from >= SUBSCRIBE_LEAST ? [{...window, from, durationInFrames: to - from}] : [];
+    // A press on a word stays on it as far as the window kept allows.
+    const tap = window.tap === undefined ? {} : {tap: Math.max(SUBSCRIBE_TAP.lead, Math.min(window.tap - (from - window.from), to - from - SUBSCRIBE_TAP.least))};
+    return to - from >= SUBSCRIBE_LEAST ? [{...window, from, durationInFrames: to - from, ...tap}] : [];
   });
 }
 
@@ -84,17 +86,25 @@ export type SubscribeState = {
 /** The frame of the window the finger presses the button on. */
 export const tapFrame = (durationInFrames: number): number => Math.max(14, Math.min(Math.round(0.4 * durationInFrames), durationInFrames - 22));
 
+/**
+ * The longest the finger takes to come in to a press on a word: a press late in its window keeps the hand waiting
+ * rather than creeping up to it. The default press comes soon enough to need no more.
+ */
+const APPROACH_MOST = 40;
+
 /** Most the bell swings either way, in degrees. */
 export const BELL_SWING = 16;
 
 /**
  * Where everything is `frame` frames into a window `durationInFrames` long. Outside the window, nothing is shown.
- * One that holds (`hold`) does not fade out before its window ends: it is whole on its last frame.
+ * One that holds (`hold`) does not fade out before its window ends: it is whole on its last frame. `at` is the frame
+ * the button is pressed on when the window says (`SubscribeWindow.tap`); left out, `tapFrame`.
  */
-export function subscribeState(frame: number, durationInFrames: number, hold = false): SubscribeState {
+export function subscribeState(frame: number, durationInFrames: number, hold = false, at?: number): SubscribeState {
   const none: SubscribeState = {shown: 0, outline: 0, hand: 0, approach: 0, retreat: 0, press: 0, filled: 0, turned: 0, swing: 0, ringing: 0};
   if (!(frame >= 0 && frame < durationInFrames) || durationInFrames < SUBSCRIBE_LEAST) return none;
-  const tap = tapFrame(durationInFrames);
+  const tap = at ?? tapFrame(durationInFrames);
+  const approach = at === undefined ? tap - 6 : Math.min(tap - 6, APPROACH_MOST);
   const fade = Math.min(8, Math.floor(durationInFrames / 6));
   // Gone by the last frame of the window, so that it never vanishes in one step.
   const shown = easeOut(ramp(frame, 0, COVER_FRAMES)) * (hold ? 1 : 1 - easeInOut(ramp(frame, durationInFrames - fade, fade - 1)));
@@ -105,7 +115,7 @@ export function subscribeState(frame: number, durationInFrames: number, hold = f
     shown,
     outline: easeOut(ramp(frame, 0, Math.min(12, tap - 4))),
     hand: easeOut(ramp(frame, 0, Math.min(8, tap - 4))),
-    approach: easeInOut(ramp(frame, 3, tap - 6)),
+    approach: easeInOut(ramp(frame, tap - 3 - approach, approach)),
     retreat: easeIn(ramp(frame, tap + 8, 10)),
     press: clamp01(ramp(frame, tap - 3, 3) - ramp(frame, tap + 3, 4)),
     filled: easeOut(ramp(frame, tap, 6)),
@@ -388,14 +398,14 @@ export const SubscribeFrame: React.FC<{box: Box; shown: number; children: React.
  * leading colour as it is tapped, its label turning from "Subscribe" to "Subscribed", a ring spreading from where it
  * was tapped, and no finger or bell. It keeps to the same box and the same timing as every design.
  */
-export const PlainSubscribe: React.FC<SubscribeProps> = ({box, size, frame, durationInFrames, accent, hold, hand, bell}) => {
-  const state = subscribeState(frame, durationInFrames, hold);
+export const PlainSubscribe: React.FC<SubscribeProps> = ({box, size, frame, durationInFrames, accent, hold, hand, bell, tap: at}) => {
+  const state = subscribeState(frame, durationInFrames, hold, at);
   if (state.shown <= 0.001) return null;
   const face = {family: theme.fontLatin, weight: 800, metrics: 'heavy' as const};
   const parts = subscribeParts(box, size, face, hand !== false, bell);
   const b = parts.button;
   const scale = 1 - 0.05 * state.press;
-  const tap = tapFrame(durationInFrames);
+  const tap = at ?? tapFrame(durationInFrames);
   const ripple = clamp01((frame - tap) / 12);
   const label = (text: string, color: string, opacity: number): React.ReactNode =>
     opacity > 0.001 ? (

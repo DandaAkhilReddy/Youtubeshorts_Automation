@@ -11,7 +11,7 @@
 
 /** A step of a diagram, as far as what it names goes: one as its author wrote it and a resolved one both fit. */
 export type NamingStep =
-  | {do: 'show' | 'hide' | 'highlight' | 'pulse' | 'dim' | 'fail' | 'recover'; ids: string[]}
+  | {do: 'show' | 'hide' | 'highlight' | 'pulse' | 'dim' | 'fail' | 'recover' | 'drop' | 'snap' | 'plug'; ids: string[]}
   | {do: 'badge' | 'set' | 'store' | 'count' | 'stamp'; id: string}
   | {do: 'note'; near?: string}
   | {do: 'send'; path: string[]}
@@ -30,8 +30,8 @@ export const arrowRef = (from: string, to: string): string => `${from}>${to}`;
 
 /**
  * The boxes, groups and arrows ("from>to") a step brings onto the stage of a diagram that is being built: what it
- * shows, sends a message over, lights up, stamps, marks or writes on. A `hide`, a `dim`, a `clear` and a `zoom` (which
- * only moves the camera) bring nothing in.
+ * shows, drops, plugs in or snaps, sends a message over, lights up, stamps, marks or writes on. A `hide`, a `dim`, a
+ * `clear` and a `zoom` (which only moves the camera) bring nothing in.
  */
 export function namedBy(step: NamingStep): string[] {
   switch (step.do) {
@@ -40,6 +40,9 @@ export function namedBy(step: NamingStep): string[] {
     case 'pulse':
     case 'fail':
     case 'recover':
+    case 'drop':
+    case 'snap':
+    case 'plug':
       return step.ids;
     case 'badge':
     case 'set':
@@ -107,8 +110,8 @@ export function standingAtEnd(visual: Standing): string[] {
       for (const ref of step.ids) on.delete(keyOf(visual.edges, ref));
       continue;
     }
-    // A diagram that is not being built only gains what is shown and what a message travels over.
-    if (!visual.build && step.do !== 'show' && step.do !== 'send' && step.do !== 'broadcast') continue;
+    // A diagram that is not being built only gains what is shown, dropped or plugged in, and what a message travels over.
+    if (!visual.build && step.do !== 'show' && step.do !== 'drop' && step.do !== 'plug' && step.do !== 'send' && step.do !== 'broadcast') continue;
     for (const ref of namedBy(step)) {
       // Only an arrow the diagram has is brought in; a message between boxes with none between them brings the boxes.
       const refs = visual.build || step.do !== 'show' ? withEnds(ref) : [ref];

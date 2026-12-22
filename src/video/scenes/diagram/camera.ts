@@ -1,6 +1,6 @@
 /**
  * The camera of a diagram's board (style 2): a `zoom` step pushes in on the things it names and holds there until the
- * next one, and `shake` on a `fail`, a `stamp` or a `send` jolts the picture. Only the picture moves: the notes in the
+ * next one, and `shake` on a `fail`, a `stamp`, a `send` or a `snap` jolts the picture. Only the picture moves: the notes in the
  * strip under the stage, big words, the captions, the header and the cast stay where they are.
  *
  * Pure: the view at a frame is a function of the visual, its layout, the stage, the scene's bounds and the frame.
@@ -12,6 +12,7 @@ import type {Box, Point} from '../../kit/geometry';
 import type {Rect} from '../../theme';
 import {CARRY_FRAMES} from '../transition';
 import type {DiagramLayout} from './layout';
+import {SNAP, moveFrames} from './moves';
 import {sendLandings, type DiagramStateOptions} from './state';
 
 /**
@@ -138,7 +139,7 @@ export function framingAt(plan: Pick<CameraPlan, 'start' | 'moves'>, frame: numb
 
 /**
  * The camera of a diagram scene, or null when nothing moves it. `timing` is what the scene's state is computed with:
- * a `send` shakes the picture as it lands.
+ * a `send` shakes the picture as it lands, a `snap` as its arrow breaks.
  */
 export function cameraPlan(visual: ResolvedDiagram, layout: DiagramLayout, stage: Rect, bounds: CameraBounds, timing: DiagramStateOptions = {}): CameraPlan | null {
   if (!hasCamera(visual)) return null;
@@ -168,7 +169,8 @@ export function cameraPlan(visual: ResolvedDiagram, layout: DiagramLayout, stage
   const landings = visual.steps.some((step) => step.do === 'send' && step.shake) ? sendLandings(visual, timing) : [];
   const jolts = visual.steps.flatMap((step, index) => {
     if (!('shake' in step) || step.shake !== true) return [];
-    const at = step.do === 'send' ? landings[index] : step.frame;
+    // A message shakes it as it lands, a snap as its arrow breaks, the others on their word.
+    const at = step.do === 'send' ? landings[index] : step.do === 'snap' ? moveFrames(step, SNAP.least).land : step.frame;
     return at === null || at === undefined ? [] : [at];
   });
   return {stage, window, start, moves, jolts, bounds};

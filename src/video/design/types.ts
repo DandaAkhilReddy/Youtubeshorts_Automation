@@ -133,8 +133,8 @@ export type WireProps = {
   color: string;
   /** Declared dashed in the storyboard: a looser kind of link. */
   dashed: boolean;
-  /** An arrowhead where it ends, or at both ends. */
-  heads: 'end' | 'both';
+  /** An arrowhead where it ends, or at both ends; at its start only, or none, for a half of a snapped arrow or a line a plug is drawing. */
+  heads: 'end' | 'both' | 'start' | 'none';
   seed: number;
   /**
    * What the arrow is, when it is a medium (`edges[].medium`): radio waves cross the air, light runs in a glass fiber.
@@ -142,6 +142,16 @@ export type WireProps = {
    */
   medium?: Medium;
 };
+
+/**
+ * The plug at the growing end of a line (`plug`, style 2), going into its socket: the tips of its two prongs are at
+ * `tip`, pointing along `angle` (degrees, 0 to the right, 90 down), its body behind them on the line. SVG: it is
+ * drawn inside a <g>.
+ */
+export type PlugHeadProps = {tip: Point; angle: number; seed: number; opacity: number};
+
+/** A spark where a plug seats or a line snaps: short strokes flying out from `at`, `t` (0 to 1) of their way, in `color`. SVG. */
+export type SparkProps = {at: Point; t: number; color: string; seed: number};
 
 export type PacketProps = {
   /** Where the message is (`back` 0) and where it was a little earlier (`back` up to about 0.3 of its way), for a tail. */
@@ -500,6 +510,8 @@ export type SubscribeProps = {
   seed: number;
   /** It stays whole to the last frame of its window instead of going before it: the one a video ends on. */
   hold?: boolean;
+  /** The frame of the window the button is pressed on, when it is pressed on a word (`SubscribeWindow.tap`). */
+  tap?: number;
   /**
    * False: it draws no hand of its own, and its bell and button fill the box between them. The channel's cast presses
    * the button in its lane (src/video/cast), so the drawn hand would be a second one.
@@ -594,6 +606,9 @@ export type Design = {
 
   /** An arrow of a diagram. SVG: it is drawn inside a <g>. */
   Wire: React.FC<WireProps>;
+  /** The head of a line being plugged in, and the spark of a plug seating or a line snapping (style 2). SVG. */
+  PlugHead: React.FC<PlugHeadProps>;
+  Spark: React.FC<SparkProps>;
   /** A travelling message, in every kind of scene. SVG. */
   Packet: React.FC<PacketProps>;
   /**

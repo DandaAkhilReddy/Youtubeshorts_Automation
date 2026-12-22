@@ -5,15 +5,16 @@ import {HEIGHT, WIDTH} from '../../../core/constants';
 import type {ResolvedDiagram} from '../../../core/resolve';
 import {design} from '../../design';
 import {clamp01} from '../../kit/anim';
-import {pointOn, reverseCurve, route, type Box, type Curve, type Point} from '../../kit/geometry';
+import {angleOn, paramAtShare, pointOn, reverseCurve, route, type Box, type Curve, type Point} from '../../kit/geometry';
 import {Callout, calloutMaxWidth, stripClear, type StripWindow} from '../../kit/Callout';
 import {NodeCard} from '../../kit/NodeCard';
 import {seedOf} from '../../kit/seed';
 import {COLOR_HEX, theme, type Rect, dimTo} from '../../theme';
 import {alikeRows} from '../alike';
 import {cameraAt, cameraPlan, type CameraBounds, type Shot} from './camera';
+import {MoveWire} from './MoveWire';
 import {MAX_DATA_ROWS, MESSAGE_DOT_RADIUS, bigWordPlace, edgeLabelBox, edgeLabelFade, edgeLabelShown, hopLengths, layoutDiagram, messageLabelBox, messageLabelShown, noteBox} from './layout';
-import {computeDiagramState, edgeKey, type Hop, type NoteState} from './state';
+import {computeDiagramState, edgeKey, type Hop, type NodeState, type NoteState} from './state';
 
 export type DiagramSceneProps = {
   visual: ResolvedDiagram;
@@ -95,6 +96,14 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
   const s = layout.scale;
   const drawing = design();
 
+  /** How far a box a plug seats into is pushed: along the way the line comes into it. */
+  const pushed = ({edge, end, px}: NonNullable<NodeState['push']>): Point | undefined => {
+    const curve = curves.get(edge);
+    if (!curve) return undefined;
+    const a = ((end === 'to' ? angleOn(curve, 1) : angleOn(curve, 0) + 180) * Math.PI) / 180;
+    return {x: Math.cos(a) * px, y: Math.sin(a) * px};
+  };
+
   /** Curve a message travels along, in its direction of travel. */
   const travelCurve = (from: string, to: string): Curve | null => {
     const forward = curves.get(edgeKey(from, to));
@@ -113,8 +122,10 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
     const line = theme.tempo.board?.line;
     const shown = line ? edgeLabelFade(edge.draw, theme.tempo.draw, line) : edgeLabelShown(edge.draw);
     if (!curve || !edge.label || shown <= 0 || edge.opacity <= 0.01) return null;
+    // A label on an arrow that snaps goes as it breaks apart under it.
+    const whole = edge.broken ? 1 - clamp01(edge.broken.gap) : 1;
     return (
-      <g key={edge.key} opacity={edge.opacity * dimTo(edge.dim, 0.75) * shown}>
+      <g key={edge.key} opacity={edge.opacity * dimTo(edge.dim, 0.75) * shown * whole}>
         <drawing.ArrowLabel box={edgeLabelBox(curve, edge.label)} text={edge.label} seed={seedOf(`${edge.key} ${edge.label}`)} />
       </g>
     );
@@ -158,7 +169,11 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
             const color = edge.glow > edge.active ? edge.glowColor : edge.activeColor;
             return (
               <g key={edge.key} opacity={edge.opacity * dimTo(edge.dim, 0.75)}>
-                <drawing.Wire curve={curve} draw={edge.draw} lit={lit} color={color} dashed={edge.dashed ?? false} heads={edge.both ? 'both' : 'end'} seed={seedOf(edge.key)} {...(edge.medium ? {medium: edge.medium} : {})} />
+                {edge.plug || edge.broken ? (
+                  <MoveWire curve={curve} edge={edge} lit={lit} color={color} frame={frame} />
+                ) : (
+                  <drawing.Wire curve={curve} draw={edge.draw} lit={lit} color={color} dashed={edge.dashed ?? false} heads={edge.both ? 'both' : 'end'} seed={seedOf(edge.key)} {...(edge.medium ? {medium: edge.medium} : {})} />
+                )}
               </g>
             );
           })}
@@ -218,12 +233,20 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
             {...(node.reading ? {reading: true} : {})}
             {...(node.dial ? {dial: node.dial} : {})}
             {...(node.was ? {was: node.was} : {})}
+            {...(node.drop ? {drop: node.drop} : {})}
+            {...(node.push ? {push: pushed(node.push)} : {})}
           />
         );
       })}
 
       {/* Message labels ride above the boxes so a box can never hide what a message is. */}
       <svg width={WIDTH} height={HEIGHT} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible'}}>
+        {state.edges.map((edge) => {
+          // A spark flies over the boxes it is struck beside.
+          const curve = edge.spark ? curves.get(edge.key) : undefined;
+          if (!edge.spark || !curve || edge.opacity <= 0.01) return null;
+          return <drawing.Spark key={`spark ${edge.key}`} at={pointOn(curve, paramAtShare(curve, edge.spark.at))} t={edge.spark.t} color={edge.spark.color} seed={seedOf(edge.key)} />;
+        })}
         {state.packets.map((packet) => {
           if (!packet.label) return null;
           const curve = travelCurve(packet.from, packet.to);

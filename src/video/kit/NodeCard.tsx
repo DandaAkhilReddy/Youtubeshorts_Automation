@@ -166,7 +166,14 @@ export type NodeCardProps = {
    * and fades over `REDRAW_FADE` frames while the new one is drawn in, as an entering box is.
    */
   was?: Redraw;
+  /** While it is dropped into place (`NodeState.drop`): how far above its place it is, how squashed it lands and how much of it shows. */
+  drop?: {lift: number; squash: number; opacity: number};
+  /** While a plug seats into it: how far it is pushed from its place, px. */
+  push?: {x: number; y: number};
 };
+
+/** How a dropped box squashes as it lands: this share wider and that share shorter at the most, its foot where it was. */
+export const LANDING = {wider: 0.08, shorter: 0.14} as const;
 
 /** How long the body a box had before a `set` changed its kind takes to fade, in frames, and how much it shrinks meanwhile. */
 export const REDRAW_FADE = 8;
@@ -267,6 +274,8 @@ export const NodeCard: React.FC<NodeCardProps> = ({
   reading,
   dial,
   was,
+  drop,
+  push,
 }) => {
   if (appear <= 0.001) return null;
 
@@ -299,6 +308,11 @@ export const NodeCard: React.FC<NodeCardProps> = ({
   const left = box.cx - box.w / 2;
   const top = box.cy - box.h / 2;
   const local = (b: Box): Box => ({...b, cx: b.cx - left, cy: b.cy - top});
+  // Dropped in, or pushed by a plug, it is away from its place, and squashed as it lands.
+  const squash = drop?.squash ?? 0;
+  const across = shake * 9 + (push?.x ?? 0);
+  const down = coming.rise + (push?.y ?? 0) - (drop?.lift ?? 0) + (squash * LANDING.shorter * box.h) / 2;
+  const squashed = squash > 0 ? ` scale(${(1 + LANDING.wider * squash).toFixed(4)}, ${(1 - LANDING.shorter * squash).toFixed(4)})` : '';
 
   return (
     <div
@@ -308,8 +322,8 @@ export const NodeCard: React.FC<NodeCardProps> = ({
         top: box.cy - box.h / 2,
         width: box.w,
         height: box.h,
-        opacity: coming.opacity,
-        transform: `translate(${(shake * 9).toFixed(2)}px, ${coming.rise.toFixed(2)}px)${coming.rotate ? ` rotate(${coming.rotate.toFixed(2)}deg)` : ''} scale(${transformScale.toFixed(4)})`,
+        opacity: coming.opacity * (drop?.opacity ?? 1),
+        transform: `translate(${across.toFixed(2)}px, ${down.toFixed(2)}px)${coming.rotate ? ` rotate(${coming.rotate.toFixed(2)}deg)` : ''} scale(${transformScale.toFixed(4)})${squashed}`,
       }}
     >
       {/* While it is drawn again as another kind, what it was goes: a little smaller, fainter, then gone, all inside its box. */}

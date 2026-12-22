@@ -334,7 +334,15 @@ function checkDiagram(visual: DiagramVisual | DiagramVisualV2, path: string, add
         break;
       case 'fail':
       case 'recover':
+      case 'drop':
         s.ids.forEach((id) => checkNode(id, p));
+        break;
+      case 'snap':
+      case 'plug':
+        for (const ref of s.ids) {
+          if (ref.includes('>')) checkRef(ref, p);
+          else add('error', p, `"${s.do}" names arrows, written "from>to": "${ref}" is not one`);
+        }
         break;
       case 'badge':
       case 'set':
@@ -2458,8 +2466,8 @@ function checkShort3Narration(
 }
 
 /** The fields of a diagram that only a 3-minute Short has, and what each goes on; and the steps only its diagram has. */
-const SHORT3_FIELDS: Readonly<Record<string, string>> = {medium: 'on an arrow', lock: 'on a send or a broadcast', shake: 'on a send, a fail or a stamp', big: 'on a note', hookWritten: 'at the top', hookKey: 'at the top'};
-const SHORT3_STEPS: readonly string[] = ['count', 'stamp', 'zoom'];
+const SHORT3_FIELDS: Readonly<Record<string, string>> = {medium: 'on an arrow', lock: 'on a send or a broadcast', shake: 'on a send, a fail, a stamp or a snap', big: 'on a note', hookWritten: 'at the top', hookKey: 'at the top', style: 'at the top'};
+const SHORT3_STEPS: readonly string[] = ['count', 'stamp', 'zoom', 'drop', 'snap', 'plug'];
 
 /**
  * What to add to the schema's refusal of a 59-second storyboard that uses a field or a step of the 3-minute Short's

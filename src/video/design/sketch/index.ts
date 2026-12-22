@@ -14,6 +14,7 @@ import {SketchHook} from './Hook';
 import {SketchIcon, sketchIconInk} from './Icon';
 import {sketchInk} from './ink';
 import {SketchCommitMarker, SketchLaneName, SketchLogCell, SketchLogMiss, SketchLogTape, SketchReadPointer} from './Log';
+import {SketchPlugHead, SketchSpark} from './Moves';
 import {SketchPacket} from './Packet';
 import {SketchPartCard} from './PartCard';
 import {SketchPhoto} from './Photo';
@@ -56,6 +57,8 @@ export const sketch: Design = {
   iconInk: sketchIconInk,
   cardInk: sketchInk,
   Wire: SketchWire,
+  PlugHead: SketchPlugHead,
+  Spark: SketchSpark,
   Packet: SketchPacket,
   SequenceArrow: SketchSequenceArrow,
   GroupFrame: SketchGroupFrame,

@@ -570,9 +570,21 @@ export const noteStepV2Schema = step('note', {...noteShape, big: z.boolean().opt
 export const zoomStepSchema = step('zoom', {ids: z.array(refSchema).max(6), scale: z.number().min(1.2).max(2).optional()});
 
 /**
- * The steps of a diagram in a 3-minute Short: those of version 1, a message that may be locked, `count`, `stamp` and
- * `zoom`; a `send`, `fail` or `stamp` may jolt the board, and a `note` may be a big word. Each is listed under the name
- * its `do` has.
+ * The moves of a 3-minute Short's diagram ("style 2"), each landing on its cue word: it starts early by its own length,
+ * never before its scene. `drop`: its boxes fall into place and squash as they land; it brings them in, as a `show` does.
+ * `snap`: each arrow ("a>b") breaks in the middle and its halves spring apart; it stays broken until a `clear` (or a
+ * `plug` that mends it), and a later scene draws it whole again unless it snaps it at "@start". `plug`: each arrow's line
+ * grows from "a" with a plug at its head, which seats into "b" with a push and a spark; it brings the arrow in, and one
+ * there already is drawn again, solid.
+ */
+export const dropStepSchema = step('drop', {ids: z.array(idSchema).min(1).max(6)});
+export const snapStepSchema = step('snap', {ids: z.array(refSchema).min(1).max(6), ...shaken});
+export const plugStepSchema = step('plug', {ids: z.array(refSchema).min(1).max(6)});
+
+/**
+ * The steps of a diagram in a 3-minute Short: those of version 1, a message that may be locked, `count`, `stamp`,
+ * `zoom`, `drop`, `snap` and `plug`; a `send`, `fail`, `stamp` or `snap` may jolt the board, and a `note` may be a big
+ * word. Each is listed under the name its `do` has.
  */
 export const diagramStepV2Schema = z.discriminatedUnion('do', [
   diagramSteps.show,
@@ -592,6 +604,9 @@ export const diagramStepV2Schema = z.discriminatedUnion('do', [
   countStepSchema,
   stampStepSchema,
   zoomStepSchema,
+  dropStepSchema,
+  snapStepSchema,
+  plugStepSchema,
 ]);
 
 /**
@@ -608,7 +623,7 @@ export const diagramVisualV2Schema = z.strictObject({
    * picture at once too.
    */
   build: z.boolean().optional(),
-  steps: z.array(diagramStepV2Schema).max(18).optional(),
+  steps: z.array(diagramStepV2Schema).max(28).optional(),
 });
 
 /** One or more line numbers of a listing, counted from 1. */
@@ -786,6 +801,11 @@ export const storyboardV2Schema = z.strictObject({
   schemaVersion: z.literal(2),
   /** The format of the video. One for now; a storyboard of version 1 names none and is a 59-second Short. */
   format: z.literal('short3'),
+  /**
+   * "style 2": the behaviours that change how a whole video is timed rather than what one step draws, which a
+   * storyboard asks for here. For now one: the subscribe buttons are tapped on the narration's word "subscribe".
+   */
+  style: z.literal(2).optional(),
   ...head,
   /**
    * How the written question (`hook`) comes on ("style 2"): "spoken" (the default), written word by word as the voice
@@ -826,6 +846,9 @@ export type DiagramStepV2 = z.infer<typeof diagramStepV2Schema>;
 export type CountStep = z.infer<typeof countStepSchema>;
 export type StampStep = z.infer<typeof stampStepSchema>;
 export type ZoomStep = z.infer<typeof zoomStepSchema>;
+export type DropStep = z.infer<typeof dropStepSchema>;
+export type SnapStep = z.infer<typeof snapStepSchema>;
+export type PlugStep = z.infer<typeof plugStepSchema>;
 export type AgendaVisual = z.infer<typeof agendaVisualSchema>;
 export type RecapVisual = z.infer<typeof recapVisualSchema>;
 export type CodeVisual = z.infer<typeof codeVisualSchema>;

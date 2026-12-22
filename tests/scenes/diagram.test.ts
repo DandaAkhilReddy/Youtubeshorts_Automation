@@ -4,6 +4,7 @@ import {CARD, fitCardText} from '../../src/video/kit/card';
 import {pointOn, reverseCurve, route, type Box} from '../../src/video/kit/geometry';
 import {MARK} from '../../src/video/kit/card';
 import {BIG_WORD, MAX_DATA_ROWS, MESSAGE_LABEL_HALF, bigWordPlace, layoutDiagram, messageLabelY, nodeTexts} from '../../src/video/scenes/diagram/layout';
+import {DROP, PLUG, SNAP, moveFrames} from '../../src/video/scenes/diagram/moves';
 import {BURST_STAGGER, HOP_FRAMES, LATE_RESERVE, MIN_HOP_FRAMES, REVEAL_LEAD, computeDiagramState} from '../../src/video/scenes/diagram/state';
 import {COLOR_HEX, STAGE, STAGE_WITH_CAPTIONS, theme} from '../../src/video/theme';
 
@@ -549,5 +550,152 @@ describe('computeDiagramState: a big word ("style 2")', () => {
       }
       expect(bigWordPlace('O(1)', stage).size).toBe(BIG_WORD.most);
     }
+  });
+});
+
+describe('computeDiagramState: the moves ("style 2")', () => {
+  type Step = ResolvedDiagram['steps'][number];
+  // A move as the resolver hands it over: its cue, the word it lands on, and the lead it starts early by.
+  const shop = (steps: Step[]): ResolvedDiagram => ({
+    type: 'diagram',
+    rows: [['you'], ['app'], ['db', 'files']],
+    nodes: [
+      {id: 'you', kind: 'user', label: 'You'},
+      {id: 'app', kind: 'server', label: 'App'},
+      {id: 'db', kind: 'database', label: 'Database'},
+      {id: 'files', kind: 'tool', label: 'Files', hidden: true},
+    ],
+    edges: [
+      {from: 'you', to: 'app'},
+      {from: 'app', to: 'db', dashed: true, label: 'maybe'},
+      {from: 'app', to: 'files'},
+    ],
+    steps,
+  });
+  const nodeOf = (v: ResolvedDiagram, frame: number, id: string) => computeDiagramState(v, frame).nodes.find((n) => n.id === id)!;
+  const edgeOf = (v: ResolvedDiagram, frame: number, key: string) => computeDiagramState(v, frame).edges.find((e) => e.key === key)!;
+
+  it('starts each move early by its own length, never before its scene', () => {
+    expect(moveFrames({do: 'drop', frame: 30}, DROP.least)).toEqual({start: 20, land: 30});
+    expect(moveFrames({do: 'plug', frame: 60, lead: 12}, PLUG.least)).toEqual({start: 48, land: 60});
+    expect(moveFrames({do: 'snap', frame: 90}, SNAP.least)).toEqual({start: 85, land: 90});
+    // Cued as the scene starts, it starts with it and lands as soon as it can.
+    expect(moveFrames({do: 'drop', frame: 0, lead: 0}, DROP.least)).toEqual({start: 0, land: DROP.least});
+    expect(moveFrames({do: 'plug', frame: 4, lead: 4}, PLUG.least)).toEqual({start: 0, land: PLUG.least});
+  });
+
+  it('drops a box into place on its word, squashing as it lands, and draws its arrows once it has', () => {
+    const v = shop([{frame: 30, do: 'drop', ids: ['files'], lead: 10}]);
+    expect(nodeOf(v, 19, 'files').appear).toBe(0);
+    expect(nodeOf(v, 19, 'files').drop).toBeUndefined();
+    // Whole from the moment it falls, high above its place and fading in.
+    expect(nodeOf(v, 20, 'files').appear).toBe(1);
+    expect(nodeOf(v, 20, 'files').drop).toEqual({lift: DROP.height, squash: 0, opacity: expect.closeTo(1 / DROP.fade, 5)});
+    // Falling faster and faster.
+    expect(nodeOf(v, 25, 'files').drop!.lift).toBeGreaterThan(0.7 * DROP.height);
+    expect(nodeOf(v, 29, 'files').drop!.lift).toBeLessThan(0.2 * DROP.height);
+    expect(edgeOf(v, 29, 'app>files').draw).toBe(0);
+    // On the word: down, squashing.
+    expect(nodeOf(v, 30, 'files').drop!.lift).toBe(0);
+    expect(nodeOf(v, 30, 'files').drop!.squash).toBeGreaterThan(0.5);
+    expect(edgeOf(v, 45, 'app>files').draw).toBeGreaterThan(0.9);
+    expect(nodeOf(v, 30 + DROP.squash, 'files').drop).toBeUndefined();
+    expect(nodeOf(v, 80, 'files').appear).toBe(1);
+  });
+
+  it('keeps a box that is still to be dropped off the stage until it falls, and drops nothing that stands there already', () => {
+    // A message and a plug on the same word as the drop would each bring the box in early: the drop brings it.
+    const same = shop([
+      {frame: 30, do: 'drop', ids: ['files'], lead: 10},
+      {frame: 30, do: 'send', path: ['app', 'files']},
+      {frame: 30, do: 'plug', ids: ['app>files'], lead: 12},
+    ]);
+    expect(nodeOf(same, 19, 'files').appear).toBe(0);
+    expect(nodeOf(same, 20, 'files').drop).toBeDefined();
+    const standing = shop([{frame: 30, do: 'drop', ids: ['db'], lead: 10}]);
+    for (const frame of [19, 20, 25, 30, 31]) {
+      expect(nodeOf(standing, frame, 'db').drop, `${frame}`).toBeUndefined();
+      expect(nodeOf(standing, frame, 'db').appear, `${frame}`).toBeGreaterThan(0.9);
+    }
+    const shown = shop([{frame: 10, do: 'show', ids: ['files']}, {frame: 30, do: 'drop', ids: ['files'], lead: 10}]);
+    expect(nodeOf(shown, 20, 'files').drop).toBeUndefined();
+  });
+
+  it('grows a plug into its socket, which it reaches on its word, and draws a dashed arrow solid from then', () => {
+    const v = shop([{frame: 60, do: 'plug', ids: ['app>db'], lead: 12}]);
+    expect(edgeOf(v, 47, 'app>db')).toMatchObject({draw: 1, dashed: true});
+    expect(edgeOf(v, 47, 'app>db').plug).toBeUndefined();
+    const growing = edgeOf(v, 50, 'app>db');
+    expect(growing.dashed).toBe(true);
+    expect(growing.plug).toMatchObject({under: true, reverse: false, head: 1, seat: 0});
+    expect(growing.plug!.grown).toBeGreaterThan(0);
+    expect(edgeOf(v, 58, 'app>db').plug!.grown).toBeGreaterThan(growing.plug!.grown);
+    expect(edgeOf(v, 59, 'app>db').plug!.grown).toBeLessThan(1);
+    expect(nodeOf(v, 59, 'db').push).toBeUndefined();
+    // On the word: seated, solid, with a spark at the socket and a push on the box.
+    const seated = edgeOf(v, 60, 'app>db');
+    expect(seated).toMatchObject({draw: 1, dashed: false});
+    expect(seated.plug).toMatchObject({grown: 1});
+    expect(seated.spark).toEqual({at: 1, t: 0, color: COLOR_HEX.amber});
+    expect(nodeOf(v, 60, 'db').push).toMatchObject({edge: 'app>db', end: 'to'});
+    expect(nodeOf(v, 60, 'db').push!.px).toBeGreaterThan(0);
+    expect(nodeOf(v, 60 + PLUG.push.frames, 'db').push).toBeUndefined();
+    expect(edgeOf(v, 60 + PLUG.spark, 'app>db').spark).toBeUndefined();
+    const settled = edgeOf(v, 60 + Math.max(PLUG.seat + PLUG.head, PLUG.lit), 'app>db');
+    expect(settled.plug).toBeUndefined();
+    expect(settled.dashed).toBe(false);
+  });
+
+  it('plugs in an arrow that is not there yet, bringing it and its boxes, and grows it from either end', () => {
+    const v = shop([{frame: 40, do: 'plug', ids: ['files>app'], lead: 12}]);
+    expect(nodeOf(v, 27, 'files').appear).toBe(0);
+    expect(edgeOf(v, 27, 'app>files').draw).toBe(0);
+    const growing = edgeOf(v, 34, 'app>files');
+    expect(growing.plug).toMatchObject({under: false, reverse: true});
+    expect(growing.draw).toBe(growing.plug!.grown);
+    expect(nodeOf(v, 34, 'files').appear).toBeGreaterThan(0);
+    expect(edgeOf(v, 40, 'app>files')).toMatchObject({draw: 1, dashed: false});
+    expect(edgeOf(v, 40, 'app>files').spark!.at).toBe(0);
+    expect(nodeOf(v, 40, 'app').push).toMatchObject({edge: 'app>files', end: 'from'});
+  });
+
+  it('strains an arrow and snaps it on its word, red, until a clear mends it', () => {
+    const v = shop([
+      {frame: 90, do: 'snap', ids: ['you>app'], lead: 5},
+      {frame: 120, do: 'clear'},
+    ]);
+    expect(edgeOf(v, 84, 'you>app').broken).toBeUndefined();
+    const straining = edgeOf(v, 87, 'you>app').broken!;
+    expect(straining.gap).toBe(0);
+    expect(straining.strain).toBeGreaterThan(0);
+    expect(edgeOf(v, 89, 'you>app').broken!.gap).toBe(0);
+    const snapped = edgeOf(v, 90, 'you>app');
+    expect(snapped.broken!.gap).toBeGreaterThan(0);
+    expect(snapped.broken!.lit).toBe(1);
+    expect(snapped.spark).toEqual({at: 0.5, t: 0, color: theme.fail});
+    // Its halves spring out past where they come to rest, and stay apart.
+    expect(Math.max(...[91, 92, 93, 94, 95].map((frame) => edgeOf(v, frame, 'you>app').broken!.gap))).toBeGreaterThan(1);
+    expect(edgeOf(v, 90 + SNAP.recoil, 'you>app').broken!.gap).toBeCloseTo(1, 5);
+    expect(edgeOf(v, 118, 'you>app').broken).toMatchObject({gap: 1, lit: 0});
+    expect(edgeOf(v, 124, 'you>app').broken!.gap).toBeLessThan(1);
+    expect(edgeOf(v, 120 + SNAP.mend, 'you>app').broken).toBeUndefined();
+    expect(edgeOf(v, 200, 'you>app').draw).toBe(1);
+  });
+
+  it('mends a snapped arrow with a later plug, and forgets a snap once the arrow is taken off', () => {
+    const replugged = shop([
+      {frame: 30, do: 'snap', ids: ['app>db'], lead: 5},
+      {frame: 60, do: 'plug', ids: ['app>db'], lead: 12},
+    ]);
+    expect(edgeOf(replugged, 59, 'app>db').broken).toBeDefined();
+    expect(edgeOf(replugged, 60, 'app>db').broken).toBeUndefined();
+    expect(edgeOf(replugged, 60, 'app>db').dashed).toBe(false);
+    const hidden = shop([
+      {frame: 30, do: 'snap', ids: ['you>app'], lead: 5},
+      {frame: 60, do: 'hide', ids: ['you>app']},
+      {frame: 90, do: 'show', ids: ['you>app']},
+    ]);
+    expect(edgeOf(hidden, 45, 'you>app').broken).toBeDefined();
+    expect(edgeOf(hidden, 100, 'you>app').broken).toBeUndefined();
   });
 });
