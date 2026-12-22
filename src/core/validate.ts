@@ -873,16 +873,16 @@ export const SHORT3_RULES = {
    * budget the first twelve gave and recorded again. Those four played 2:47 to 2:53, inside the owner's window, and one
    * of them 0.9378 of its estimate, shorter than any take before it, so `low` went from 0.939 to 0.937. Then the six
    * takes of Day 5 (handed over for 23 December 2026), three English and three Telugu, each of a narration written to
-   * the calibrated budget: 19 English takes and 15 Telugu in all. The English three played 2:50 to 2:58, inside the
+   * the calibrated budget: 19 English takes and 15 Telugu in all. The English three played 2:50 to 2:57.7, inside the
    * spread before them; the Telugu take of mcp-errors-network played 178.93 s, 1.0440 of its estimate, longer against it
    * than any Telugu take before (the longest had played 1.035), so the Telugu `high` went from 1.035 to 1.045, and with
    * it the Telugu budget's top, 25 characters lower (2,355 to 2,395 for 21 scenes, where it was 2,380 to 2,420). The
    * estimate gives the English voice too long a video, by 1 to 6% (a mean of 3%), the pauses of its take shorter than
    * the estimate's; the Telugu voice runs from 4.5% short to 4.4% long (a mean of 0.5% long). A take's own length can
    * differ from another's of the same length of text by that much: no budget makes every take land on one length, and
-   * the budget and the cap hold the whole spread. They are of those voices as config/channel.json plays them (`pace` as recorded, `tempo`,
-   * `endingTempo`): a voice at any other pace or tempo, such as a stock voice at the language's rate, has no takes
-   * measured, and is held as before.
+   * the budget and the cap hold the whole spread. They are of those voices as config/channel.json plays them (`pace`
+   * as recorded, `tempo`, `endingTempo`): a voice at any other pace or tempo, such as a stock voice at the language's
+   * rate, has no takes measured, and is held as before.
    */
   takes: {
     en: {pace: 0.98, tempo: 1.05, endingTempo: 1, low: 0.937, high: 0.993, takes: 19},

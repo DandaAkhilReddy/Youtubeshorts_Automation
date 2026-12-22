@@ -21,9 +21,9 @@
  *
  * Day 5 (mcp-errors, handed over for 23 December 2026) was the first day written to the calibrated budget in both
  * languages: its six takes are rows whose `budget` is `calibrated` too, 19 English takes and 15 Telugu in all. The
- * English three played 2:50 to 2:58, inside the English spread. The Telugu take of mcp-errors-network played 178.93 s,
- * 1.0440 of its estimate, over the 1.035 the Telugu takes had played at most: the Telugu top of the spread is 1.045 now,
- * and the Telugu budget 25 characters lower, 2,355 to 2,395 for 21 scenes where it was 2,380 to 2,420.
+ * English three played 2:50 to 2:57.7, inside the English spread. The Telugu take of mcp-errors-network played
+ * 178.93 s, 1.0440 of its estimate, over the 1.035 the Telugu takes had played at most: the Telugu top of the spread is
+ * 1.045 now, and the Telugu budget 25 characters lower, 2,355 to 2,395 for 21 scenes where it was 2,380 to 2,420.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -339,8 +339,8 @@ describe('the budget of a 3-minute Short, by how the takes played', () => {
     expect(estimatedAt(telugu.min, 'te', 21) * spreadOf('te').low).toBeLessThan(165);
     expect(estimatedAt(telugu.min, 'te', 21) * mean(ratios('te'))).toBeGreaterThan(167);
     // Three Telugu takes of narrations over that top played 178.9 s, a tenth under the format's 179: Day 2's
-    // mcp-message-hardware and mcp-transports, and Day 5's mcp-errors-network, written under the top of 2,420 the twelve
-    // first takes gave.
+    // mcp-message-hardware and mcp-transports, written before the budget, and Day 5's mcp-errors-network, written under
+    // the top of 2,420 the twelve first takes gave.
     const longest = MEASURED.takes.filter((each) => each.language === 'te' && played(each) > 178).map((each) => [each.topic, each.spokenCharacters > telugu.max]);
     expect(longest).toEqual([['mcp-message-hardware', true], ['mcp-transports', true], ['mcp-errors-network', true]]);
   });
