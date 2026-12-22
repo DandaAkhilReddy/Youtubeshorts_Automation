@@ -187,7 +187,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
     return gaps.length === 0 ? 1 : clamp01((Math.min(...gaps) - 6) / DROP.height);
   };
 
-  const card = (node: NodeState): React.ReactNode => {
+  const card = (node: NodeState, markAt: {x: number; y: number} | undefined = layout.marks[node.id]): React.ReactNode => {
     const box = layout.boxes[node.id];
     if (!box) return null;
     return (
@@ -214,7 +214,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
         rows={node.rows.slice(-(layout.dataRows[node.id] ?? MAX_DATA_ROWS))}
         storedTexts={stored[node.id]}
         mark={node.mark}
-        markAt={layout.marks[node.id]}
+        markAt={markAt}
         activity={{...node.activity, toward: wayTo(box, node.activity.toward ? layout.boxes[node.activity.toward] : undefined)}}
         clock={origin + frame}
         {...(node.reading ? {reading: true} : {})}
@@ -258,14 +258,24 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
           const scale = 1 + (Math.sqrt((from.box.w * from.box.h) / (box.w * box.h)) - 1) * (1 - t);
           const x = (from.box.cx - box.cx) * (1 - t);
           const y = (from.box.cy - box.cy) * (1 - t);
+          // A badge, mark or port the scene before had and this one has not goes as the box glides.
+          const left = {
+            ...(from.badge && !node.badge ? {badge: {...from.badge, appear: from.badge.appear * (1 - t)}} : {}),
+            ...(from.mark && !node.mark ? {mark: {...from.mark, strength: from.mark.strength * (1 - t)}} : {}),
+            ...(from.port && !node.port ? {port: {...from.port, appear: from.port.appear * (1 - t)}} : {}),
+          };
           return (
             <div key={node.id} data-glide={node.id} style={{...LAYER, transform: `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${scale.toFixed(4)})`, transformOrigin: `${box.cx}px ${box.cy}px`}}>
-              {card({
-                ...node,
-                glow: from.glow * (1 - t) + node.glow * t,
-                glowColor: from.glow > node.glow ? from.glowColor : node.glowColor,
-                dim: from.dim * (1 - t) + node.dim * t,
-              })}
+              {card(
+                {
+                  ...node,
+                  ...left,
+                  glow: from.glow * (1 - t) + node.glow * t,
+                  glowColor: from.glow > node.glow ? from.glowColor : node.glowColor,
+                  dim: from.dim * (1 - t) + node.dim * t,
+                },
+                'mark' in left ? from.markAt : layout.marks[node.id],
+              )}
             </div>
           );
         })}

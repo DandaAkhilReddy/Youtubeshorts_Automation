@@ -85,6 +85,21 @@ describe('handovers', () => {
     expect(handed[1]!.in!['db']!.box).toEqual(from['db']);
   });
 
+  it('hands over a box whose badge and mark the new picture does not have, and leaves them to go on the way', () => {
+    const first = picture({steps: [{frame: 10, do: 'stamp', id: 'db', stamp: 'ok'}, {frame: 10, do: 'badge', id: 'users', text: 'waiting'}]});
+    const run = [
+      {visual: first, durationInFrames: 120},
+      {visual: shop, durationInFrames: 150},
+    ];
+    const handed = handovers(run, runsOf(run as never), STAGE, BOARD_TEMPO)[1]!.in!;
+    expect(Object.keys(handed)).toEqual(['users', 'db']);
+    expect(handed['db']!.mark?.type).toBe('ok');
+    expect(handed['users']!.badge?.text).toBe('waiting');
+    // A badge the new picture adds would pop onto a box already there: that box fades in with the rest instead.
+    const badged = picture({...shop, steps: [{frame: 0, do: 'badge', id: 'users', text: 'new'}]});
+    expect(Object.keys(handedOf(badged)[1]!.in!)).toEqual(['db']);
+  });
+
   it('leaves to fade a box whose words changed, one not yet shown, and one the old scene took off', () => {
     const renamed = picture({...shop, nodes: shop.nodes.map((node) => (node.id === 'db' ? {...node, label: 'Shop DB'} : node))});
     expect(Object.keys(handedOf(renamed)[1]!.in!)).toEqual(['users']);

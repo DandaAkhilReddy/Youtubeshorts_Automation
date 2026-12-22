@@ -4,23 +4,35 @@
  * stands now, so the viewer's eye keeps hold of what carries the story from one picture to the next.
  *
  * A box is handed over when it is on screen as the first scene ends and as the second starts, and looks the same in
- * both: the same kind, words, colour and art, with the same badge, mark and port, and neither failed nor on its way in
- * or out.
+ * both: the same kind, words, colour and art, neither failed nor on its way in or out, and no badge, mark or port the
+ * first did not have. One the first had and the second has not goes with it, fading as the box glides.
  *
  * Pure: no React.
  */
 import type {AnyResolvedVisual} from '../../core/resolve';
-import type {Box} from '../kit/geometry';
+import type {Box, Point} from '../kit/geometry';
 import type {Tempo} from '../templates';
 import type {Rect} from '../theme';
 import {cameraAt, cameraBounds, cameraPlan, seenBox} from './diagram/camera';
 import {hopLengths, layoutDiagram} from './diagram/layout';
-import {computeDiagramState, type NodeState} from './diagram/state';
+import {computeDiagramState, type MarkState, type NodeState} from './diagram/state';
 import {playScene} from './play';
 import type {SceneRun} from './runs';
 
-/** A box as the scene that hands it over left it: where it was drawn, and how lit and dimmed it was. */
-export type HandedBox = {box: Box; glow: number; glowColor: string; dim: number};
+/**
+ * A box as the scene that hands it over left it: where it was drawn, how lit and dimmed it was, and the badge, mark and
+ * port it had (with where its mark stood, from its top left corner), for the scene that takes it over to let go of.
+ */
+export type HandedBox = {
+  box: Box;
+  glow: number;
+  glowColor: string;
+  dim: number;
+  badge?: NonNullable<NodeState['badge']>;
+  mark?: MarkState;
+  markAt?: Point;
+  port?: NonNullable<NodeState['port']>;
+};
 
 /** What a scene takes over from the one before it (`in`) and hands on to the one after it (`out`), by the ids of the boxes. */
 export type Handover = {
@@ -34,8 +46,11 @@ type Played = {visual: AnyResolvedVisual; from?: number; durationInFrames: numbe
 const THERE = 0.5;
 
 /** What has to be the same in two scenes for a box of theirs to be one box. */
-const looks = (node: NodeState): string =>
-  JSON.stringify([node.kind, node.label, node.sub ?? '', node.color, node.art ?? '', node.badge?.text ?? '', node.mark?.type ?? '', node.failed > THERE, node.rows.map((row) => row.text), node.port?.text ?? '']);
+const looks = (node: NodeState): string => JSON.stringify([node.kind, node.label, node.sub ?? '', node.color, node.art ?? '', node.failed > THERE, node.rows.map((row) => row.text)]);
+
+/** Whether the second scene adds no badge, mark or port to a box of the first's: one it does not have just goes. */
+const addsNothing = (before: NodeState, after: NodeState): boolean =>
+  (after.badge === null || after.badge.text === before.badge?.text) && (after.mark === null || after.mark.type === before.mark?.type) && (after.port === undefined || after.port.text === before.port?.text);
 
 // One on its way out, or on its way in, is left to the dissolve.
 const onScreen = (node: NodeState): boolean => node.appear > THERE && !node.drop && !node.going;
@@ -74,11 +89,20 @@ export function handovers(scenes: readonly Played[], runs: readonly SceneRun[], 
       if (!onScreen(node)) continue;
       const other = starts.nodes.find((each) => each.id === node.id);
       const box = layoutOf.boxes[node.id];
-      if (!other || !box || !nextLayout.boxes[node.id] || !onScreen(other) || looks(other) !== looks(node)) continue;
+      if (!other || !box || !nextLayout.boxes[node.id] || !onScreen(other) || looks(other) !== looks(node) || !addsNothing(node, other)) continue;
       // Where the camera shows it: one it cuts off is left to fade with the rest.
       const seen = camera && shot && shot.scale > 1.001 ? seenBox(shot, box) : box;
       if (camera && shot && shot.scale > 1.001 && !within(seen, camera.window)) continue;
-      handed[node.id] = {box: seen, glow: node.glow, glowColor: node.glowColor, dim: node.dim};
+      const markAt = layoutOf.marks[node.id];
+      handed[node.id] = {
+        box: seen,
+        glow: node.glow,
+        glowColor: node.glowColor,
+        dim: node.dim,
+        ...(node.badge ? {badge: node.badge} : {}),
+        ...(node.mark ? {mark: node.mark, ...(markAt ? {markAt} : {})} : {}),
+        ...(node.port ? {port: node.port} : {}),
+      };
     }
     const ids = Object.keys(handed);
     if (ids.length === 0) continue;
