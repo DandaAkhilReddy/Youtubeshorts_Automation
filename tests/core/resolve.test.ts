@@ -4,7 +4,7 @@ import {DEFAULT_BRAND} from '../../src/core/brand';
 import {FPS, TOTAL_FRAMES} from '../../src/core/constants';
 import {LANGUAGES} from '../../src/core/languages';
 import {standingAtEnd} from '../../src/core/build';
-import {LATE_STEP_FRAMES, MOVE_LEAD, SUBSCRIBE_TAP, resolveStoryboard, sceneStartSeconds, type AnyResolvedScene, type ResolvedDiagram} from '../../src/core/resolve';
+import {LATE_STEP_FRAMES, MOVE_LEAD, SUBSCRIBE_TAP, SUBSCRIBE_WORD, resolveStoryboard, sceneStartSeconds, type AnyResolvedScene, type ResolvedDiagram} from '../../src/core/resolve';
 import {buildCues, buildSrt} from '../../src/core/srt';
 import {storyboardSchema, storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
 import {estimateTiming, type VoiceTiming} from '../../src/core/timing';
@@ -168,6 +168,11 @@ describe('buildSrt', () => {
 });
 
 describe('resolveStoryboard: style 2', () => {
+  it('knows the word "subscribe" as a narration writes it, in Latin or native script, and no other word like it', () => {
+    for (const word of ['subscribe', 'Subscribe', '"subscribe",', 'subscribe.', 'సబ్\u200cస్క్రైబ్', 'సబ్స్క్రైబ్', 'सब्सक्राइब']) expect(SUBSCRIBE_WORD.test(word), word).toBe(true);
+    for (const word of ['subscription', 'subscribes', 'subscribers', 'unsubscribe', 'subscriptions/listen']) expect(SUBSCRIBE_WORD.test(word), word).toBe(false);
+  });
+
   const short3 = (): StoryboardV2 => storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/load-balancing.json', 'utf8')));
   const resolve = (board: StoryboardV2) => {
     const timing = estimateTiming(board, 'en');
