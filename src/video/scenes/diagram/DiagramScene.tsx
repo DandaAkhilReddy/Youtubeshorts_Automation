@@ -197,19 +197,23 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
   };
 
   /**
-   * How much of its fall a dropped box takes: none of it into a box above its place that stands there as it lands, so
-   * that the two never collide. It is taken from that one frame, so that the fall holds its course while other boxes
-   * come and go.
+   * How much of its fall a dropped box takes: none of it into a box above its place that stands there as the fall
+   * starts or as it lands, so that the two never collide. It is taken from those two frames, so that the fall holds its
+   * course while other boxes come and go.
    */
   const fallRoom = (id: string): number => {
     const box = layout.boxes[id];
     // The drop it is falling in: one that has started and has not landed. Once down, it has no fall left to shorten.
     const falling = drops.find((drop) => drop.id === id && frame >= drop.start && frame < drop.land);
     if (!box || !falling) return 1;
-    const gaps = computeDiagramState(visual, falling.land, timing).nodes.flatMap((other) => {
-      const above = layout.boxes[other.id];
-      // `appear` is how far in a box is with how much of it still shows: one taken off by then is out of the way.
-      if (!above || other.id === id || other.appear < 0.3 || above.cy >= box.cy || Math.abs(above.cx - box.cx) >= (above.w + box.w) / 2 - 4) return [];
+    // `appear` is how far in a box is with how much of it still shows. One taken off before the fall is out of the way;
+    // one that goes as this box comes down is not, or the box would fall through it.
+    const there = new Set(
+      [falling.start, falling.land].flatMap((at) => computeDiagramState(visual, at, timing).nodes.flatMap((other) => (other.appear < 0.3 ? [] : [other.id]))),
+    );
+    const gaps = [...there].flatMap((other) => {
+      const above = layout.boxes[other];
+      if (!above || other === id || above.cy >= box.cy || Math.abs(above.cx - box.cx) >= (above.w + box.w) / 2 - 4) return [];
       return [box.cy - box.h / 2 - (above.cy + above.h / 2)];
     });
     return gaps.length === 0 ? 1 : clamp01((Math.min(...gaps) - 6) / DROP.height);

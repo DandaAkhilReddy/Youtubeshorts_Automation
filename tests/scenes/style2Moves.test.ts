@@ -186,6 +186,12 @@ describe('a drop under another box', () => {
     for (const share of shares(visual)) expect(share).toBeCloseTo(1, 6);
   });
 
+  it('stops short of a box that is taken off on its own word, which it would fall through', () => {
+    const [first, ...rest] = shares(column([{frame: 50, do: 'hide', ids: ['db']}, drop], ['log']));
+    expect(first).toBeLessThan(0.8);
+    for (const share of rest) expect(share).toBeCloseTo(first!, 6);
+  });
+
   it('keeps the same fall all the way down when the box above it comes while it falls', () => {
     const [first, ...rest] = shares(column([drop, {frame: 55, do: 'show', ids: ['db']}], ['db', 'log']));
     expect(first).toBeLessThan(0.8);
