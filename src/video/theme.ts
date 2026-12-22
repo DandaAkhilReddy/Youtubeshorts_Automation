@@ -352,6 +352,14 @@ export const CAST_CAPTIONS_UNSCALED: Rect = {...CAST_CAPTIONS, width: CAST_CAPTI
  * (`CAST_CAPTIONS`), the lane's subscribe button with its bell (cast/acting.ts) and the doctor's face.
  */
 export const CAST_SAFE_RIGHT = Math.floor(boardX(SAFE.right));
+/** Where the player's button column starts on the frame, about where its first button is. */
+const BUTTON_COLUMN_TOP = 1100;
+/**
+ * The corner of a board drawn scaled (`CAST_BOARD`) that lies under the player's button column: right of `x`
+ * (`CAST_SAFE_RIGHT`) and below `y`. A picture zoomed by the camera of style 2 is kept out of it while the header is
+ * up; once it has left, the board stands higher and nothing on its stage reaches the column.
+ */
+export const CAST_COLUMN: {x: number; y: number} = {x: CAST_SAFE_RIGHT, y: Math.floor(STAGE.y + (BUTTON_COLUMN_TOP - STAGE.y) / CAST_BOARD.scale)};
 /**
  * How large the doctor is drawn when he stands behind the band, as a share of his size without it: a little smaller
  * (never by more than a tenth), and raised so his head stays where it is, so more of his coat shows above the band.

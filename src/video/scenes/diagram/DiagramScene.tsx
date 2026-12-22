@@ -11,6 +11,7 @@ import {NodeCard} from '../../kit/NodeCard';
 import {seedOf} from '../../kit/seed';
 import {COLOR_HEX, theme, type Rect, dimTo} from '../../theme';
 import {alikeRows} from '../alike';
+import {cameraAt, cameraPlan, type CameraBounds, type Shot} from './camera';
 import {MAX_DATA_ROWS, MESSAGE_DOT_RADIUS, bigWordPlace, edgeLabelBox, edgeLabelFade, edgeLabelShown, hopLengths, layoutDiagram, messageLabelBox, messageLabelShown, noteBox} from './layout';
 import {computeDiagramState, edgeKey, type Hop, type NoteState} from './state';
 
@@ -35,6 +36,11 @@ export type DiagramSceneProps = {
   origin?: number;
   /** The messages of the scenes next to this one that draw its picture, in this scene's frames (scenes/acting.ts). */
   around?: readonly Hop[];
+  /**
+   * What the scene asks of the camera of style 2 (camera.ts), in the frames of `visual`. Left out: from the first
+   * frame, back at the whole picture by the last frame of a scene that ends, as `sceneFrames` says.
+   */
+  camera?: CameraBounds;
 };
 
 /** The way from one box to another, as a unit vector; null when there is no other. */
@@ -50,8 +56,22 @@ const UNDER_BIG_WORD = 0.25;
 /** A layer over the whole frame, its children placed in frame px. */
 const LAYER: React.CSSProperties = {position: 'absolute', left: 0, top: 0, width: WIDTH, height: HEIGHT};
 
+/**
+ * How the camera's window cuts the picture: clipped to its polygon of px of the frame, fading in from its top and foot
+ * where it cuts something off there.
+ */
+const windowStyle = ({clip, soft}: Shot): React.CSSProperties => {
+  if (!clip) return {};
+  const clipPath = `polygon(${clip.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(', ')})`;
+  if (soft.top < 0.5 && soft.bottom < 0.5) return {clipPath};
+  const top = Math.min(...clip.map(([, y]) => y));
+  const foot = Math.max(...clip.map(([, y]) => y));
+  const mask = `linear-gradient(to bottom, transparent ${top.toFixed(1)}px, black ${(top + soft.top).toFixed(1)}px, black ${(foot - soft.bottom).toFixed(1)}px, transparent ${foot.toFixed(1)}px)`;
+  return {clipPath, maskImage: mask, WebkitMaskImage: mask};
+};
+
 /** Boxes, arrows and messages. Coordinates are absolute pixels of the 1080x1920 frame. */
-export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entranceLead = 0, sceneFrames, stripBusy, alike, origin = 0, around}) => {
+export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entranceLead = 0, sceneFrames, stripBusy, alike, origin = 0, around, camera}) => {
   const frame = useCurrentFrame();
   const layout = useMemo(() => layoutDiagram(visual, stage), [visual, stage]);
 
@@ -70,7 +90,8 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
 
   // A message that keeps one speed takes as long as its arrow is.
   const hopLength = useMemo(() => hopLengths(visual, layout), [visual, layout]);
-  const state = computeDiagramState(visual, frame, {entranceLead, sceneFrames, tempo: theme.tempo, hopLength, origin, ...(around ? {around} : {})});
+  const timing = {entranceLead, sceneFrames, tempo: theme.tempo, hopLength, origin, ...(around ? {around} : {})};
+  const state = computeDiagramState(visual, frame, timing);
   const s = layout.scale;
   const drawing = design();
 
@@ -99,11 +120,14 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
     );
   });
 
-  // Big words are written over the picture, which dims under them; the strip's notes stand as they are. A scene
-  // without one is drawn as it always was.
+  // Big words are written over the picture, which dims under them, and the camera of style 2 moves the picture alone:
+  // the strip's notes stand as they are. A scene with neither is drawn as it always was.
   const bigs = visual.steps.some(isBigWord);
   const notes = bigs ? state.notes.filter((note) => !note.big) : state.notes;
   const dim = bigs ? Math.max(0, ...state.notes.map((note) => (note.big ? note.appear : 0))) : 0;
+  const plan = cameraPlan(visual, layout, stage, camera ?? {from: 0, end: sceneFrames === undefined ? Infinity : sceneFrames - 1}, timing);
+  const shot = plan ? cameraAt(plan, frame) : null;
+  const split = bigs || shot !== null;
 
   const drawNote = (note: NoteState): React.ReactNode => {
     const anchor = note.near ? layout.boxes[note.near] : undefined;
@@ -210,28 +234,37 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
         })}
       </svg>
 
-      {(bigs ? notes.filter((note) => note.near) : notes).map(drawNote)}
+      {(split ? notes.filter((note) => note.near) : notes).map(drawNote)}
     </>
   );
 
+  if (!split) return <div style={LAYER}>{picture}</div>;
+  // The camera clips the picture where it stands and moves it inside; the strip's notes and big words are drawn over.
+  const framed = shot ? (
+    <div data-camera={shot.scale.toFixed(3)} style={{...LAYER, ...windowStyle(shot)}}>
+      <div style={{...LAYER, transform: `translate(${shot.x.toFixed(2)}px, ${shot.y.toFixed(2)}px) scale(${shot.scale.toFixed(5)})`, transformOrigin: '0 0'}}>{picture}</div>
+    </div>
+  ) : (
+    picture
+  );
   return (
     <div style={LAYER}>
       {bigs ? (
-        <>
-          <div data-picture="true" style={{...LAYER, opacity: Number((1 - (1 - UNDER_BIG_WORD) * dim).toFixed(4))}}>
-            {picture}
-          </div>
-          {notes.filter((note) => !note.near).map(drawNote)}
-          {state.notes
+        <div data-picture="true" style={{...LAYER, opacity: Number((1 - (1 - UNDER_BIG_WORD) * dim).toFixed(4))}}>
+          {framed}
+        </div>
+      ) : (
+        framed
+      )}
+      {notes.filter((note) => !note.near).map(drawNote)}
+      {bigs
+        ? state.notes
             .filter((note) => note.big)
             .map((note) => {
               const place = bigWordPlace(note.text, stage);
               return <drawing.BigWord key={note.key} box={place.box} text={note.text} size={place.size} color={note.color} scale={note.big!.scale} opacity={note.appear} seed={seedOf(`big ${note.text}`)} />;
-            })}
-        </>
-      ) : (
-        picture
-      )}
+            })
+        : null}
     </div>
   );
 };

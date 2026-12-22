@@ -16,7 +16,7 @@ import {CastLayer} from './cast/CastLayer';
 import {boardTransform, headerExitFor, headerPresence, headerSections} from './chrome/headerExit';
 import {ScenePhotos} from './chrome/ScenePhotos';
 import {OnPhoto} from './kit/surface';
-import {CAST_SAFE_RIGHT, accentColor, applyTemplate, captionsFor, castBoardFor, castLaneFor, stageFor, theme, type Rect} from './theme';
+import {CAST_COLUMN, CAST_SAFE_RIGHT, accentColor, applyTemplate, captionsFor, castBoardFor, castLaneFor, stageFor, theme, type Rect} from './theme';
 
 /**
  * The whole video: 59 seconds, or as long as its props say (`durationInFrames`, for a format that fits its
@@ -149,7 +149,10 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
   // scenes open a part (scenes/schedule.ts). The cast reads the same schedule, so the two always agree.
   // A 3-minute Short writes its case on a note at the top of the stage (chrome/caseNote.ts), and its question there
   // instead of in the strip; the picture steps back under it.
-  const {runs, subscribe, stripTaken: taken, covers, opens, cases, hook} = useMemo(() => shortSchedule(props, stage), [props, stage]);
+  const {runs, subscribe, stripTaken: taken, covers, opens, cases, ceilings, hook} = useMemo(() => shortSchedule(props, stage), [props, stage]);
+  // While the header of a board drawn scaled with its cast is up, a picture the camera has zoomed keeps out of the
+  // corner under the player's button column (diagram/camera.ts).
+  const headerUp = scaled && lane && parts.cast ? (headerExitFor(props.scenes, true, theme.tempo) ?? {from: Infinity, frames: 0}) : null;
   // A box acts on the video's clock, and goes on doing in a scene what it started in the scene whose picture it carries on.
   const acting = useMemo(() => sceneActing(props.scenes, runs, stage, theme.tempo), [props.scenes, runs, stage]);
   // A 59-second Short ends on the channel's end card. A format without one ends on its closing subscribe animation.
@@ -173,6 +176,8 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
                 stripBusy={taken.map(([from, to]) => [from - scene.from, to - scene.from] as const)}
                 accent={accent}
                 {...coveredFrom(covers, scene.from, scene.durationInFrames)}
+                {...(ceilings?.[index] === undefined ? {} : {ceiling: ceilings[index]})}
+                {...(headerUp ? {column: {...CAST_COLUMN, until: headerUp.from + headerUp.frames - scene.from}} : {})}
                 {...(opens[index] ? {newPart: true} : {})}
                 {...runs[index]!}
                 acting={acting[index]!}

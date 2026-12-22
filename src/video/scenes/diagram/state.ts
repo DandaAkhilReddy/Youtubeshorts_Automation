@@ -910,6 +910,23 @@ function hopsOf(visual: ResolvedDiagram, timing: Pick<MessageTiming, 'burstGapOf
 export const messageHops = (visual: ResolvedDiagram, options: DiagramStateOptions = {}): Hop[] => hopsOf(visual, messageTiming(visual, options));
 
 /**
+ * For each step, the frame at which the first message of a `send` lands: at its last box, or at the box that is down
+ * on its way, as `hopsOf` times it. Null for any other step.
+ */
+export function sendLandings(visual: ResolvedDiagram, options: DiagramStateOptions = {}): Array<number | null> {
+  const {burstGapOf, wayOf, isDownAt} = messageTiming(visual, options);
+  return visual.steps.map((s) => {
+    if (s.do !== 'send') return null;
+    const count = s.count ?? 1;
+    const way = wayOf(s.frame, s.path, count, burstGapOf(s.frame, s.path.length - 1, count));
+    const arrival = (hop: number): number => s.frame + way.starts[hop]! + way.frames[hop]!;
+    let hop = 0;
+    while (hop < s.path.length - 2 && !isDownAt(s.path[hop + 1]!, arrival(hop))) hop++;
+    return arrival(hop);
+  });
+}
+
+/**
  * What every box is doing at `frame`, from every message of the scene (those still to come included: a box waits
  * only for an answer that does come) and those of the scenes next to it that draw its picture (`around`): it sends
  * from just before its message sets off until it lands; it receives as one reaches it; it waits from when its message

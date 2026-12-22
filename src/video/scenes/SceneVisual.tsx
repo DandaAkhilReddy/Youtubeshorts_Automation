@@ -8,6 +8,7 @@ import type {SceneActing} from './acting';
 import type {Alike} from './alike';
 import {CardsScene} from './cards/CardsScene';
 import {CodeScene} from './code/CodeScene';
+import {cameraBounds, hasCamera, type CameraBounds} from './diagram/camera';
 import {DiagramScene} from './diagram/DiagramScene';
 import {LogScene} from './log/LogScene';
 import {playScene} from './play';
@@ -48,6 +49,13 @@ export type SceneVisualProps = {
    * of a 3-minute Short): the picture leaves as a picture leaves at a change of scene, and stays away.
    */
   coveredFrom?: number;
+  /**
+   * For the camera of a diagram (style 2, diagram/camera.ts): the highest it may show the picture, under a case note
+   * at the top of the stage (`ShortSchedule.ceilings`), and the corner it keeps out of while the header is up, until
+   * the scene's frame it says.
+   */
+  ceiling?: number;
+  column?: CameraBounds['column'];
   /** The scene opens a new part of the video, or its recap (`SceneRole.newPart`). */
   newPart?: boolean;
   /**
@@ -59,7 +67,7 @@ export type SceneVisualProps = {
 };
 
 /** Picks the component for a visual and applies the transition into and out of the scene. */
-export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, durationInFrames, isFirst, isLast, stripBusy, carried = false, continues = false, alike, accent, coveredFrom, newPart = false, acting}) => {
+export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, durationInFrames, isFirst, isLast, stripBusy, carried = false, continues = false, alike, accent, coveredFrom, ceiling, column, newPart = false, acting}) => {
   const frame = useCurrentFrame();
   // How long a change of picture takes is part of the look's tempo, read while drawing like the rest of the look.
   const fade = sceneFade(frame, durationInFrames, {isFirst, isLast, carried, continues, newPart}, theme.tempo.change, theme.tempo.board);
@@ -68,10 +76,16 @@ export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, duration
   // The strip's windows are in the scene's frames; what is drawn counts in the frames of the visual it draws.
   const busy = useMemo(() => (early > 0 ? stripBusy?.map(([from, to]) => [from + early, to + early] as const) : stripBusy), [stripBusy, early]);
 
+  // The camera's bounds are in the frames of what is drawn too. Only a diagram with a camera step is handed any.
+  const camera =
+    shown.type === 'diagram' && hasCamera(shown)
+      ? {...cameraBounds(durationInFrames, early, ceiling), ...(column ? {column: {...column, until: column.until + early}} : {})}
+      : undefined;
+
   let content: React.ReactNode;
   switch (shown.type) {
     case 'diagram':
-      content = <DiagramScene visual={shown} stage={stage} entranceLead={entranceLead} sceneFrames={sceneFrames} stripBusy={busy} alike={alike?.rows} {...(acting ? {origin: acting.origin, around: acting.around} : {})} />;
+      content = <DiagramScene visual={shown} stage={stage} entranceLead={entranceLead} sceneFrames={sceneFrames} stripBusy={busy} alike={alike?.rows} {...(camera ? {camera} : {})} {...(acting ? {origin: acting.origin, around: acting.around} : {})} />;
       break;
     case 'sequence':
       content = <SequenceScene visual={shown} stage={stage} entranceLead={entranceLead} sceneFrames={sceneFrames} {...(acting ? {origin: acting.origin} : {})} />;

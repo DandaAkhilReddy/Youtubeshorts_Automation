@@ -1736,3 +1736,29 @@ describe('lintStoryboard: big words ("style 2")', () => {
     expect(saidOf(board, /prescription, which holds/)).toEqual([]);
   });
 });
+
+describe('lintStoryboard: the camera ("style 2")', () => {
+  const zoom = (at: string, ids: string[], scale?: number): unknown => ({at, do: 'zoom', ids, ...(scale === undefined ? {} : {scale})});
+  const CAMERA_SAID = /zoom|camera/;
+
+  it('has nothing to say about a zoom that fits, on what the later steps name', () => {
+    // After the question is asked: what is named from here on is the database.
+    expect(saidOf(withSteps(1, [zoom('@80%', ['db'])]), CAMERA_SAID)).toEqual([]);
+  });
+
+  it('refuses a zoom as a scene starts that carries the picture on: every box would be drawn twice', () => {
+    expect(saidOf(withSteps(1, [zoom('@start', ['db'])]), /double/)).toEqual([expect.stringMatching(/^error scenes\[1\]\.visual\.steps\[\d+\]: a zoom cued as the scene starts/)]);
+  });
+
+  it('says when what a zoom names does not fit at its scale, or a zoom comes too soon, too often or too late', () => {
+    expect(saidOf(withSteps(1, [zoom('@50%', ['customer', 'db'], 2)]), CAMERA_SAID)).toContainEqual(expect.stringMatching(/^warning .*does not fit at 2x: it is shown at \d\.\d\dx/));
+    expect(saidOf(withSteps(1, [zoom('@40%', ['db']), zoom('@45%', [])]), CAMERA_SAID)).toContainEqual(expect.stringMatching(/^warning .*less than 1\.5 s after/));
+    const many = withSteps(1, [zoom('@20%', ['db']), zoom('@40%', ['you']), zoom('@60%', ['db']), zoom('@80%', ['you'])]);
+    expect(saidOf(many, CAMERA_SAID)).toContainEqual(expect.stringMatching(/^warning .*more than 3 zooms/));
+    expect(saidOf(withSteps(1, [zoom('@end', ['db'])]), CAMERA_SAID)).toContainEqual(expect.stringMatching(/^warning .*hardly seen/));
+  });
+
+  it('says when a later step names what the camera has left out of frame', () => {
+    expect(saidOf(withSteps(1, [zoom('@10%', ['db'])]), /out of the camera/)).toContainEqual(expect.stringMatching(/^warning .*"customer" is named here/));
+  });
+});

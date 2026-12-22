@@ -16,7 +16,7 @@
  * its author, and treat what it returns like validator issues.
  */
 import {DEFAULT_BRAND} from '../core/brand';
-import {isBigWord} from '../core/build';
+import {isBigWord, namedBy} from '../core/build';
 import {FPS} from '../core/constants';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
 import {
@@ -44,6 +44,7 @@ import {textWidth} from './kit/text';
 import {CARDS, CARDS_LEAST, layoutCards} from './scenes/cards/layout';
 import {NEAR_ENOUGH, sameBox, sameIcons, samePicture, sameTextSize} from './scenes/carry';
 import {CODE, layoutCode} from './scenes/code/layout';
+import {CAMERA, cameraAt, cameraBounds, cameraPlan, cameraWindow, fitScale, focusOf, hasCamera, shownShare} from './scenes/diagram/camera';
 import {BIG_WORD, bigWordPlace, dataRowBox, edgeLabelBox, groupTitleBox, groupTitleWidth, layoutDiagram, nodeTexts, noteBox, storedRoom, type DiagramLayout} from './scenes/diagram/layout';
 import {
   SWELL_CAUSES,
@@ -988,6 +989,7 @@ export function lintIssues(storyboard: AnyStoryboard, options: LintOptions = {})
   if (storyboard.schemaVersion === 2) {
     videos.forEach((video) => lintCaseNotes(video, stage, add));
     videos.forEach((video) => lintBigWords(video, stage, add));
+    videos.forEach((video) => lintCameras(video, stage, add));
   }
 
   // A scene that declares what the scene before it shows is meant to continue its picture. When
@@ -1141,6 +1143,72 @@ function lintBigWords(video: RenderProps, stage: Rect, add: Add): void {
     if (underNote) add('warning', word.path, `the big word "${word.text}" is drawn under the case note at the top of the stage: cue it on a word after the note is gone, or leave it out.`);
     if (subscribe.some((window) => window.from < until && window.from + window.durationInFrames > word.from && overlap(place.box, subscribeBox(window.size, stage)))) {
       add('warning', word.path, `the big word "${word.text}" comes while the subscribe animation is over it: cue it away from the subscribe line.`);
+    }
+  });
+}
+
+/** The closest two zooms of a scene should come, and the most a scene should have. */
+const ZOOMS_APART = 1.5 * FPS;
+const MOST_ZOOMS = 3;
+/** The least of a box a zoomed view has to show for a step that names it to be seen. */
+const SEEN_ENOUGH = 0.75;
+/** The least a framing is held before the camera goes back at the end of a scene, for a zoom to be seen at all. */
+const HELD_LEAST = FPS / 2;
+
+/**
+ * The camera of a 3-minute Short ("style 2"), by playing each diagram with its zooms in the view they are drawn in: a
+ * zoom at the start of a carried picture would double it, what is named has to fit at the scale asked, zooms keep apart
+ * and few, and what a later step names is in view.
+ */
+function lintCameras(video: RenderProps, stage: Rect, add: Add): void {
+  const zoomed = (visual: AnyResolvedVisual): visual is ResolvedDiagram => visual.type === 'diagram' && visual.steps.some((step) => step.do === 'zoom');
+  if (!video.scenes.some((scene) => zoomed(scene.visual))) return;
+  const {runs, ceilings} = shortSchedule(video, stage);
+  video.scenes.forEach((scene, index) => {
+    if (!zoomed(scene.visual)) return;
+    const {visual, early} = playScene(scene.visual, scene.durationInFrames, {isFirst: index === 0, isLast: index === video.scenes.length - 1, carried: runs[index]!.carried});
+    const layout = layoutDiagram(visual, stage);
+    const bounds = cameraBounds(scene.durationInFrames, early, ceilings?.[index]);
+    const plan = cameraPlan(visual, layout, stage, bounds)!;
+    const window = cameraWindow(stage, ceilings?.[index]);
+    const at = (step: ResolvedDiagram['steps'][number]): string => `scenes[${index}].visual.steps[${listedAt(visual, step)}]`;
+    const zooms = visual.steps.flatMap((step) => (step.do === 'zoom' ? [step] : [])).sort((a, b) => a.frame - b.frame);
+    zooms.forEach((zoom, k) => {
+      if (early > 0 && zoom.frame <= 0 && zoom.ids.length > 0) {
+        add('error', at(zoom), 'a zoom cued as the scene starts would double every box while the picture carries on from the scene before: cue it on a word.');
+      }
+      const before = zooms[k - 1];
+      if (before && zoom.frame - before.frame < ZOOMS_APART) {
+        add('warning', at(zoom), `this zoom comes less than ${ZOOMS_APART / FPS} s after the one before it: give each framing time to be seen.`);
+      }
+      const focus = focusOf(zoom.ids, layout);
+      if (!focus) return;
+      const fit = fitScale(focus, window);
+      if (zoom.scale !== undefined && zoom.scale > fit + 0.005) {
+        add('warning', at(zoom), `what this zoom names does not fit at ${zoom.scale}x: it is shown at ${Math.max(1, fit).toFixed(2)}x. Name fewer things, or leave out "scale".`);
+      } else if (fit <= 1.001) {
+        add('warning', at(zoom), 'what this zoom names fills the board, so the camera does not move: name fewer things.');
+      }
+      // The camera is back at the whole picture by the end of the scene: a zoom too close to it is hardly seen.
+      if (zoom.frame > 0 && Math.max(bounds.from, zoom.frame - CAMERA.lead) + CAMERA.frames + HELD_LEAST > bounds.end - CAMERA.frames) {
+        add('warning', at(zoom), 'this zoom comes as the scene ends and is hardly seen: cue it on an earlier word.');
+      }
+    });
+    const named = zooms.filter((zoom) => zoom.ids.length > 0);
+    if (named.length > MOST_ZOOMS) add('warning', at(named[MOST_ZOOMS]!), `more than ${MOST_ZOOMS} zooms in one scene: keep the camera for what matters.`);
+    // What a step names while the camera is pushed in elsewhere is out of the frame.
+    for (const step of visual.steps) {
+      if (step.do === 'zoom' || step.do === 'hide' || step.do === 'dim' || step.do === 'clear' || step.frame < early) continue;
+      const shot = cameraAt(plan, step.frame + CAMERA.lead, true);
+      if (shot.scale <= 1.001) continue;
+      const out = [...new Set(namedBy(step).filter((ref) => !ref.includes('>')))].filter((id) => {
+        const box = layout.boxes[id] ?? layout.groups.find((group) => group.id === id)?.box;
+        return box !== undefined && shownShare(plan, shot, box) < SEEN_ENOUGH;
+      });
+      if (out.length > 0) {
+        const which = out.map((id) => `"${id}"`).join(' and ');
+        add('warning', at(step), `${which} ${out.length > 1 ? 'are' : 'is'} named here but out of the camera's frame: zoom out first, or zoom to what this names.`);
+      }
     }
   });
 }

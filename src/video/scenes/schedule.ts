@@ -10,12 +10,14 @@
  */
 import {formatFor} from '../../core/format';
 import type {RenderProps, SubscribeWindow} from '../../core/resolve';
-import {casePlan, stripsWritten, type CasePlan} from '../chrome/caseNote';
+import {CASE_FRAMES, casePlan, sceneTop, stripsWritten, type CasePlan} from '../chrome/caseNote';
 import {END_CARD_DELAY} from '../chrome/EndCard';
 import {HOOK_FRAMES} from '../chrome/Hook';
 import {subscribeWindows} from '../chrome/Subscribe';
 import type {Rect} from '../theme';
+import {hasCamera} from './diagram/camera';
 import {sceneRuns, type SceneRun} from './runs';
+import {CARRY_FRAMES} from './transition';
 
 export type ShortSchedule = {
   /** What each scene carries on from the scene before it, and sets alike with the scenes that draw its picture. */
@@ -30,6 +32,12 @@ export type ShortSchedule = {
   opens: boolean[];
   /** The case notes of a 3-minute Short, planned on the stage, or null for a video that writes none. */
   cases: CasePlan | null;
+  /**
+   * For each scene with a camera (style 2, diagram/camera.ts), the highest its camera may show the picture when a case
+   * note is on the board while it is: the top of what the scene draws. Undefined for every other scene, and left out
+   * when no scene has one.
+   */
+  ceilings?: Array<number | undefined>;
   /** The hook line drawn in the strip: none when a case note writes the question instead. */
   hook: string | null;
 };
@@ -65,8 +73,15 @@ export function shortSchedule(props: RenderProps, stage: Rect): ShortSchedule {
   // A full-size subscribe animation is a card over the middle of the stage: the picture under it is cleared as it
   // comes, so that nothing shows through the card or pokes out round it.
   const covers = subscribe.filter((window) => window.size === 'full');
+  // A camera frames what it shows under a case note that is on while its scene is (a note leaving as the scene
+  // dissolves in does not count), and never shows more of the picture above it.
+  const ceilings = props.scenes.map((scene) => {
+    if (!cases || scene.visual.type !== 'diagram' || !hasCamera(scene.visual)) return undefined;
+    const under = cases.notes.some((planned) => planned.enter < scene.from + scene.durationInFrames && planned.leave + CASE_FRAMES.leave > scene.from + CARRY_FRAMES);
+    return under ? sceneTop(scene, stage) : undefined;
+  });
   // The scenes that open a part of the video, or its recap: the first teach scene of each part, and the recap.
-  return {runs, subscribe, stripTaken, covers, opens: partOpenings(props.scenes), cases, hook};
+  return {runs, subscribe, stripTaken, covers, opens: partOpenings(props.scenes), cases, ...(ceilings.some((ceiling) => ceiling !== undefined) ? {ceilings} : {}), hook};
 }
 
 /**

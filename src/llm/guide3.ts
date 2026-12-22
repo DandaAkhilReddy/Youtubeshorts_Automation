@@ -31,6 +31,7 @@ import {
   partSchema,
   recapVisualSchema,
   storyboardV2Schema,
+  zoomStepSchema,
   type SceneRole,
   type SceneV2,
 } from '../core/storyboard';
@@ -40,6 +41,7 @@ import {RX_LINES_MOST} from '../core/written';
 import {DRIFT_ROLL, FG_EXTRA, MAX_CLIP_UPSCALE, MAX_UPSCALE, MIN_CLIP_WIDTH, STRENGTH_ZOOM} from '../core/photo';
 import {QUESTION_SIZE, RX_LINE_SIZE} from '../video/chrome/caseNote';
 import {CASE_TEXT_LEAST} from '../video/lint';
+import {CAMERA} from '../video/scenes/diagram/camera';
 import {TYPE} from '../video/theme';
 
 type Json = Record<string, unknown>;
@@ -446,6 +448,7 @@ export function short3Guide(): string {
   const recapCard = props(itemOf(props(json(recapVisualSchema)).cards!));
   const code = props(json(codeVisualSchema));
   const count = props(json(countStepSchema));
+  const zoom = props(json(zoomStepSchema));
   const max = (node: Json | undefined, key: 'maxLength' | 'maxItems' | 'minItems' | 'maximum', what: string): number => num(node?.[key], what);
   const termsMost = max(board.terms, 'maxItems', 'terms');
   const termMost = max(itemOf(board.terms!), 'maxLength', 'a term');
@@ -947,6 +950,10 @@ A reading needs its box declared with a second line (\`"sub": "0.00 s"\`), so th
 **\`"lock": true\` on \`send\` and \`broadcast\`.** The message travels locked: its head is a padlock, over any arrow. It changes nothing of when it goes or where.
 
 **\`"big": true\` on a \`note\`** (style 2 (opt-in): use only when the task asks for style 2). A keyword or a number (\`{"at", "do": "note", "text": "50,000", "big": true}\`), at most ${BIG_WORD_CHARS} characters, written large in marker in the middle of the stage over the picture dimmed under it: it pops in on its cue, leaves 1.2 s later, and nothing else moves. In its \`color\`, else in ink. It takes no \`near\`, is not written in the strip and is no line of the prescription or the next case. One at a time, and 5 s apart at least: the one moment a viewer should remember.
+
+**\`zoom\`** (style 2 (opt-in): use only when the task asks for style 2). \`{"at": "{db}", "do": "zoom", "ids": ["db"]}\`: the camera pushes in on what it names (boxes and group frames, up to ${max(zoom.ids, 'maxItems', 'the zoom ids')}; an arrow \`"a>b"\` is both its boxes), half there on its word, as large as fits (at most ${CAMERA.most} times, or \`"scale"\`, ${num(zoom.scale?.minimum, 'the least zoom')} to ${max(zoom.scale, 'maximum', 'the most zoom')}, as far as it fits), and holds until the next \`zoom\`. \`"ids": []\` goes back to the whole board, and the camera is back there by the end of the scene by itself. Only the picture moves: the strip's notes, big words and the cast stay. At most 3 zooms in a scene, 1.5 s apart or more, and zoom back out before a step names something the view has left. A zoom at \`"@start"\` opens the scene close, with a cut; in a scene that carries the picture on from the one before, cue it on a word instead.
+
+**\`"shake": true\` on a \`fail\`, a \`stamp\` or a \`send\`** (style 2 (opt-in): use only when the task asks for style 2): the picture jolts for a moment as the box fails or the stamp comes down, or as the message lands (at its last box, or at the box that is down on its way). For the one break that matters in a video, not for every one.
 
 **A \`set\` that changes a box's \`kind\` to or from a hardware kind** draws the box again: the old symbol goes as the new one is drawn in, over 12 frames. It is how a picture zooms in (a data center becomes the chip inside it, a server its CPU) and back out. Any other change of kind is made at once, as in version 1. A box that is still coming in, or that the \`set\` itself brings in, is drawn in as its new kind. At \`"@start"\` of a carried scene the box is already the new kind.
 

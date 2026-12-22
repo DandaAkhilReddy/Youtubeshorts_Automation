@@ -29,6 +29,7 @@ import {layoutCards, secondOf} from './cards/layout';
 import {SWEEP_FRAMES, TICK_FRAMES, WRITE_AFTER, WRITE_FRAMES} from './cards/state';
 import {bandBox, layoutCode} from './code/layout';
 import {LINE_STAGGER, spanOf} from './code/state';
+import {CAMERA, cameraAt, cameraBounds, cameraPlan, heldBox, heldPoint, type CameraBounds} from './diagram/camera';
 import {MAX_DATA_ROWS, bigWordPlace, dataRowBox, hopLengths, layoutDiagram, noteBox, type DiagramLayout} from './diagram/layout';
 import {computeDiagramState, countValue, edgeKey, type DiagramStateOptions} from './diagram/state';
 import {boundaryX, cellCentre, layoutLog} from './log/layout';
@@ -127,6 +128,8 @@ export type ScenePlan = {
   coveredFrom: number | null;
   /** Everything the scene can draw that can be pointed at, laid out once. */
   targets: Target[];
+  /** How high its camera may show the picture (`ShortSchedule.ceilings`); left out for a scene with no such limit. */
+  ceiling?: number;
 };
 
 export type StripUse = {from: number; to: number; what: 'hook' | 'note' | 'subscribe'; box: Box};
@@ -205,6 +208,8 @@ type SceneContext = {
   sceneFrames: number | undefined;
   stage: Rect;
   tempo: Tempo;
+  /** For the camera of a diagram (style 2), in the frames of the played visual. */
+  camera: CameraBounds;
 };
 
 type Planned = {beats: Beat[]; targets: Target[]; notes: StripUse[]};
@@ -271,6 +276,11 @@ function planDiagram(visual: ResolvedDiagram, context: SceneContext): Planned {
   };
 
   const options: DiagramStateOptions = {entranceLead: context.entranceLead, sceneFrames: context.sceneFrames, tempo: context.tempo, hopLength: hopLengths(visual, layout)};
+  // What the cast looks and points at is where the board's camera draws it (style 2): a target as the framing of its
+  // word has settled, a travelling message as it is drawn at each frame. Its shakes are left out.
+  const camera = cameraPlan(visual, layout, context.stage, context.camera, options);
+  const shotAt = (frame: number) => cameraAt(camera!, visualFrame(context, frame), true);
+  const seen = (target: Target, at: number): Target => (camera && target.kind !== 'strip' ? {...target, box: heldBox(camera, shotAt(at + CAMERA.lead), target.box)} : target);
   /** Where the messages of step `index` are, frame by frame from `at`: the first one's head (all of a broadcast's, averaged). */
   const flight = (index: number, at: number, broadcast: boolean): {points: Array<Point | null>; arrival: number} => {
     const points: Array<Point | null> = [];
@@ -306,7 +316,7 @@ function planDiagram(visual: ResolvedDiagram, context: SceneContext): Planned {
     const beat = (does: string, named: Array<Target | null>, extra: Partial<Beat> = {}): void => {
       const list = unique(named);
       targets.push(...list);
-      beats.push({frame: at, until: at + BEAT_FRAMES, scene: context.index, listed: step.listed, does, targets: list, outcome: 'none', ...extra});
+      beats.push({frame: at, until: at + BEAT_FRAMES, scene: context.index, listed: step.listed, does, targets: list.map((target) => seen(target, at)), outcome: 'none', ...extra});
     };
     switch (step.do) {
       case 'show': {
@@ -379,7 +389,10 @@ function planDiagram(visual: ResolvedDiagram, context: SceneContext): Planned {
       }
       case 'note': {
         if ('big' in step && step.big === true) {
-          beat('note', [{id: `note:${step.listed ?? index}`, kind: 'note', box: bigWordPlace(step.text, context.stage).box}], {...(step.color ? {color: step.color} : {})});
+          // Written over the picture, outside the camera.
+          const word: Target = {id: `note:${step.listed ?? index}`, kind: 'note', box: bigWordPlace(step.text, context.stage).box};
+          targets.push(word);
+          beats.push({frame: at, until: at + BEAT_FRAMES, scene: context.index, listed: step.listed, does: 'note', targets: [word], outcome: 'none', ...(step.color ? {color: step.color} : {})});
           break;
         }
         const anchor = step.near !== undefined ? layout.boxes[step.near] : undefined;
@@ -398,9 +411,10 @@ function planDiagram(visual: ResolvedDiagram, context: SceneContext): Planned {
         const arrows = step.do === 'send' ? step.path.slice(1).map((to, hop) => `${step.path[hop]!}>${to}`) : step.to.map((to) => `${step.from}>${to}`);
         const {points, arrival} = flight(index, at, step.do === 'broadcast');
         const lost = destinations.some((id) => downAt(id, visualFrame(context, arrival)));
+        const drawn = camera ? points.map((point, k) => point && heldPoint(camera, shotAt(at + k), point)) : points;
         beat(step.do, [...destinations.map(boxTarget), boxTarget(source), ...arrows.map(arrowTarget)], {
           until: Math.max(at + 1, arrival),
-          head: headLookup(at, points),
+          head: headLookup(at, drawn),
           outcome: lost || step.outcome === 'fail' ? 'fail' : step.outcome === 'ok' ? 'ok' : 'none',
           ...(step.color ? {color: step.color} : {}),
         });
@@ -683,7 +697,8 @@ export function planBoard(props: RenderProps, where: {stage: Rect; lane: Rect; t
     const isFirst = index === 0;
     const isLast = index === lastIndex;
     const play = playScene(scene.visual, scene.durationInFrames, {isFirst, isLast, carried: run.carried});
-    const context: SceneContext = {index, from: scene.from, durationInFrames: scene.durationInFrames, early: play.early, entranceLead: play.entranceLead, sceneFrames: play.sceneFrames, stage, tempo};
+    const ceiling = schedule.ceilings?.[index];
+    const context: SceneContext = {index, from: scene.from, durationInFrames: scene.durationInFrames, early: play.early, entranceLead: play.entranceLead, sceneFrames: play.sceneFrames, stage, tempo, camera: cameraBounds(scene.durationInFrames, play.early, ceiling)};
     const planned: Planned = (() => {
       const visual = play.visual;
       switch (visual.type) {
@@ -726,6 +741,7 @@ export function planBoard(props: RenderProps, where: {stage: Rect; lane: Rect; t
       leaves,
       coveredFrom: covered === undefined ? null : scene.from + covered,
       targets: planned.targets,
+      ...(ceiling === undefined ? {} : {ceiling}),
     });
     beats.push(...planned.beats);
     stripUses.push(...planned.notes);
@@ -817,9 +833,11 @@ export function boardAt(plan: BoardPlan, frame: number, props: RenderProps, temp
     for (const edge of state.edges) strengthOf.set(`arrow:${edge.key}`, {strength: clamp01(edge.draw * edge.opacity), lit: clamp01(Math.max(edge.glow, edge.active))});
     for (const group of state.groups) strengthOf.set(`group:${group.id}`, {strength: clamp01(group.appear), lit: clamp01(group.glow)});
     const notes = new Map(state.notes.map((note) => [note.text, note.appear]));
+    const camera = cameraPlan(play.visual, layout, plan.stage, cameraBounds(source.durationInFrames, play.early, scene.ceiling), {entranceLead: play.entranceLead, sceneFrames: play.sceneFrames, tempo, hopLength: hopLengths(play.visual, layout)});
+    const shot = camera ? cameraAt(camera, frame - scene.from + play.early, true) : null;
     shown = scene.targets.flatMap((target) => {
       const known = strengthOf.get(target.id);
-      return known && known.strength > 0.01 ? [{...target, strength: known.strength * opacity, lit: known.lit}] : [];
+      return known && known.strength > 0.01 ? [{...target, box: camera && shot ? heldBox(camera, shot, target.box) : target.box, strength: known.strength * opacity, lit: known.lit}] : [];
     });
     // Notes are known by their text: the state numbers them by step, the plan by where they are listed.
     for (const beat of plan.beats) {
