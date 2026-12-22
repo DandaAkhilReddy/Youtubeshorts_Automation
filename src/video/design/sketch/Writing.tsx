@@ -1,12 +1,12 @@
 import React from 'react';
 import {useCurrentFrame} from 'remotion';
 import {clamp01, lerp} from '../../kit/anim';
-import {BADGE, ROW_SIZE, markShown} from '../../kit/card';
+import {BADGE, PORT, ROW_SIZE, markShown} from '../../kit/card';
 import type {Box, Point} from '../../kit/geometry';
 import {unit} from '../../kit/seed';
 import {CALLOUT_CHROME, calloutFontSize, fitFontSize, textWidth} from '../../kit/text';
 import {TYPE, theme, dimTo} from '../../theme';
-import type {ArrowLabelProps, BadgeProps, BigWordProps, BubbleProps, DataRowsProps, MarkProps, MessageLabelProps, NoteProps, SequenceLabelProps} from '../types';
+import type {ArrowLabelProps, BadgeProps, BigWordProps, BubbleProps, DataRowsProps, MarkProps, MessageLabelProps, NoteProps, PortProps, SequenceLabelProps} from '../types';
 import {faceFor, handSetting, inkReach, type HandSetting} from './faces';
 import {boilOf, drawn, handDash, handHighlight, handLoop, handPatch, handRing, type Stroke} from './hand';
 
@@ -448,10 +448,11 @@ const PadlockInk: React.FC<{half: number; shown: number; open: number; color: st
  * clean board and circled, the strokes drawn in as it lands. A padlock, closed or open, is drawn in the green of
  * what is safe: a locked message is no failure. All of it inside the square the layout gives the mark at this size.
  */
-export const SketchMark: React.FC<MarkProps> = ({type, strength, box, seed, open}) => {
+export const SketchMark: React.FC<MarkProps> = ({type, strength, box, seed, open, big}) => {
   const frame = useCurrentFrame();
   const boil = boilOf(frame);
-  const color = type === 'fail' ? theme.fail : theme.ok;
+  // A large padlock says it from across the room: closed in red, open in green.
+  const color = type === 'fail' || (big && type === 'locked') ? theme.fail : theme.ok;
   const half = Math.min(box.w, box.h) / 2;
   const shown = markShown(strength);
   return (
@@ -461,6 +462,29 @@ export const SketchMark: React.FC<MarkProps> = ({type, strength, box, seed, open
       ) : (
         <PadlockInk half={half} shown={shown} open={type === 'unlocked' ? (open ?? 1) : 0} color={color} seed={seed} boil={boil} />
       )}
+    </svg>
+  );
+};
+
+/** The marker round a box's port. */
+const PORT_LOOP: LoopStyle = {width: 4.5, bow: 0.5, jitter: 0.5, overshoot: 16, close: 0.4};
+
+/** A socket on the foot of a box (`port`, style 2): a slip of clean board ringed in the port's colour, its word, two slots. */
+export const SketchPort: React.FC<PortProps> = ({box, text, color, appear, dim, seed}) => {
+  const frame = useCurrentFrame();
+  const boil = boilOf(frame);
+  const grow = 0.6 + 0.4 * Math.min(1.1, appear);
+  const ring = insideLoop(box.w, box.h, {...PORT_LOOP, seed, boil, radius: 16});
+  return (
+    <svg width={box.w} height={box.h} viewBox={`0 0 ${box.w} ${box.h}`} style={{position: 'absolute', left: box.cx - box.w / 2, top: box.cy - box.h / 2, overflow: 'visible', opacity: clamp01(appear * 1.6) * dimTo(dim, 0.6)}}>
+      <g transform={`translate(${(box.w / 2).toFixed(1)} ${(box.h / 2).toFixed(1)}) scale(${grow.toFixed(3)}) translate(${(-box.w / 2).toFixed(1)} ${(-box.h / 2).toFixed(1)})`}>
+        <path d={sheet(box.w, box.h, seed, boil, 16)} fill={theme.chip} />
+        <path d={ring.d} fill="none" stroke={color} strokeWidth={PORT_LOOP.width} strokeLinecap="round" strokeLinejoin="round" />
+        <Words text={text} cx={box.w / 2} cy={box.h / 2 - 4} set={handSetting(text, PORT.fontSize, 'mono', 700)} color={theme.text} />
+        {[0.38, 0.62].map((at) => (
+          <path key={at} d={`M ${(box.w * at).toFixed(1)} ${(box.h - 13).toFixed(1)} l 0 6`} stroke={color} strokeWidth={6} strokeLinecap="round" />
+        ))}
+      </g>
     </svg>
   );
 };

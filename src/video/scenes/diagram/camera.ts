@@ -2,7 +2,8 @@
  * The camera of a diagram's board (style 2): a `zoom` step pushes in on the things it names and holds there until the
  * next one, and `shake` on a `fail`, a `stamp`, a `send` or a `snap` jolts the picture. Only the picture moves: the notes in the
  * strip under the stage, big words, the captions, the header and the cast stay where they are. A zoom takes into its
- * framing what is said or noted by a box it shows while it holds, so that no bubble is cut.
+ * framing what is said or noted by a box it shows while it holds, so that no bubble is cut, and the stamps of the boxes
+ * it names, a padlock of style 2 reaching well past its box.
  *
  * Pure: the view at a frame is a function of the visual, its layout, the stage, the scene's bounds and the frame.
  * The scene draws it (DiagramScene), Dr. Punch looks through it (scenes/board.ts) and the lint checks it (lint.ts).
@@ -11,17 +12,20 @@ import {FPS} from '../../../core/constants';
 import type {ResolvedDiagram} from '../../../core/resolve';
 import {easeInOut, ramp} from '../../kit/anim';
 import type {Box, Point} from '../../kit/geometry';
+import {markBoxBy} from '../../kit/card';
 import {HEADER, type Rect} from '../../theme';
 import {CARRY_FRAMES} from '../transition';
 import {nearNoteBox, type DiagramLayout} from './layout';
-import {SNAP, moveFrames} from './moves';
+import {CAMERA_LEAD, DROP, PLUG, SNAP, moveFrames} from './moves';
 import {nearNoteSpans, sendLandings, type DiagramStateOptions} from './state';
 
 /**
  * A zoom starts `lead` frames before its word and takes `frames`, so the framing is half there on the word. It frames
  * what it names with `pad` px round it, at most `most` times unless the step says how large.
  */
-export const CAMERA = {lead: 7, frames: 14, pad: 40, most: 1.8} as const;
+export const CAMERA = {lead: CAMERA_LEAD, frames: 14, pad: 40, most: 1.8} as const;
+/** A box or an arrow that reaches this far past the edge of a zoomed view is cut off: it is faded out instead, in px. */
+export const CUT = 6;
 /** A shake: `frames` long, `reach` px at first, dying away. */
 export const SHAKE = {frames: 8, reach: 7} as const;
 /** How far past the stage a picture barely zoomed is still drawn, in px: none once it is `over` larger. */
@@ -45,6 +49,11 @@ export type CameraBounds = {
   ceiling?: number;
   /** While the header is up: until `until`, the picture right of `x` and below `y` is left out, clear of the player's buttons. */
   column?: {until: number; x: number; y: number};
+  /**
+   * The scene after dissolves over this one (style 2): the camera holds its last framing to the end and fades with the
+   * picture, rather than moving back while it leaves.
+   */
+  hold?: true;
 };
 
 /** The point of the picture drawn in the middle of the window, and how large it is drawn. */
@@ -83,10 +92,11 @@ export const hasCamera = (visual: ResolvedDiagram): boolean => visual.steps.some
  * The bounds of the camera of a scene `durationInFrames` long, in the frames of a visual played `early` frames ahead of
  * it (`playScene`): a scene that carries the picture on moves only once the two have dissolved into one.
  */
-export const cameraBounds = (durationInFrames: number, early: number, ceiling?: number): CameraBounds => ({
+export const cameraBounds = (durationInFrames: number, early: number, ceiling?: number, hold?: boolean): CameraBounds => ({
   from: early > 0 ? early + CARRY_FRAMES : 0,
   end: early + durationInFrames - 1,
   ...(ceiling === undefined ? {} : {ceiling}),
+  ...(hold ? {hold: true} : {}),
 });
 
 export function cameraWindow(stage: Rect, ceiling?: number): Rect {
@@ -122,19 +132,23 @@ const clampTo = (value: number, low: number, high: number): number => (high < lo
 /**
  * The framing of a zoom: what it names (and what is `beside` it) centred, as large as fits with its room round it (at
  * most `CAMERA.most`, or `asked` when the step says), and never so far off centre that anything outside the window
- * would show.
+ * would show, but for a stamp that itself reaches past it (`stamps`).
  */
-export function framingOf(ids: readonly string[], layout: Pick<DiagramLayout, 'boxes' | 'groups'>, window: Rect, asked?: number, beside?: readonly Box[]): Framing {
-  const focus = focusOf(ids, layout, beside);
+export function framingOf(ids: readonly string[], layout: Pick<DiagramLayout, 'boxes' | 'groups'>, window: Rect, asked?: number, beside?: readonly Box[], stamps: readonly Box[] = []): Framing {
+  const focus = focusOf(ids, layout, [...(beside ?? []), ...stamps]);
   if (!focus) return wholeOf(window);
   const fit = fitScale(focus, window);
   const scale = Math.max(1, asked !== undefined ? Math.min(asked, fit) : Math.min(CAMERA.most, fit));
   if (scale <= WHOLE) return wholeOf(window);
   const half = {w: window.width / (2 * scale), h: window.height / (2 * scale)};
+  const left = Math.min(window.x, ...stamps.map((box) => box.cx - box.w / 2));
+  const top = Math.min(window.y, ...stamps.map((box) => box.cy - box.h / 2));
+  const right = Math.max(window.x + window.width, ...stamps.map((box) => box.cx + box.w / 2));
+  const bottom = Math.max(window.y + window.height, ...stamps.map((box) => box.cy + box.h / 2));
   return {
     scale,
-    cx: clampTo(focus.x + focus.width / 2, window.x + half.w, window.x + window.width - half.w),
-    cy: clampTo(focus.y + focus.height / 2, window.y + half.h, window.y + window.height - half.h),
+    cx: clampTo(focus.x + focus.width / 2, left + half.w, right - half.w),
+    cy: clampTo(focus.y + focus.height / 2, top + half.h, bottom - half.h),
   };
 }
 
@@ -155,6 +169,32 @@ export function framingAt(plan: Pick<CameraPlan, 'start' | 'moves'>, frame: numb
   return move ? between(move.from, move.to, easeInOut(ramp(frame, move.at, CAMERA.frames))) : plan.start;
 }
 
+/** Whether a framing shows the whole of a box of the picture, to `CUT` px: at its own size every box is shown. */
+function wholeIn(plan: Pick<CameraPlan, 'stage' | 'window' | 'bounds'>, framing: Framing, box: Box, frame: number): boolean {
+  if (framing.scale <= WHOLE) return true;
+  const seen = seenBox(shotOf(framing, plan.window), box);
+  const [left, top, right, bottom] = shownRect(plan, framing.scale);
+  const column = plan.bounds.column && frame < plan.bounds.column.until ? plan.bounds.column : null;
+  if (column && seen.cx + seen.w / 2 > column.x + CUT && seen.cy + seen.h / 2 > column.y + CUT) return false;
+  return seen.cx - seen.w / 2 >= left - CUT && seen.cx + seen.w / 2 <= right + CUT && seen.cy - seen.h / 2 >= top - CUT && seen.cy + seen.h / 2 <= bottom + CUT;
+}
+
+/**
+ * How much of a box of the picture is drawn at a frame, 0 to 1: a zoomed view never slices a box or an arrow at its edge,
+ * what it would cut is faded out instead, over the first half of the move that cuts it, and back in over the second half
+ * of the one that shows it whole again.
+ */
+export function cameraAlpha(plan: CameraPlan, frame: number, box: Box): number {
+  let move: CameraPlan['moves'][number] | undefined;
+  for (const each of plan.moves) if (each.at <= frame) move = each;
+  if (!move) return wholeIn(plan, plan.start, box, frame) ? 1 : 0;
+  const before = wholeIn(plan, move.from, box, frame);
+  const after = wholeIn(plan, move.to, box, frame);
+  if (before === after) return before ? 1 : 0;
+  const half = CAMERA.frames / 2;
+  return before ? 1 - ramp(frame, move.at, half) : ramp(frame, move.at + half, half);
+}
+
 /** A note by a box, speech bubbles among them: where it is drawn, and when it is up. */
 export type BoxNote = {step: ResolvedDiagram['steps'][number]; near: string; anchor: Box; box: Box; start: number; end: number};
 
@@ -164,6 +204,19 @@ export function notesBy(visual: ResolvedDiagram, layout: Pick<DiagramLayout, 'bo
     const near = step.near!;
     const anchor = layout.boxes[near];
     return anchor ? [{step, near, anchor, box: nearNoteBox(step, anchor, stage), start, end}] : [];
+  });
+}
+
+/** The stamps by the boxes of a diagram, each with the room it takes at its full size and when it stands. */
+function stampsBy(visual: ResolvedDiagram, layout: Pick<DiagramLayout, 'boxes' | 'marks'>): Array<{id: string; box: Box; start: number; end: number}> {
+  return visual.steps.flatMap((step) => {
+    if (step.do !== 'stamp' || step.stamp === 'none') return [];
+    const card = layout.boxes[step.id];
+    const at = layout.marks[step.id];
+    if (!card || !at) return [];
+    const ends = visual.steps.flatMap((other) => (other.frame > step.frame && (other.do === 'clear' || (other.do === 'stamp' && other.id === step.id)) ? [other.frame] : []));
+    const big = visual.style === 2 && (step.stamp === 'locked' || step.stamp === 'unlocked');
+    return [{id: step.id, box: markBoxBy({strength: 1, ...(big ? {big: true as const} : {})}, at, card), start: step.frame, end: Math.min(Infinity, ...ends)}];
   });
 }
 
@@ -184,8 +237,9 @@ export function cameraPlan(visual: ResolvedDiagram, layout: DiagramLayout, stage
   if (!hasCamera(visual)) return null;
   const base = cameraWindow(stage, bounds.ceiling);
   const zooms = visual.steps.flatMap((step) => (step.do === 'zoom' ? [step] : [])).sort((a, b) => a.frame - b.frame);
-  // The move back to the whole picture, over by the last frame: a zoom that would start after it is never seen.
-  const back = bounds.end - CAMERA.frames;
+  // The move back to the whole picture, over by the last frame: a zoom that would start after it is never seen. A
+  // picture the next one dissolves over holds its framing instead, and fades with it.
+  const back = bounds.hold ? bounds.end + 1 : bounds.end - CAMERA.frames;
   // A zoom cued as a new picture starts is a cut: the scene opens on it.
   const cut = (zoom: ZoomStep): boolean => zoom.frame <= 0 && bounds.from <= 0;
   const starts = (zoom: ZoomStep): number => (cut(zoom) ? 0 : Math.max(bounds.from, zoom.frame - CAMERA.lead));
@@ -205,9 +259,27 @@ export function cameraPlan(visual: ResolvedDiagram, layout: DiagramLayout, stage
   });
   const tops = [...beside.values()].flat().map((note) => note.box.cy - note.box.h / 2);
   const window = tops.length > 0 ? raised(base, Math.min(...tops), bounds.ceiling) : base;
+  // The stamps of the boxes a zoom names that stand while it holds: its framing takes them in too.
+  const stamps = stampsBy(visual, layout);
+  const stamped = (zoom: ZoomStep): Box[] => {
+    const index = seen.indexOf(zoom);
+    if (index < 0 || stamps.length === 0) return [];
+    const next = seen[index + 1];
+    const from = cut(zoom) ? 0 : starts(zoom);
+    const to = next ? starts(next) : Number.isFinite(back) ? back : Infinity;
+    const named = new Set(zoom.ids.flatMap((ref) => ref.split('>')));
+    return stamps.filter((stamp) => named.has(stamp.id) && stamp.start < to && stamp.end > from).map((stamp) => stamp.box);
+  };
+  /** A stamp over a case note at the top is hidden by it: the framing does not reach up there for it. */
+  const under = (box: Box): Box => {
+    const top = Math.max(box.cy - box.h / 2, bounds.ceiling ?? -Infinity);
+    const foot = box.cy + box.h / 2;
+    return {cx: box.cx, cy: (top + foot) / 2, w: box.w, h: Math.max(0, foot - top)};
+  };
   const framed = zooms.map((step) => {
     const extra = (beside.get(step) ?? []).flatMap((note) => [note.box, note.anchor]);
-    return {step, focus: focusOf(step.ids, layout, extra), to: framingOf(step.ids, layout, window, step.scale, extra)};
+    const stamps = stamped(step).map(under);
+    return {step, focus: focusOf(step.ids, layout, [...extra, ...stamps]), to: framingOf(step.ids, layout, window, step.scale, extra, stamps)};
   });
 
   let start = wholeOf(window);
@@ -215,13 +287,28 @@ export function cameraPlan(visual: ResolvedDiagram, layout: DiagramLayout, stage
   const move = (at: number, to: Framing): void => {
     moves.push({at, from: framingAt({start, moves}, at), to});
   };
-  for (const {step, to} of framed) {
-    if (!seen.includes(step)) continue;
-    if (cut(step)) start = to;
-    else move(starts(step), to);
+  const heading = (): Framing => (moves.length > 0 ? moves[moves.length - 1]!.to : start);
+  // What a drop or a plug brings in has to be seen coming: from a framing that would cut it off, the camera goes back to
+  // the whole picture first.
+  const arrivals = visual.steps.flatMap((step) => {
+    if (step.do !== 'drop' && step.do !== 'plug') return [];
+    const boxes = step.ids.flatMap((ref) => ref.split('>')).flatMap((id) => (layout.boxes[id] ? [layout.boxes[id]!] : []));
+    const {start: begins} = moveFrames(step, step.do === 'drop' ? DROP.least : PLUG.least);
+    return [{at: Math.max(bounds.from, begins - CAMERA.frames), boxes}];
+  });
+  const events = [
+    ...framed.filter(({step}) => seen.includes(step)).map(({step, to}) => ({at: cut(step) ? -1 : starts(step), zoom: {step, to}, boxes: null})),
+    ...arrivals.map(({at, boxes}) => ({at, zoom: null, boxes})),
+  ].sort((a, b) => a.at - b.at);
+  for (const event of events) {
+    if (event.zoom) {
+      if (cut(event.zoom.step)) start = event.zoom.to;
+      else move(event.at, event.zoom.to);
+    } else if (event.at < back && !event.boxes!.every((box) => wholeIn({stage, window, bounds}, heading(), box, event.at))) {
+      move(event.at, wholeOf(window));
+    }
   }
-  const last = moves.length > 0 ? moves[moves.length - 1]!.to : start;
-  if (Number.isFinite(back) && last.scale > WHOLE) move(back, wholeOf(window));
+  if (!bounds.hold && Number.isFinite(back) && heading().scale > WHOLE) move(back, wholeOf(window));
 
   // A jolt shakes the picture only while the scene is whole. One cued before the scene begins was shown by the scene
   // before; one due while a carried scene still dissolves in over it waits until it has.
@@ -250,6 +337,13 @@ export function joltAt(jolts: readonly number[], frame: number): Point {
   return {x, y};
 }
 
+/** The part of the frame a picture zoomed `scale` times is drawn in: its left, top, right and bottom. */
+function shownRect(plan: Pick<CameraPlan, 'stage' | 'window' | 'bounds'>, scale: number): [number, number, number, number] {
+  const {stage, bounds} = plan;
+  const slack = SLACK.px * Math.max(0, 1 - (scale - 1) / SLACK.over);
+  return [stage.x - slack, bounds.ceiling ?? Math.min(stage.y - slack, plan.window.y), stage.x + stage.width + slack, stage.y + stage.height + Math.min(2, slack)];
+}
+
 /**
  * Where the zoomed picture is drawn: the stage, and nothing under it (the strip's notes), with no room above a case
  * note and, while the header is up, none in the corner under the player's buttons. A picture at its size is not
@@ -257,12 +351,8 @@ export function joltAt(jolts: readonly number[], frame: number): Point {
  */
 function clipOf(plan: CameraPlan, scale: number, frame: number): Shot['clip'] {
   if (scale <= WHOLE) return null;
-  const {stage, bounds} = plan;
-  const slack = SLACK.px * Math.max(0, 1 - (scale - 1) / SLACK.over);
-  const left = stage.x - slack;
-  const right = stage.x + stage.width + slack;
-  const top = bounds.ceiling ?? Math.min(stage.y - slack, plan.window.y);
-  const bottom = stage.y + stage.height + Math.min(2, slack);
+  const {bounds} = plan;
+  const [left, top, right, bottom] = shownRect(plan, scale);
   const column = bounds.column && frame < bounds.column.until ? bounds.column : null;
   return column
     ? [[left, top], [right, top], [right, column.y], [column.x, column.y], [column.x, bottom], [left, bottom]]

@@ -75,6 +75,8 @@ const ANGLE_EASE = 5;
 export const POINT_HOLD = {least: 15, preferred: 24, most: 45} as const;
 /** The box of the small subscribe when it stands in the lane as a button (its bell and button, no drawn hand), in px. */
 export const LANE_BUTTON = {w: 300, h: 96} as const;
+/** The same in style 2: large enough to read on a phone. The plush keeps out of its way, so he stands further in. */
+export const LANE_BUTTON_STYLE2 = {w: 480, h: 154} as const;
 /** How far above the shelf the lane button's box ends, in px, when a band of captions raises it (`Geometry.shelf`). */
 const BUTTON_ON_SHELF = 4;
 /** How far past the button's near end his open hand goes after the press, in px: clear of the word it turns into. */
@@ -163,6 +165,8 @@ export type LaneButton = {
   bell: 'left' | 'right';
   /** The button itself (no bell), in px of the frame: after the press his hand leaves it, so its new word reads whole. */
   button: {x: number; y: number; w: number; h: number};
+  /** Style 2: the larger button, pressed by him alone; the plush is not there for it. */
+  aside?: true;
 };
 
 export type Geometry = {
@@ -973,9 +977,11 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
     const reachX = rig.doctor.tapReach !== undefined ? rig.doctor.tapReach * D : Math.abs(rig.doctor.shoulder.R.x) * D + 0.62 * armLength;
     // The bell at the button's far end from him: its left when the button is on his left, its right when on his right.
     const bellOf = {L: 'left', R: 'right'} as const;
+    const aside = plan.style === 2;
+    const size = aside ? LANE_BUTTON_STYLE2 : LANE_BUTTON;
     const localOf = {
-      L: subscribeButton({cx: 0, cy: 0, w: LANE_BUTTON.w, h: LANE_BUTTON.h}, 'small', false, bellOf.L),
-      R: subscribeButton({cx: 0, cy: 0, w: LANE_BUTTON.w, h: LANE_BUTTON.h}, 'small', false, bellOf.R),
+      L: subscribeButton({cx: 0, cy: 0, w: size.w, h: size.h}, 'small', false, bellOf.L),
+      R: subscribeButton({cx: 0, cy: 0, w: size.w, h: size.h}, 'small', false, bellOf.R),
     };
     // The button's near end, from its box's centre, on each side of him: its right end when it is on his left.
     const nearOf = {
@@ -983,14 +989,14 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
       R: {x: localOf.R.x + 0.5 * localOf.R.h, y: localOf.R.y + 0.5 * localOf.R.h},
     };
     // At his waist; and with a band of captions, higher if need be, so that the whole button stands on the band.
-    const tapY = Math.min(g.floor - 0.45 * DOCTOR_HEIGHT, g.shelf - BUTTON_ON_SHELF - LANE_BUTTON.h / 2 + Math.min(nearOf.L.y, nearOf.R.y));
+    const tapY = Math.min(g.floor - 0.45 * DOCTOR_HEIGHT, g.shelf - BUTTON_ON_SHELF - size.h / 2 + Math.min(nearOf.L.y, nearOf.R.y));
     const stepLength = 52;
     // Where he may stand with it on each side: the whole box clear of the plush and inside the lane.
     const plushRight = g.seatX + g.width.plush / 2 + 16;
     // And, on a board drawn scaled, nothing of it past the x drawn at `SAFE.right` (`BoardPlan.reach`): the button column.
     const laneRight = Math.min(g.lane.x + g.lane.width - 8, plan.reach ?? Infinity);
-    const leftMost = plushRight + reachX + nearOf.L.x + LANE_BUTTON.w / 2;
-    const rightMost = laneRight - reachX + nearOf.R.x - LANE_BUTTON.w / 2;
+    const leftMost = (aside ? g.lane.x + 8 : plushRight) + reachX + nearOf.L.x + size.w / 2;
+    const rightMost = laneRight - reachX + nearOf.R.x - size.w / 2;
     const options = [
       ...(leftMost <= g.xMax ? [{side: 'L' as Side, stand: clamp(x0 - stepLength, Math.max(leftMost, g.xMin), g.xMax)}] : []),
       ...(rightMost >= g.xMin ? [{side: 'R' as Side, stand: clamp(x0 + stepLength, g.xMin, Math.min(rightMost, g.xMax))}] : []),
@@ -1007,10 +1013,10 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
     const tap = {x: stand + out * reachX, y: tapY};
     // The box round the bell and the button, placed so the button's near end is under his fingertip.
     const near = nearOf[side];
-    const box = {cx: tap.x - near.x, cy: tap.y - near.y, w: LANE_BUTTON.w, h: LANE_BUTTON.h};
+    const box = {cx: tap.x - near.x, cy: tap.y - near.y, w: size.w, h: size.h};
     const local = localOf[side];
     const button = {x: box.cx + local.x, y: box.cy + local.y, w: local.w, h: local.h};
-    buttons.push({from, to, press, box, tap, side, bell: bellOf[side], button});
+    buttons.push({from, to, press, box, tap, side, bell: bellOf[side], button, ...(aside ? {aside: true as const} : {})});
     // The step to it, the tap, the hop: one phrase, which nothing else may cut into.
     const group = 'subscribe';
     if (Math.abs(stand - x0) >= SIDE_STEP) {

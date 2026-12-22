@@ -4,7 +4,8 @@
  * stands now, so the viewer's eye keeps hold of what carries the story from one picture to the next.
  *
  * A box is handed over when it is on screen as the first scene ends and as the second starts, and looks the same in
- * both: the same kind, words, colour and art, with the same badge and mark, and neither failed nor being dropped.
+ * both: the same kind, words, colour and art, with the same badge, mark and port, and neither failed nor on its way in
+ * or out.
  *
  * Pure: no React.
  */
@@ -34,9 +35,10 @@ const THERE = 0.5;
 
 /** What has to be the same in two scenes for a box of theirs to be one box. */
 const looks = (node: NodeState): string =>
-  JSON.stringify([node.kind, node.label, node.sub ?? '', node.color, node.art ?? '', node.badge?.text ?? '', node.mark?.type ?? '', node.failed > THERE, node.rows.map((row) => row.text)]);
+  JSON.stringify([node.kind, node.label, node.sub ?? '', node.color, node.art ?? '', node.badge?.text ?? '', node.mark?.type ?? '', node.failed > THERE, node.rows.map((row) => row.text), node.port?.text ?? '']);
 
-const onScreen = (node: NodeState): boolean => node.appear > THERE && !node.drop;
+// One on its way out, or on its way in, is left to the dissolve.
+const onScreen = (node: NodeState): boolean => node.appear > THERE && !node.drop && !node.going;
 
 /** Whether a box is wholly inside `window`, to a px. */
 const within = (box: Box, window: Rect): boolean =>
@@ -65,7 +67,7 @@ export function handovers(scenes: readonly Played[], runs: readonly SceneRun[], 
     const end = before.durationInFrames + left.early;
     const stood = computeDiagramState(left.visual, end, options);
     const starts = computeDiagramState(taken.visual, taken.early, {entranceLead: taken.entranceLead, sceneFrames: taken.sceneFrames, tempo, hopLength: hopLengths(taken.visual, nextLayout)});
-    const camera = cameraPlan(left.visual, layoutOf, stage, cameraBounds(before.durationInFrames, left.early, ceilings?.[index - 1]), options);
+    const camera = cameraPlan(left.visual, layoutOf, stage, cameraBounds(before.durationInFrames, left.early, ceilings?.[index - 1], true), options);
     const shot = camera ? cameraAt(camera, end, true) : null;
     const handed: Record<string, HandedBox> = {};
     for (const node of stood.nodes) {

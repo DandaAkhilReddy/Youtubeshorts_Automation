@@ -302,7 +302,10 @@ export type DataRowsProps = {
  * padlock): its centre and its size now (`markSize`), in the card's own coordinates. An open padlock says how far its
  * shackle has swung open (`open`, 0 closed to 1 open).
  */
-export type MarkProps = {type: MarkType; strength: number; box: Box; seed: number; open?: number};
+export type MarkProps = {type: MarkType; strength: number; box: Box; seed: number; open?: number; big?: true};
+
+/** A socket on the foot of a box with a word on it (`port`, style 2): `box` in the card's coordinates, across its foot. */
+export type PortProps = {box: Box; text: string; color: string; appear: number; dim: number; seed: number};
 
 /**
  * The narration written out word by word, when the channel burns captions in (`brand.burnCaptions`). Each page is
@@ -666,6 +669,7 @@ export type Design = {
   Badge: React.FC<BadgeProps>;
   DataRows: React.FC<DataRowsProps>;
   Mark: React.FC<MarkProps>;
+  Port: React.FC<PortProps>;
 
   FailMark: React.FC<FailMarkProps>;
   KeyLabel: React.FC<KeyLabelProps>;

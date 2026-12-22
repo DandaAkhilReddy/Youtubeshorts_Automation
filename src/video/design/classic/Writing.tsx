@@ -1,11 +1,11 @@
 import React from 'react';
 import {clamp01, lerp} from '../../kit/anim';
-import {BADGE, MARK, ROW_SIZE, markShown, markSize} from '../../kit/card';
+import {BADGE, BIG_MARK, MARK, PORT, ROW_SIZE, markShown, markSize} from '../../kit/card';
 import {chipBorder, chipDrop, chipEdge, chipFace, chipRadius} from '../../kit/chip';
 import {StatusMark} from '../../kit/icons';
 import {calloutFontSize} from '../../kit/text';
 import {TYPE, hexToRgba, shadowColor, theme} from '../../theme';
-import type {ArrowLabelProps, BadgeProps, BigWordProps, BubbleProps, DataRowsProps, MarkProps, MessageLabelProps, NoteProps, SequenceLabelProps} from '../types';
+import type {ArrowLabelProps, BadgeProps, BigWordProps, BubbleProps, DataRowsProps, MarkProps, MessageLabelProps, NoteProps, PortProps, SequenceLabelProps} from '../types';
 
 /**
  * The small things the first design writes over the picture: chips with the look's corners, border, fill and
@@ -239,9 +239,10 @@ const PadlockGlyph: React.FC<{size: number; color: string; open: number}> = ({si
   </svg>
 );
 
-export const ClassicMark: React.FC<MarkProps> = ({type, strength, box, open}) => {
-  // A padlock is no failure: it is drawn in the colour of what is safe.
-  const color = type === 'fail' ? theme.fail : theme.ok;
+export const ClassicMark: React.FC<MarkProps> = ({type, strength, box, open, big}) => {
+  // A padlock is no failure: it is drawn in the colour of what is safe. A large one of style 2 is closed in red, so that
+  // closed and open read apart from across the room.
+  const color = type === 'fail' || (big && type === 'locked') ? theme.fail : theme.ok;
   return (
     <div
       style={{
@@ -258,13 +259,42 @@ export const ClassicMark: React.FC<MarkProps> = ({type, strength, box, open}) =>
         alignItems: 'center',
         justifyContent: 'center',
         opacity: markShown(strength),
-        transform: `scale(${(markSize(strength) / MARK.size).toFixed(3)})`,
+        transform: `scale(${((markSize(strength) / MARK.size) * (big ? BIG_MARK.scale : 1)).toFixed(3)})`,
       }}
     >
       {type === 'ok' || type === 'fail' ? <StatusMark type={type} size={34} color={color} /> : <PadlockGlyph size={34} color={color} open={type === 'unlocked' ? (open ?? 1) : 0} />}
     </div>
   );
 };
+
+/** A socket on the foot of a box (`port`, style 2): a chip ringed in the port's colour with its word. */
+export const ClassicPort: React.FC<PortProps> = ({box, text, color, appear, dim}) => (
+  <div
+    style={{
+      position: 'absolute',
+      left: box.cx - box.w / 2,
+      top: box.cy - box.h / 2,
+      width: box.w,
+      height: box.h,
+      borderRadius: 14 * Math.min(1, theme.chips.round),
+      background: theme.chip,
+      border: `4px solid ${chipEdge(color)}`,
+      boxShadow: chipDrop() ?? undefined,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      fontFamily: theme.fontMono,
+      fontWeight: 700,
+      fontSize: PORT.fontSize,
+      color: theme.text,
+      boxSizing: 'border-box',
+      opacity: clamp01(appear * 1.6) * (1 - 0.4 * dim),
+      transform: `scale(${(0.6 + 0.4 * Math.min(1.1, appear)).toFixed(3)})`,
+    }}
+  >
+    {text}
+  </div>
+);
 
 /** A big keyword or number: large heavy letters ringed in the colour of the ground, so that they read over the dimmed picture. */
 export const ClassicBigWord: React.FC<BigWordProps> = ({box, text, size, color, scale, opacity}) => (

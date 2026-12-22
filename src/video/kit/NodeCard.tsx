@@ -1,14 +1,14 @@
 import React from 'react';
 import type {NodeArt, NodeKind} from '../../core/storyboard';
 import {design} from '../design';
-import type {Activity} from '../design/types';
+import type {Activity, Design} from '../design/types';
 import {dataRowBox} from '../scenes/diagram/layout';
 import type {Dial, MarkState, Redraw} from '../scenes/diagram/state';
-import {theme, dimTo} from '../theme';
+import {COLOR_HEX, theme, dimTo} from '../theme';
 import {clamp01, easeOut} from './anim';
 import type {Box} from './geometry';
 import {StatusMark} from './icons';
-import {CARD, MARK, badgeBox, cardIconSize, cardSwell, fitCardText, markSize} from './card';
+import {CARD, MARK, badgeBox, cardIconSize, cardSwell, fitCardText, markAround, portBox} from './card';
 import {seedOf} from './seed';
 import {canDraw, textWidth, type Fitted, type FontName} from './text';
 
@@ -172,6 +172,25 @@ export type NodeCardProps = {
   drop?: {lift: number; squash: number; opacity: number};
   /** While a plug seats into it: how far it is pushed from its place, px. */
   push?: {x: number; y: number};
+  /** How much of the whole box shows, strokes, badge and mark with it: 1 unless it fades as one (style 2). */
+  opacity?: number;
+  /** The socket across its foot, with a word on it (style 2). */
+  port?: {text: string; appear: number};
+};
+
+/** The mark by a card, where the layout puts it: a padlock of style 2 is drawn larger. */
+const CardMark: React.FC<{drawing: Design; mark: MarkState; at: {x: number; y: number}; seed: number}> = ({drawing, mark, at, seed}) => {
+  const place = markAround(mark, at);
+  return (
+    <drawing.Mark
+      type={mark.type}
+      strength={mark.strength}
+      box={{cx: place.x, cy: place.y, w: place.size, h: place.size}}
+      seed={seed}
+      {...(mark.open !== undefined ? {open: mark.open} : {})}
+      {...(mark.big ? {big: true} : {})}
+    />
+  );
 };
 
 /** How a dropped box squashes as it lands: this share wider and that share shorter at the most, its foot where it was. */
@@ -280,8 +299,10 @@ export const NodeCard: React.FC<NodeCardProps> = ({
   drop,
   push,
   art,
+  opacity = 1,
+  port,
 }) => {
-  if (appear <= 0.001) return null;
+  if (appear <= 0.001 || opacity <= 0.001) return null;
 
   const drawing = design();
   const energy = clamp01(glow + pulse + changed);
@@ -326,7 +347,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
         top: box.cy - box.h / 2,
         width: box.w,
         height: box.h,
-        opacity: coming.opacity * (drop?.opacity ?? 1),
+        opacity: coming.opacity * (drop?.opacity ?? 1) * opacity,
         transform: `translate(${across.toFixed(2)}px, ${down.toFixed(2)}px)${coming.rotate ? ` rotate(${coming.rotate.toFixed(2)}deg)` : ''} scale(${transformScale.toFixed(4)})${squashed}`,
       }}
     >
@@ -405,6 +426,8 @@ export const NodeCard: React.FC<NodeCardProps> = ({
         <drawing.Badge box={local(badgeBox(badge.text, box))} text={badge.text} says={badge.says} color={badge.color} appear={badge.appear} {...(badge.pop ? {pop: badge.pop} : {})} dim={dim} seed={seedOf(`${id ?? label} ${badge.text}`)} />
       ) : null}
 
+      {port && port.appear > 0.01 ? <drawing.Port box={portBox(port.text, box)} text={port.text} color={COLOR_HEX.cyan} appear={port.appear} dim={dim} seed={seedOf(`${id ?? label} port`)} /> : null}
+
       {rows.length > 0 ? (
         <drawing.DataRows
           rows={rows.map((row, index) => ({...row, box: local(dataRowBox(box, row.text, index))}))}
@@ -417,15 +440,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
       ) : null}
 
       {/* Drawn last: for the second it is up, a mark may cover the end of a row of data, never the other way round. */}
-      {mark && mark.strength > 0.02 ? (
-        <drawing.Mark
-          type={mark.type}
-          strength={mark.strength}
-          box={{cx: markAt?.x ?? -MARK.out, cy: markAt?.y ?? box.h + MARK.out, w: markSize(mark.strength), h: markSize(mark.strength)}}
-          seed={seedOf(`${id ?? label} ${mark.type}`)}
-          {...(mark.open !== undefined ? {open: mark.open} : {})}
-        />
-      ) : null}
+      {mark && mark.strength > 0.02 ? <CardMark drawing={drawing} mark={mark} at={{x: markAt?.x ?? -MARK.out, y: markAt?.y ?? box.h + MARK.out}} seed={seedOf(`${id ?? label} ${mark.type}`)} /> : null}
     </div>
   );
 };

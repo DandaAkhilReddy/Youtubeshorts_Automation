@@ -177,3 +177,12 @@ export const onCircle = (centre: Point, radius: number, degrees: number): Point 
   const rad = ((degrees - 90) * Math.PI) / 180;
   return {x: centre.x + radius * Math.cos(rad), y: centre.y + radius * Math.sin(rad)};
 };
+
+/** The smallest box round two. */
+export const around2 = (a: Box, b: Box): Box => {
+  const left = Math.min(a.cx - a.w / 2, b.cx - b.w / 2);
+  const right = Math.max(a.cx + a.w / 2, b.cx + b.w / 2);
+  const top = Math.min(a.cy - a.h / 2, b.cy - b.h / 2);
+  const bottom = Math.max(a.cy + a.h / 2, b.cy + b.h / 2);
+  return {cx: (left + right) / 2, cy: (top + bottom) / 2, w: right - left, h: bottom - top};
+};

@@ -22,7 +22,7 @@ import {HOOK_FRAMES} from '../chrome/Hook';
 import {subscribeBox, tapFrame} from '../chrome/Subscribe';
 import {clamp01, cssEase} from '../kit/anim';
 import {badgeBox} from '../kit/card';
-import {onCircle, pointOn, reverseCurve, route, type Box, type Curve, type Point} from '../kit/geometry';
+import {onCircle, pointOn, reverseCurve, type Box, type Curve, type Point} from '../kit/geometry';
 import type {Tempo} from '../templates';
 import {STRIP_REACH, calloutCentre, type Rect} from '../theme';
 import {layoutCards, secondOf} from './cards/layout';
@@ -30,7 +30,7 @@ import {SWEEP_FRAMES, TICK_FRAMES, WRITE_AFTER, WRITE_FRAMES} from './cards/stat
 import {bandBox, layoutCode} from './code/layout';
 import {LINE_STAGGER, spanOf} from './code/state';
 import {CAMERA, cameraAt, cameraBounds, cameraPlan, heldBox, heldPoint, type CameraBounds} from './diagram/camera';
-import {MAX_DATA_ROWS, bigWordPlace, dataRowBox, hopLengths, layoutDiagram, nearNoteBox, noteBox, type DiagramLayout} from './diagram/layout';
+import {MAX_DATA_ROWS, bigWordPlace, dataRowBox, hopLengths, layoutDiagram, nearNoteBox, noteBox, type DiagramLayout, curveBetween} from './diagram/layout';
 import {computeDiagramState, countValue, edgeKey, type DiagramStateOptions} from './diagram/state';
 import {boundaryX, cellCentre, layoutLog} from './log/layout';
 import {HOP_FRAMES as LOG_HOP_FRAMES} from './log/state';
@@ -153,6 +153,8 @@ export type BoardPlan = {
    * column.
    */
   reach: number | null;
+  /** Style 2: the lane's subscribe button is larger, and the plush keeps out of its way. */
+  style?: 2;
   /** The strip band: `calloutCentre(stage)` with `STRIP_REACH` either side. */
   strip: Box;
   frames: number;
@@ -245,9 +247,8 @@ function planDiagram(visual: ResolvedDiagram, context: SceneContext): Planned {
   const edges = visual.edges ?? [];
   const curves = new Map<string, Curve>();
   for (const edge of edges) {
-    const a = layout.boxes[edge.from];
-    const b = layout.boxes[edge.to];
-    if (a && b) curves.set(edgeKey(edge.from, edge.to), route(a, b, layout.routeStyle));
+    const curve = curveBetween(layout, edge.from, edge.to);
+    if (curve) curves.set(edgeKey(edge.from, edge.to), curve);
   }
   const travelCurve = (from: string, to: string): Curve | null => {
     const forward = curves.get(edgeKey(from, to));
@@ -712,7 +713,7 @@ export function planBoard(props: RenderProps, where: {stage: Rect; lane: Rect; t
     const isLast = index === lastIndex;
     const play = playScene(scene.visual, scene.durationInFrames, {isFirst, isLast, carried: run.carried, dissolveIn: run.dissolveIn === true});
     const ceiling = schedule.ceilings?.[index];
-    const context: SceneContext = {index, from: scene.from, durationInFrames: scene.durationInFrames, early: play.early, entranceLead: play.entranceLead, sceneFrames: play.sceneFrames, stage, tempo, camera: cameraBounds(scene.durationInFrames, play.early, ceiling)};
+    const context: SceneContext = {index, from: scene.from, durationInFrames: scene.durationInFrames, early: play.early, entranceLead: play.entranceLead, sceneFrames: play.sceneFrames, stage, tempo, camera: cameraBounds(scene.durationInFrames, play.early, ceiling, run.dissolveOut)};
     const planned: Planned = (() => {
       const visual = play.visual;
       switch (visual.type) {
@@ -775,7 +776,7 @@ export function planBoard(props: RenderProps, where: {stage: Rect; lane: Rect; t
     beats.push({frame: 0, until: HOOK_FRAMES, scene: 0, listed: undefined, does: 'hook', targets: [{id: 'strip:hook', kind: 'strip', box: strip}], outcome: 'none'});
   }
   const subscribe: SubscribePlan[] = schedule.subscribe.map((window) => {
-    const box = subscribeBox(window.size, stage);
+    const box = subscribeBox(window.size, stage, window.below);
     const press = window.from + (window.tap ?? tapFrame(window.durationInFrames));
     if (window.size === 'small') stripUses.push({from: window.from, to: window.from + window.durationInFrames, what: 'subscribe', box});
     const scene = Math.max(0, props.scenes.findIndex((entry) => window.from < entry.from + entry.durationInFrames));
@@ -801,6 +802,7 @@ export function planBoard(props: RenderProps, where: {stage: Rect; lane: Rect; t
     lane,
     band,
     reach,
+    ...(props.style === 2 ? {style: 2 as const} : {}),
     strip,
     frames,
     voiceEndFrame: props.voiceEndFrame,
@@ -855,7 +857,7 @@ export function boardAt(plan: BoardPlan, frame: number, props: RenderProps, temp
     for (const edge of state.edges) strengthOf.set(`arrow:${edge.key}`, {strength: clamp01(edge.draw * edge.opacity), lit: clamp01(Math.max(edge.glow, edge.active))});
     for (const group of state.groups) strengthOf.set(`group:${group.id}`, {strength: clamp01(group.appear), lit: clamp01(group.glow)});
     const notes = new Map(state.notes.map((note) => [note.text, note.appear]));
-    const camera = cameraPlan(play.visual, layout, plan.stage, cameraBounds(source.durationInFrames, play.early, scene.ceiling), {entranceLead: play.entranceLead, sceneFrames: play.sceneFrames, tempo, hopLength: hopLengths(play.visual, layout)});
+    const camera = cameraPlan(play.visual, layout, plan.stage, cameraBounds(source.durationInFrames, play.early, scene.ceiling, scene.dissolveOut), {entranceLead: play.entranceLead, sceneFrames: play.sceneFrames, tempo, hopLength: hopLengths(play.visual, layout)});
     const shot = camera ? cameraAt(camera, frame - scene.from + play.early, true) : null;
     shown = scene.targets.flatMap((target) => {
       const known = strengthOf.get(target.id);

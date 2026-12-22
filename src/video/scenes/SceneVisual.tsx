@@ -43,6 +43,9 @@ export type SceneVisualProps = {
    * frames after its end.
    */
   dissolveOut?: boolean;
+  /** Style 2: frames this scene waits before it comes in, and stays past its end before it leaves (`SceneRun`). */
+  wait?: number;
+  holds?: number;
   /** Style 2: the boxes this scene takes over from the one before it and hands on to the next (handover.ts). */
   handover?: Handover;
   /**
@@ -78,10 +81,10 @@ export type SceneVisualProps = {
 };
 
 /** Picks the component for a visual and applies the transition into and out of the scene. */
-export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, durationInFrames, isFirst, isLast, stripBusy, carried = false, continues = false, dissolveIn = false, dissolveOut = false, handover, alike, accent, coveredFrom, ceiling, column, newPart = false, acting}) => {
+export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, durationInFrames, isFirst, isLast, stripBusy, carried = false, continues = false, dissolveIn = false, dissolveOut = false, wait = 0, holds = 0, handover, alike, accent, coveredFrom, ceiling, column, newPart = false, acting}) => {
   const frame = useCurrentFrame();
   // How long a change of picture takes is part of the look's tempo, read while drawing like the rest of the look.
-  const fade = sceneFade(frame, durationInFrames, {isFirst, isLast, carried, continues, newPart, dissolveIn, dissolveOut}, theme.tempo.change, theme.tempo.board);
+  const fade = sceneFade(frame, durationInFrames, {isFirst, isLast, carried, continues, newPart, dissolveIn, dissolveOut, wait, holds}, theme.tempo.change, theme.tempo.board);
   const lead = accent ?? accentColor(DEFAULT_BRAND.accent);
   const {visual: shown, early, entranceLead, sceneFrames} = useMemo(() => playScene(visual, durationInFrames, {isFirst, isLast, carried, dissolveIn}), [visual, durationInFrames, isFirst, isLast, carried, dissolveIn]);
   // The strip's windows are in the scene's frames; what is drawn counts in the frames of the visual it draws.
@@ -90,20 +93,20 @@ export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, duration
   // The camera's bounds are in the frames of what is drawn too. Only a diagram with a camera step is handed any.
   const camera =
     shown.type === 'diagram' && hasCamera(shown)
-      ? {...cameraBounds(durationInFrames, early, ceiling), ...(column ? {column: {...column, until: column.until + early}} : {})}
+      ? {...cameraBounds(durationInFrames, early, ceiling, dissolveOut), ...(column ? {column: {...column, until: column.until + early}} : {})}
       : undefined;
 
   // Boxes handed from one picture to the next (style 2) glide over while the two dissolve, drawn once, solid, by the
   // scene that takes them; the one that hands them over stops drawing them as its end is reached.
-  const gliding = dissolveIn && frame < DISSOLVE_FRAMES ? handover?.in : undefined;
-  const handedOn = dissolveOut && frame >= durationInFrames ? handover?.out : undefined;
+  const gliding = dissolveIn && frame >= wait && frame < wait + DISSOLVE_FRAMES ? handover?.in : undefined;
+  const handedOn = dissolveOut && frame >= durationInFrames + holds ? handover?.out : undefined;
   let content: React.ReactNode;
   let carriedAcross: React.ReactNode = null;
   switch (shown.type) {
     case 'diagram': {
       const scene = <DiagramScene visual={shown} stage={stage} entranceLead={entranceLead} sceneFrames={sceneFrames} stripBusy={busy} alike={alike?.rows} {...(camera ? {camera} : {})} {...(acting ? {origin: acting.origin, around: acting.around} : {})} />;
       content = gliding || handedOn ? React.cloneElement(scene, {skip: gliding ? Object.keys(gliding) : handedOn}) : scene;
-      if (gliding) carriedAcross = React.cloneElement(scene, {glide: {from: gliding, t: easeInOut(ramp(frame, 0, DISSOLVE_FRAMES))}});
+      if (gliding) carriedAcross = React.cloneElement(scene, {glide: {from: gliding, t: easeInOut(ramp(frame, wait, DISSOLVE_FRAMES))}});
       break;
     }
     case 'sequence':

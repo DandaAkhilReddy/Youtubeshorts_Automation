@@ -33,13 +33,18 @@ export const SUBSCRIBE_TEXT = {before: 'Subscribe', after: 'Subscribed'} as cons
 const SMALL = {w: 600, h: 112};
 const FULL = {w: 856, h: 290};
 
-/** Where a subscribe animation of `size` may draw, in px of the frame, for a video drawing its diagram on `stage`. */
-export function subscribeBox(size: SubscribeSize, stage: Rect): Box {
+/**
+ * Where a subscribe animation of `size` may draw, in px of the frame, for a video drawing its diagram on `stage`. A
+ * full card told to keep `below` a line (a case note above it) sits lower, as far as the stage lets it.
+ */
+export function subscribeBox(size: SubscribeSize, stage: Rect, below?: number): Box {
   if (size === 'small') {
     const centre = calloutCentre(stage);
     return {cx: centre.x, cy: centre.y, w: Math.min(SMALL.w, stage.width - 24), h: SMALL.h};
   }
-  return {cx: stage.x + stage.width / 2, cy: stage.y + stage.height / 2, w: Math.min(FULL.w, stage.width - 24), h: FULL.h};
+  const middle = stage.y + stage.height / 2;
+  const cy = below === undefined ? middle : Math.max(middle, Math.min(stage.y + stage.height - FULL.h / 2 - 4, below + FULL.h / 2));
+  return {cx: stage.x + stage.width / 2, cy, w: Math.min(FULL.w, stage.width - 24), h: FULL.h};
 }
 
 /**

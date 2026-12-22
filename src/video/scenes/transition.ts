@@ -34,6 +34,10 @@ export type SceneRole = {
   dissolveIn?: boolean;
   /** Style 2: the scene after draws another picture, and this one stays on while that one dissolves over it. */
   dissolveOut?: boolean;
+  /** Style 2: frames a dissolving-in scene waits before it starts to come in (a prescription is still on). */
+  wait?: number;
+  /** Style 2: frames a dissolved-over scene stays past its end before it starts to leave (the next one waits). */
+  holds?: number;
   /** The scene opens a new part of the video (or its recap): on a board the stage stands empty longer before it. */
   newPart?: boolean;
 };
@@ -68,12 +72,14 @@ export function sceneFade(frame: number, durationInFrames: number, role: SceneRo
   // A cross-dissolve is linear and starts on the scene's first frame, so that the two opacities add up to one.
   const dissolveIn = role.dissolveIn === true && !role.carried;
   const dissolveOut = role.dissolveOut === true && !role.continues;
-  const enter = role.isFirst ? 1 : role.carried ? ramp(frame, 0, CARRY_FRAMES) : dissolveIn ? ramp(frame, 0, DISSOLVE_FRAMES) : easeOut(ramp(frame, empty, change.enter));
-  const exit = role.isLast ? 0 : role.continues ? ramp(frame, durationInFrames, CARRY_FRAMES) : dissolveOut ? ramp(frame, durationInFrames, DISSOLVE_FRAMES) : easeOut(ramp(frame, durationInFrames - leave, leave));
+  const wait = dissolveIn ? (role.wait ?? 0) : 0;
+  const holds = dissolveOut ? (role.holds ?? 0) : 0;
+  const enter = role.isFirst ? 1 : role.carried ? ramp(frame, 0, CARRY_FRAMES) : dissolveIn ? ramp(frame, wait, DISSOLVE_FRAMES) : easeOut(ramp(frame, empty, change.enter));
+  const exit = role.isLast ? 0 : role.continues ? ramp(frame, durationInFrames, CARRY_FRAMES) : dissolveOut ? ramp(frame, durationInFrames + holds, DISSOLVE_FRAMES) : easeOut(ramp(frame, durationInFrames - leave, leave));
   return {
     opacity: enter * (1 - exit),
     slide: board ? 0 : (role.carried || dissolveIn ? 0 : (1 - enter) * 26) - (role.continues || dissolveOut ? 0 : exit * 18),
-    additive: !role.isFirst && ((role.carried && frame < CARRY_FRAMES) || (dissolveIn && frame < DISSOLVE_FRAMES)),
+    additive: !role.isFirst && ((role.carried && frame < CARRY_FRAMES) || (dissolveIn && frame < wait + DISSOLVE_FRAMES)),
   };
 }
 

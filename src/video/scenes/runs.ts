@@ -22,6 +22,13 @@ export type SceneRun = {
   dissolveIn?: true;
   /** Style 2: the scene after draws another picture and cross-dissolves over this one, which stays on while it does. */
   dissolveOut?: true;
+  /**
+   * Style 2: a prescription from the scene before is still on the board as this scene starts, so this picture comes in
+   * only this many frames on, as the paper goes (schedule.ts); the one before stays under the paper until then.
+   */
+  wait?: number;
+  /** Style 2: how many frames this picture stays on past its end before the next one starts to dissolve over it. */
+  holds?: number;
 };
 
 /** For each scene drawn on `stage`, in order: whether it carries a picture on or is carried on, and what it sets alike. */

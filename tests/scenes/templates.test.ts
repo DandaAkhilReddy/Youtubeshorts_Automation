@@ -300,6 +300,7 @@ describe('designs', () => {
     'Badge',
     'DataRows',
     'Mark',
+    'Port',
     'FailMark',
     'KeyLabel',
     'Tally',

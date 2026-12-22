@@ -69,6 +69,18 @@ export function computeCodeState(visual: ResolvedCode, frame: number, options: C
   let before = spanOf(visual.kept?.mark ?? []);
   let last: {span: {from: number; to: number} | null; frame: number} | null = null;
   const notes: Array<{key: string; text: string; color: string; start: number; end: number}> = [];
+  // Style 2: the frame each line is written by, so that the band waits for the words it is pulled across.
+  const written = new Map<number, number>();
+  if (visual.style === 2) {
+    for (const step of visual.steps) {
+      if (step.do !== 'show') continue;
+      step.lines.forEach((line, order) => {
+        const done = step.frame + (board ? order * board.apart + (step.lines.length > 1 ? board.each : board.line) - 1 : order * LINE_STAGGER + tempo.draw);
+        written.set(line, Math.min(written.get(line) ?? Infinity, done));
+      });
+    }
+    for (const line of visual.kept?.lines ?? []) written.delete(line);
+  }
 
   visual.steps.forEach((step, index) => {
     if (step.frame > frame) return;
@@ -83,10 +95,13 @@ export function computeCodeState(visual: ResolvedCode, frame: number, options: C
           lines[line - 1] = Math.max(lines[line - 1]!, shown);
         });
         break;
-      case 'mark':
+      case 'mark': {
+        const at = Math.max(step.frame, ...step.lines.map((line) => written.get(line) ?? step.frame));
+        if (at > frame) break;
         if (last) before = last.span;
-        last = {span: spanOf(step.lines.filter((line) => line <= lines.length)), frame: step.frame};
+        last = {span: spanOf(step.lines.filter((line) => line <= lines.length)), frame: at};
         break;
+      }
       case 'note':
         for (const note of notes) note.end = Math.min(note.end, step.frame);
         notes.push({key: `note-${index}`, text: step.text, color: step.color ? COLOR_HEX[step.color] : COLOR_HEX.amber, start: step.frame, end: step.frame + NOTE_FRAMES});

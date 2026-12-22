@@ -215,6 +215,11 @@ export type SubscribeWindow = {
    */
   hold?: true;
   /**
+   * Style 2: a full card keeps its top at least here, in px of the frame, under a case note that stays on over the
+   * close. Set by the renderer's schedule (video/scenes/schedule.ts), never by the storyboard.
+   */
+  below?: number;
+  /**
    * The frame of the window the button is pressed on, when the narration's word "subscribe" says where ("style 2").
    * Left out, the press comes where it always has (`tapFrame` in video/chrome/Subscribe.tsx).
    */
@@ -889,7 +894,15 @@ export function caseNotesOf(storyboard: StoryboardV2, timing: VoiceTiming, scene
   const recap = at('recap');
   let asked: CaseNote | null = null;
   if (question !== undefined && why >= 0) {
-    asked = {kind: 'question', size: 'asked', from: scenes[why]!.from, to: end(why), words: asQuestion(inFrames(writeAlong(question, timing.scenes[why]!.words, spokenSpan(why), guideOf(why, 'all'))))};
+    asked = {
+      kind: 'question',
+      size: 'asked',
+      from: scenes[why]!.from,
+      to: end(why),
+      words: asQuestion(inFrames(writeAlong(question, timing.scenes[why]!.words, spokenSpan(why), guideOf(why, 'all')))),
+      // Style 2: a question the hook put on whole comes back whole, never typed out again.
+      ...(storyboard.style === 2 && storyboard.hookWritten === 'whole' ? {whole: true as const} : {}),
+    };
     notes.push(asked);
   }
   const lines = recap >= 0 ? stripNotes(recap) : [];

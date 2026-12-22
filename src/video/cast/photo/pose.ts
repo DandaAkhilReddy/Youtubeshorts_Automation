@@ -716,6 +716,8 @@ export function placePlush(state: CastState, doctor: DoctorPlacement = placeDoct
   const besideX = clamp(Math.min(state.plush.at.x, doctorLeft + 10 - half), lane.x + MARGIN + half, lane.x + lane.width - MARGIN - half);
 
   if (prop && prop.kind === 'subscribe') {
+    // Style 2's larger button takes the room the plush would stand in: he presses it alone.
+    if (prop.aside) return null;
     const t = prop.frame;
     const n = prop.durationInFrames;
     const vis = Math.min(smooth(t / PLUSH_IN), smooth((n - 1 - t) / PLUSH_IN));

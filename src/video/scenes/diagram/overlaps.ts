@@ -12,8 +12,8 @@
  */
 import type {ResolvedDiagram} from '../../../core/resolve';
 import type {Cargo} from '../../../core/storyboard';
-import {badgeBox, cardSwell, markShown, markSize} from '../../kit/card';
-import {angleOn, arrowHeadCorners, distanceToSegment, pointOn, reverseCurve, route, segmentDistance, type Box, type Curve, type Point} from '../../kit/geometry';
+import {badgeBox, cardSwell, markBoxBy, markShown} from '../../kit/card';
+import {angleOn, arrowHeadCorners, distanceToSegment, pointOn, reverseCurve, segmentDistance, type Box, type Curve, type Point} from '../../kit/geometry';
 import type {Rect} from '../../theme';
 import type {ScenePlay} from '../play';
 import {
@@ -22,6 +22,7 @@ import {
   arrowHeadShown,
   bubbleTail,
   cargoBox,
+  curveBetween,
   dataRowBox,
   edgeLabelBox,
   edgeLabelShown,
@@ -166,11 +167,7 @@ export function arrowThroughTitle(curve: Curve, frame: Box, title: string): bool
 }
 
 const curvesOf = (visual: Pick<ResolvedDiagram, 'edges'>, layout: DiagramLayout): Array<Curve | null> =>
-  (visual.edges ?? []).map((edge) => {
-    const from = layout.boxes[edge.from];
-    const to = layout.boxes[edge.to];
-    return from && to ? route(from, to, layout.routeStyle) : null;
-  });
+  (visual.edges ?? []).map((edge) => curveBetween(layout, edge.from, edge.to));
 
 /** The corners of the head an arrow has at one of its ends, as the layout sizes it. */
 const headAt = (curve: Curve, end: 'start' | 'finish'): [Point, Point, Point] =>
@@ -596,8 +593,7 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes, t
       });
       const at = layout.marks[node.id];
       if (node.mark && at && markShown(node.mark.strength) >= THERE) {
-        const size = markSize(node.mark.strength);
-        onCard({kind: 'mark', id: node.id, type: node.mark.type, held: node.mark.held === true}, {cx: card.cx - card.w / 2 + at.x, cy: card.cy - card.h / 2 + at.y, w: size, h: size});
+        onCard({kind: 'mark', id: node.id, type: node.mark.type, held: node.mark.held === true}, markBoxBy(node.mark, at, card));
       }
       if (!node.badge || node.badge.appear < THERE) continue;
       const pill = badgeBox(node.badge.text, card);
@@ -661,7 +657,7 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes, t
     const cargos = state.packets.flatMap((packet) => {
       const curve = packet.cargo ? travel(packet.from, packet.to) : null;
       if (!packet.cargo || !curve || packet.opacity < THERE) return [];
-      return [{step: Number(packet.key.split('-')[0]), cargo: packet.cargo, from: packet.from, to: packet.to, box: cargoBox(pointOn(curve, packet.t))}];
+      return [{step: Number(packet.key.split('-')[0]), cargo: packet.cargo, from: packet.from, to: packet.to, box: cargoBox(pointOn(curve, packet.t), headRadius(packet))}];
     });
     const crossed = (cargo: (typeof cargos)[number], covered: Covered): void =>
       report(`cargo ${cargo.step} ${nameOf(covered)}`, {kind: 'cargo', step: cargo.step, cargo: cargo.cargo, from: cargo.from, to: cargo.to, covered});

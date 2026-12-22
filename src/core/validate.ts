@@ -318,9 +318,14 @@ function checkDiagram(visual: DiagramVisual | DiagramVisualV2, path: string, add
       case 'pulse':
       case 'dim':
         s.ids.forEach((ref) => checkRef(ref, p));
+        if ('from' in s && s.do === 'show' && s.from !== undefined) {
+          checkNode(s.from, p);
+          if (s.ids.includes(s.from)) add('error', p, `"${s.from}" cannot come out of itself: name the box it comes out of in "from", and only the new boxes in "ids".`);
+        }
         break;
       case 'send':
         checkHead(s, p);
+        if ('blocked' in s && s.blocked === true && s.outcome !== undefined) add('error', p, 'a blocked message never arrives, so it has no outcome: leave out "outcome" or "blocked".');
         s.path.forEach((id) => checkNode(id, p));
         for (let k = 1; k < s.path.length; k++) {
           const a = s.path[k - 1]!;
@@ -390,6 +395,7 @@ function checkDiagram(visual: DiagramVisual | DiagramVisualV2, path: string, add
       case 'note':
         if (s.near !== undefined) checkNode(s.near, p);
         if ('big' in s && s.big === true) {
+          if ('stay' in s && s.stay === true) add('error', p, 'a big word leaves the board on its own: leave out "stay" or "big".');
           if (s.near !== undefined) add('error', p, 'a big word is written in the middle of the stage, not near a box: leave out "near".');
           if (s.text.length > BIG_WORD_CHARS) add('error', `${p}.text`, `a big word is a keyword or a number of at most ${BIG_WORD_CHARS} characters ("${s.text}" is ${s.text.length}).`);
         }
@@ -2489,6 +2495,10 @@ const SHORT3_FIELDS: Readonly<Record<string, string>> = {
   hookWritten: 'at the top',
   hookKey: 'at the top',
   style: 'at the top',
+  from: 'on a show',
+  stay: 'on a note',
+  blocked: 'on a send',
+  port: 'on a set',
 };
 const SHORT3_STEPS: readonly string[] = ['count', 'stamp', 'zoom', 'drop', 'snap', 'plug'];
 

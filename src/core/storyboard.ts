@@ -173,6 +173,15 @@ const noteShape = {text: z.string().min(1).max(36), near: idSchema.optional(), c
  * The steps of a diagram, one schema each, so that the steps of version 2 (below) are those of version 1 but where
  * they add to one.
  */
+/** What a `set` changes of a box, in both versions of the storyboard. */
+const setShape = {
+  id: idSchema,
+  label: z.string().min(1).max(14).optional(),
+  sub: z.string().max(16).optional(),
+  kind: nodeKindSchema.optional(),
+  color: colorSchema.optional(),
+};
+
 const diagramSteps = {
   /** Reveal hidden nodes, groups or edges. */
   show: step('show', {ids: z.array(refSchema).min(1).max(8)}),
@@ -195,13 +204,7 @@ const diagramSteps = {
   /** Small chip on a node's corner (a role, a count, a status). Empty text removes it. */
   badge: step('badge', {id: idSchema, text: z.string().max(12), color: colorSchema.optional()}),
   /** Change what a node is or says (follower becomes leader). */
-  set: step('set', {
-    id: idSchema,
-    label: z.string().min(1).max(14).optional(),
-    sub: z.string().max(16).optional(),
-    kind: nodeKindSchema.optional(),
-    color: colorSchema.optional(),
-  }),
+  set: step('set', setShape),
   /** A row of data lands inside a node (a database, cache or queue). Newest three are shown. */
   store: step('store', {id: idSchema, text: z.string().min(1).max(16)}),
   /** A short callout. Keep it to a few words; the voice does the explaining. */
@@ -523,7 +526,7 @@ export type Medium = (typeof MEDIA)[number];
 export const diagramEdgeV2Schema = diagramEdgeSchema.extend({medium: z.enum(MEDIA).optional()});
 
 /** What a box of a 3-minute Short's diagram may be drawn as, in place of its kind's symbol ("style 2"): a power plug, a USB-C plug. */
-export const NODE_ART = ['plug', 'usbc'] as const;
+export const NODE_ART = ['plug', 'usbc', 'barrel', 'wide', 'shop'] as const;
 export type NodeArt = (typeof NODE_ART)[number];
 
 /** A box of a 3-minute Short's diagram: the box of version 1, which may be drawn as a thing of its own. */
@@ -555,8 +558,11 @@ const carried = {
   cargo: z.enum(CARGOES).optional(),
 };
 
-/** A message of a 3-minute Short: as in version 1, and it may travel locked or as a thing, and jolt the board as it lands. */
-export const sendStepV2Schema = step('send', {...sendShape, ...locked, ...carried, ...shaken});
+/**
+ * A message of a 3-minute Short: as in version 1, and it may travel locked or as a thing, jolt the board as it lands, or
+ * be stopped halfway along its last arrow and crossed out there ("style 2"), never arriving.
+ */
+export const sendStepV2Schema = step('send', {...sendShape, ...locked, ...carried, ...shaken, blocked: z.boolean().optional()});
 export const broadcastStepV2Schema = step('broadcast', {...broadcastShape, ...locked, ...carried});
 
 /** What a stamp leaves by a box: a tick, a cross, a closed padlock or an open one; "none" takes it off. */
@@ -581,7 +587,13 @@ export const BIG_WORD_CHARS = 14;
  * the stage over the picture dimmed under it, pops in, and leaves a second later: a keyword or a number; or a speech
  * bubble ("style 2") with a tail to the box "near" names, its words written as the voice says them.
  */
-export const noteStepV2Schema = step('note', {...noteShape, big: z.boolean().optional(), bubble: z.enum(['speech']).optional()});
+export const noteStepV2Schema = step('note', {...noteShape, big: z.boolean().optional(), bubble: z.enum(['speech']).optional(), stay: z.boolean().optional()});
+
+/** A `show` of a 3-minute Short, whose boxes may come out of another box ("style 2"), which stays where it is. */
+export const showStepV2Schema = step('show', {ids: z.array(refSchema).min(1).max(8), from: idSchema.optional()});
+
+/** A `set` of a 3-minute Short, which may also give a box a port: a socket on its foot with a word on it ("style 2"). */
+export const setStepV2Schema = step('set', {...setShape, port: z.string().min(1).max(8).optional()});
 
 /**
  * The camera of a 3-minute Short's diagram ("style 2"): from its cue it pushes in to the named things (boxes, groups or
@@ -608,7 +620,7 @@ export const plugStepSchema = step('plug', {ids: z.array(refSchema).min(1).max(6
  * word. Each is listed under the name its `do` has.
  */
 export const diagramStepV2Schema = z.discriminatedUnion('do', [
-  diagramSteps.show,
+  showStepV2Schema,
   diagramSteps.hide,
   sendStepV2Schema,
   broadcastStepV2Schema,
@@ -619,7 +631,7 @@ export const diagramStepV2Schema = z.discriminatedUnion('do', [
   failStepV2Schema,
   diagramSteps.recover,
   diagramSteps.badge,
-  diagramSteps.set,
+  setStepV2Schema,
   diagramSteps.store,
   noteStepV2Schema,
   countStepSchema,

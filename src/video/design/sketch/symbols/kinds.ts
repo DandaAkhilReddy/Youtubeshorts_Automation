@@ -679,6 +679,96 @@ const plug: SymbolDef = {
   },
 };
 
+/** A barrel plug: how long its round pin is, how wide, and where its body starts. */
+const barrelOf = (c: SymbolContext): {long: number; wide: number; body: number} => {
+  const room = aboveText(c, 2) - c.inset;
+  const long = clamp(Math.min(0.7 * room, 0.34 * c.w), 12, 66);
+  const wide = clamp(0.34 * long, 8, 22);
+  return {long, wide, body: c.inset + long - 2};
+};
+
+/** A barrel plug (`art: barrel`, style 2): a round pin with a hole in its tip and a groove round it, on its body. */
+const barrel: SymbolDef = {
+  outline: (c, i) => {
+    const {body} = barrelOf(c);
+    return polygonRim(rr(i, body + (i - c.inset), c.w - i, c.h - i, c.radius * 1.6));
+  },
+  marks: (c) => {
+    const {long, wide, body} = barrelOf(c);
+    const [x0, x1, y0, y1] = [c.w / 2 - wide / 2, c.w / 2 + wide / 2, c.inset, body + 3];
+    const tip = [{x: x0, y: y1}, {x: x0, y: y0 + wide / 2}, ...arc(c.w / 2, y0 + wide / 2, wide / 2, wide / 2, Math.PI, 2 * Math.PI, 10), {x: x1, y: y1}];
+    const marks: Mark[] = [{kind: 'line', points: tip, closed: true, width: 0.7, fill: {ink: 'neutral', share: 0.14}, jitter: 0.3}];
+    marks.push({kind: 'dot', c: {x: c.w / 2, y: y0 + wide * 0.55}, r: wide * 0.2, ink: 'box', hollow: true});
+    for (const at of [0.5, 0.68]) marks.push({kind: 'line', points: [{x: x0, y: y0 + long * at}, {x: x1, y: y0 + long * at}], width: 0.5, ink: 'box', jitter: 0.2});
+    return marks;
+  },
+  ring: (c) => {
+    const {body} = barrelOf(c);
+    return {x: 0, y: body - 2, w: c.w, h: c.h - body + 2};
+  },
+};
+
+/** A wide flat plug, as old phones had: how tall its tongue is, how wide, and where its body starts. */
+const wideOf = (c: SymbolContext): {tall: number; broad: number; body: number} => {
+  const room = aboveText(c, 2) - c.inset;
+  const tall = clamp(Math.min(0.5 * room, 0.16 * c.w), 9, 36);
+  const broad = clamp(0.74 * c.w, 30, c.w - 2 * c.inset - 6);
+  return {tall, broad, body: c.inset + tall - 2};
+};
+
+/** A wide flat plug (`art: wide`, style 2): a broad tongue with a row of contacts, on its body. */
+const wide: SymbolDef = {
+  outline: (c, i) => {
+    const {body} = wideOf(c);
+    return polygonRim(rr(i, body + (i - c.inset), c.w - i, c.h - i, c.radius * 0.6));
+  },
+  marks: (c) => {
+    const {tall, broad, body} = wideOf(c);
+    const [x0, x1, y0, y1] = [c.w / 2 - broad / 2, c.w / 2 + broad / 2, c.inset, body + 3];
+    const marks: Mark[] = [{kind: 'line', points: [{x: x0, y: y1}, {x: x0 + 3, y: y0}, {x: x1 - 3, y: y0}, {x: x1, y: y1}], closed: true, width: 0.7, fill: {ink: 'neutral', share: 0.14}, sharp: true, jitter: 0.3}];
+    const count = Math.max(5, Math.floor((broad - 12) / 11));
+    for (let k = 0; k < count; k++) {
+      const x = x0 + 6 + ((broad - 12) * (k + 0.5)) / count;
+      marks.push({kind: 'line', points: [{x, y: y0 + tall * 0.34}, {x, y: y0 + tall * 0.72}], width: 0.45, ink: 'box', jitter: 0.1});
+    }
+    return marks;
+  },
+  ring: (c) => {
+    const {body} = wideOf(c);
+    return {x: 0, y: body - 2, w: c.w, h: c.h - body + 2};
+  },
+};
+
+/** A shop front: how deep its awning is. */
+const awningOf = (c: SymbolContext): number => c.inset + clamp(Math.min(aboveText(c, 2) - c.inset, 0.3 * c.h), 14, 56);
+
+/** A shop (`art: shop`, style 2): a front with a scalloped, striped awning over it. */
+const shop: SymbolDef = {
+  outline: (c, i) => {
+    const top = awningOf(c) - 4;
+    return polygonRim(rr(i + 6, top + (i - c.inset), c.w - i - 6, c.h - i, c.radius * 0.6));
+  },
+  marks: (c) => {
+    const foot = awningOf(c);
+    const [x0, x1, y0] = [c.inset, c.w - c.inset, c.inset];
+    const scallops = 5;
+    const each = (x1 - x0) / scallops;
+    const depth = Math.min(each / 2, (foot - y0) * 0.3);
+    const edge = Array.from({length: scallops}, (_, k) => arc(x1 - each * (k + 0.5), foot - depth, each / 2, depth, 0, Math.PI, 8)).flat();
+    // The awning stands above the label, which is written over it: none of it is cut away for coming near.
+    const marks: Mark[] = [{kind: 'line', points: [{x: x0, y: foot - depth}, {x: x0 + 8, y: y0}, {x: x1 - 8, y: y0}, {x: x1, y: foot - depth}, ...edge], closed: true, width: 0.8, fill: {ink: 'box', share: 0.3}, free: true}];
+    for (let k = 1; k < scallops; k++) {
+      const x = x0 + each * k;
+      marks.push({kind: 'line', points: [{x: x0 + 8 + ((x1 - x0 - 16) * k) / scallops, y: y0}, {x, y: foot - depth}], width: 0.55, ink: 'box', free: true});
+    }
+    return marks;
+  },
+  ring: (c) => {
+    const top = awningOf(c);
+    return {x: 0, y: top - 2, w: c.w, h: c.h - top + 2};
+  },
+};
+
 /** How long the pins of a chip are, on every side of it. */
 const pinOf = (c: SymbolContext): number => clamp(0.04 * Math.min(c.w, c.h) + 2, 5, 9);
 
@@ -1993,7 +2083,7 @@ export const SYMBOLS: Readonly<Partial<Record<NodeKind, SymbolDef>>> = {
 export const symbolOf = (kind: NodeKind | null | undefined): SymbolDef | null => (kind ? (SYMBOLS[kind] ?? null) : null);
 
 /** What a box drawn as a thing of its own is (`art`, style 2), in place of its kind: the USB-C plug is MCP's symbol. */
-export const ART_SYMBOLS: Readonly<Record<NodeArt, SymbolDef>> = {plug, usbc: mcp};
+export const ART_SYMBOLS: Readonly<Record<NodeArt, SymbolDef>> = {plug, usbc: mcp, barrel, wide, shop};
 
 /**
  * The ring round a character's head, clockwise. The label is outside it, under the head, so the way it makes way

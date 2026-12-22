@@ -14,7 +14,8 @@ import {STEADY_TEMPO, type Tempo} from '../../templates';
 import {againstArrow, pathHops, stepOrder, type StepOrder} from '../order';
 import {COLOR_HEX, KIND_COLOR, theme} from '../../theme';
 import {EXIT_FRAMES} from '../transition';
-import {PLUG, SNAP, breakState, dropState, moveFrames, planMoves, plugPush, plugState, type BreakState, type DropMove, type DropState, type PlugMove, type PlugState, type SnapMove} from './moves';
+import {BIG_CARGO_RADIUS, CAMERA_LEAD, PLUG, SNAP, breakState, dropState, moveFrames, planMoves, plugPush, plugState, type BreakState, type DropMove, type DropState, type PlugMove, type PlugState, type SnapMove} from './moves';
+import {ROUTE_PAD} from '../../kit/geometry';
 
 /** Frames a message takes to cross one arrow. */
 export const HOP_FRAMES = 16;
@@ -68,7 +69,7 @@ export type MarkType = 'ok' | 'fail' | StampType;
  * The tick or cross a message leaves by a box, or the stamp that stays there. A stamp is `held` (it stands until a
  * `clear`, another stamp or "none"); an open padlock says how far its shackle has swung open (`open`, 0 to 1).
  */
-export type MarkState = {type: MarkType; strength: number; held?: true; open?: number};
+export type MarkState = {type: MarkType; strength: number; held?: true; open?: number; big?: true};
 
 /**
  * The dial of a box whose second line is a reading (a count written there): where its hand points (`reading`, in the
@@ -130,6 +131,15 @@ export type NodeState = {
   push?: {edge: string; end: 'from' | 'to'; px: number};
   /** Drawn as this in place of its kind's symbol (`art`, style 2). Left out otherwise. */
   art?: NodeArt;
+  /**
+   * While a box of style 2 is hidden: how far in it was, and how much of the whole of it still shows, so that it goes
+   * as one, strokes and badge with it (`appear` is the two together). Left out otherwise.
+   */
+  going?: {appear: number; fade: number};
+  /** While it comes out of another box (`from` on a `show`, style 2): from which, and how far it has come, 0 to 1. */
+  emerge?: {from: string; t: number};
+  /** The port a `set` gave it (style 2): the word on it and how far it is in. Left out otherwise. */
+  port?: {text: string; appear: number};
 };
 
 /** What a box is doing at a frame (see `Activity` in design/types.ts), with the id of the box at the other end of it. */
@@ -196,6 +206,8 @@ export type PacketState = {
   lock?: true;
   /** It travels as this thing, in place of a dot (`cargo`, style 2). Left out otherwise. */
   cargo?: Cargo;
+  /** A thing of style 2: drawn larger than a thing was. Left out otherwise. */
+  big?: true;
   /** Its place in the order the messages of the scene go (order.ts), for a numbered badge; left out where the scene numbers none. */
   step?: StepOrder;
 };
@@ -225,7 +237,24 @@ export type DiagramState = {
   packets: PacketState[];
   notes: NoteState[];
   groups: GroupState[];
+  /** Where a message that was blocked halfway is crossed out (`blocked`, style 2). Left out when none is. */
+  crosses?: Array<{key: string; from: string; to: string; strength: number}>;
 };
+
+/** Style 2: how long a message that travels as a thing stays at the box it reaches, in frames. */
+export const CARGO_HOLD = 14;
+/** Style 2: each message of a broadcast that travels as a thing sets off this many frames after the one before. */
+export const CARGO_STAGGER = 8;
+/** A blocked message and the cross on it stand this long after it is stopped, fading over the last 8 frames. */
+export const BLOCKED_HOLD = 36;
+/** Frames a box that comes out of another (`from`) takes. */
+export const EMERGE_FRAMES = 14;
+
+/** A blocked send stops halfway along its last arrow: after this share of the frames it would take to cross it. */
+const stopAfter = (frames: number): number => Math.ceil(frames / 2);
+/** How late a message of a broadcast sets off (style 2): the things of one set off one after the other. */
+const broadcastDelay = (visual: Pick<ResolvedDiagram, 'style'>, step: ResolvedDiagram['steps'][number], index: number): number =>
+  visual.style === 2 && step.do === 'broadcast' && step.cargo !== undefined ? index * CARGO_STAGGER : 0;
 
 type Span = {start: number; end: number | null; color: string};
 
@@ -423,7 +452,7 @@ export function nearNoteSpans(steps: ResolvedDiagram['steps']): Array<{step: Not
     // A big word has a place of its own: it takes off no note, and a `clear` takes notes off with everything else.
     if (step.do !== 'clear' && (step.do !== 'note' || isBigWord(step))) continue;
     for (const span of spans) span.end = Math.min(span.end, step.frame);
-    if (step.do === 'note') spans.push({step, start: step.frame, end: step.frame + noteFrames(bubbleWords(step))});
+    if (step.do === 'note') spans.push({step, start: step.frame, end: step.frame + (step.stay === true ? Infinity : noteFrames(bubbleWords(step)))});
   }
   return spans.filter((span) => span.step.near !== undefined && span.end > span.start);
 }
@@ -555,13 +584,22 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
   /** The drop that brought a box in, when what has it on screen since `since` is one. */
   const dropOf = (id: string, since: number | undefined): DropMove | undefined => (since === undefined ? undefined : dropped.get(`${id} ${since}`));
   const seen = (key: string): ReturnType<typeof visibility> => visibility(toggles.get(key), frame);
+  /** Boxes a `show` brings out of another box (`from`, style 2): from which, and at what frame. */
+  const emergences = new Map<string, {from: string; frame: number}>();
+  for (const s of visual.steps) {
+    if (s.do === 'show' && s.from !== undefined) for (const id of s.ids) if (nodeIndex.has(id)) emergences.set(id, {from: s.from, frame: s.frame});
+  }
+  const emergingAt = (id: string, since: number) => (emergences.get(id)?.frame === since ? emergences.get(id) : undefined);
+  /** How far in something that has been in since `since` is at a frame, before any going. */
+  const inAt = (id: string, at: number, since: number): number =>
+    // On a board a box is drawn in over the frames its outline takes, at the size it has; elsewhere it springs in.
+    // A dropped box, or one that comes out of another, is whole from the moment it moves: it is moved in, not drawn in.
+    dropOf(id, since) || emergingAt(id, since) ? 1 : board ? (at < since ? 0 : Math.max(0.002, easeOut(ramp(at, since, board.enter.outline)))) : pop(at, since);
   /** How far in a box, an arrow or a group is at a frame: 0 not there, 1 whole (a box may overshoot a little as it pops). */
   const appearAt = (id: string, at: number): number => {
     const {since, leaving} = visibility(toggles.get(id), at);
     if (since === undefined) return 0;
-    // On a board a box is drawn in over the frames its outline takes, at the size it has; elsewhere it springs in.
-    // A dropped box is whole from the moment it falls: it is moved in, not drawn in.
-    const shown = dropOf(id, since) ? 1 : board ? (at < since ? 0 : Math.max(0.002, easeOut(ramp(at, since, board.enter.outline)))) : pop(at, since);
+    const shown = inAt(id, at, since);
     return leaving === undefined ? shown : shown * (1 - easeOut(ramp(at, leaving, FADE)));
   };
 
@@ -592,7 +630,7 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
 
   const acting = activityOf(visual, frame, [...hopsOf(visual, {burstGapOf, wayOf, isDownAt}), ...(options.around ?? [])], options.origin ?? 0);
 
-  const overrides = new Map<string, {label?: string; sub?: string; kind?: NodeKind; color?: string; frame: number; subFrame?: number}>();
+  const overrides = new Map<string, {label?: string; sub?: string; kind?: NodeKind; color?: string; frame: number; subFrame?: number; port?: string; portFrame?: number}>();
   const badges = new Map<string, {text: string; color: string | null; frame: number; count?: Counting}>();
   const rows = new Map<string, Array<{text: string; frame: number}>>();
   const marks = new Map<string, {type: 'ok' | 'fail'; strength: number}>();
@@ -614,10 +652,13 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     }),
   );
   const edgeActivity = new Map<string, {strength: number; color: string}>();
+  const crosses: NonNullable<DiagramState['crosses']> = [];
+  const style2 = visual.style === 2;
 
   /** How strong the stamp on a box is at this frame: come in, standing, or going. A stamp over a padlock standing there is in at once. */
   const stampStrength = (stamp: {frame: number; end: number | null; overLock: boolean}, at: number): number => {
-    const up = stamp.overLock ? 1 : easeOut(ramp(at, stamp.frame, STAMP.enter));
+    // A stamp of style 2 that is on as its scene starts is there on the first frame.
+    const up = stamp.overLock || (style2 && stamp.frame <= 0) ? 1 : easeOut(ramp(at, stamp.frame, STAMP.enter));
     return stamp.end === null ? up : up * (1 - easeOut(ramp(at, stamp.end, STAMP.leave)));
   };
 
@@ -633,7 +674,9 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     isLast: boolean,
     lock: boolean,
     cargo: Cargo | undefined,
+    blocked = false,
   ): void => {
+    const big = style2 && cargo ? ({big: true} as const) : {};
     for (let hop = 0; hop < path.length - 1; hop++) {
       const from = path[hop]!;
       const to = path[hop + 1]!;
@@ -643,16 +686,46 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
       const finalHop = hop === path.length - 2;
       const lost = isDownAt(to, arrival);
 
-      if (frame >= hopStart && frame < arrival) {
-        const raw = (frame - hopStart) / hopFrames;
+      if (blocked && finalHop) {
+        // Stopped halfway along its last arrow, where it shakes and is crossed out: it never arrives.
+        const stop = hopStart + stopAfter(hopFrames);
+        const gone = stop + BLOCKED_HOLD;
+        if (frame >= hopStart && frame < gone) {
+          const raw = Math.min(0.5, (frame - hopStart) / hopFrames);
+          const jolt = frame < stop ? 0 : 0.03 * Math.sin((frame - stop) * 1.8) * Math.max(0, 1 - (frame - stop) / 12);
+          const fading = 1 - ramp(frame, gone - FADE, FADE);
+          packets.push({
+            key: `${stepIndex}-${k}-${hop}`,
+            from,
+            to,
+            t: raw + jolt,
+            color: frame < stop ? color : theme.fail,
+            label: k === 0 ? label : undefined,
+            opacity: clamp01((frame - hopStart + 1) / Math.max(1, tempo.travelFade)) * fading,
+            ...(cargo ? {cargo} : {}),
+            ...big,
+            ...(order.has(stepIndex) ? {step: order.get(stepIndex)!} : {}),
+          });
+          if (frame >= stop) crosses.push({key: `${stepIndex}-${k}`, from, to, strength: easeOut(ramp(frame, stop, 5)) * fading});
+        }
+        return;
+      }
+      // A thing of style 2 goes all the way to the box it is for, and stays there a moment, so the eye sees it land; not
+      // where a tick or a cross answers it there, which would be written under it.
+      const reaches = big.big === true && finalHop && !lost;
+      const held = reaches && !(isLast && outcome) ? CARGO_HOLD : 0;
+      if (frame >= hopStart && frame < arrival + held) {
+        const raw = Math.min(1, (frame - hopStart) / hopFrames);
         // The first design brings a message in over the first sixth of every arrow. A tempo with a fade of its
         // own fades it in over that many frames as it sets off and out as it lands, and keeps it whole between.
         const fade = tempo.travelFade;
         const shown =
-          fade > 0 ? Math.min(hop === 0 ? clamp01((frame - hopStart + 1) / fade) : 1, finalHop ? clamp01((arrival - frame) / fade) : 1) : Math.min(1, raw * 6);
-        // On a board it stops about its own length short of the box it is going to, where it fades out.
+          fade > 0 ? Math.min(hop === 0 ? clamp01((frame - hopStart + 1) / fade) : 1, finalHop ? clamp01((arrival + held - frame) / fade) : 1) : Math.min(1, raw * 6);
+        // On a board it stops about its own length short of the box it is going to, where it fades out. A large thing of
+        // style 2 stops with its front edge on that box.
         const length = board ? options.hopLength?.(from, to) : undefined;
-        const reach = length === undefined || !board ? 1 : 1 - Math.min(0.4, board.travel.short / Math.max(1, length));
+        const short = reaches ? Math.max(0, 0.6 * BIG_CARGO_RADIUS - ROUTE_PAD) : board?.travel.short;
+        const reach = length === undefined || !board ? 1 : 1 - Math.min(0.4, short! / Math.max(1, length));
         // A message takes the look of the medium it crosses, and a locked one travels as a padlock: neither changes when it goes or where.
         const medium = mediumOf(from, to);
         packets.push({
@@ -666,6 +739,7 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
           ...(medium ? {medium, elapsed: frame - hopStart} : {}),
           ...(lock ? {lock: true as const} : {}),
           ...(cargo ? {cargo} : {}),
+          ...big,
           ...(order.has(stepIndex) ? {step: order.get(stepIndex)!} : {}),
         });
       }
@@ -752,6 +826,7 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
           ...(s.sub !== undefined ? {sub: s.sub, subFrame: s.frame} : {}),
           ...(s.kind !== undefined ? {kind: s.kind} : {}),
           ...(s.color !== undefined ? {color: COLOR_HEX[s.color]} : {}),
+          ...(s.port !== undefined ? {port: s.port, portFrame: s.frame} : {}),
           frame: s.frame,
         });
         break;
@@ -781,7 +856,7 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
         for (const note of notes) if ((note.big === true) === big) note.end = Math.min(note.end, s.frame);
         // A speech bubble says its words as the voice does, and stays until they have been read.
         const words = bubbleWords(s);
-        const stays = noteFrames(words);
+        const stays = !big && s.stay === true ? Infinity : noteFrames(words);
         notes.push(
           big
             ? {key: `note-${stepIndex}`, text: s.text, color: hex(s.color, theme.text), near: undefined, start: s.frame, end: s.frame + BIG_WORD_FRAMES.hold, big: true}
@@ -796,14 +871,17 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
         const gap = burstGapOf(s.frame, s.path.length - 1, count);
         const way = wayOf(s.frame, s.path, count, gap);
         for (let k = 0; k < count; k++) {
-          fly(stepIndex, k, s.path, s.frame + k * gap, way, color, s.label, s.outcome, k === count - 1, s.lock === true, s.cargo);
+          fly(stepIndex, k, s.path, s.frame + k * gap, way, color, s.label, s.outcome, k === count - 1, s.lock === true, s.cargo, s.blocked === true);
         }
         break;
       }
       case 'broadcast': {
         const source = visual.nodes[nodeIndex.get(s.from) ?? 0];
         const color = hex(s.color, source ? COLOR_HEX[source.color ?? KIND_COLOR[source.kind]] : COLOR_HEX.cyan);
-        s.to.forEach((target, k) => fly(stepIndex, k, [s.from, target], s.frame, wayOf(s.frame, [s.from, target], 1, 0), color, k === 0 ? s.label : undefined, s.outcome, true, s.lock === true, s.cargo));
+        s.to.forEach((target, k) => {
+          const start = s.frame + broadcastDelay(visual, s, k);
+          fly(stepIndex, k, [s.from, target], start, wayOf(start, [s.from, target], 1, 0), color, k === 0 ? s.label : undefined, s.outcome, true, s.lock === true, s.cargo);
+        });
         // Every broadcast message carries the label, but it is drawn once to keep the frame calm.
         break;
       }
@@ -833,10 +911,12 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     if (!stamp) return null;
     const strength = stampStrength(stamp, frame);
     if (strength <= 0) return null;
-    if (stamp.type !== 'unlocked') return {type: stamp.type, strength, held: true};
+    // A padlock of style 2 is large enough to be read as closed or open on a phone.
+    const big = style2 && (stamp.type === 'locked' || stamp.type === 'unlocked') ? ({big: true} as const) : {};
+    if (stamp.type !== 'unlocked') return {type: stamp.type, strength, held: true, ...big};
     // Stamped closed: it stands closed a moment once it is in whole, then springs open; over a closed padlock, at once.
     const opens = stamp.frame + (stamp.overLock ? 0 : STAMP.shut + Math.ceil(STAMP.enter / 2));
-    return {type: 'unlocked', strength, held: true, open: easeOut(ramp(frame, opens, STAMP.opens))};
+    return {type: 'unlocked', strength, held: true, open: easeOut(ramp(frame, opens, STAMP.opens)), ...big};
   };
 
   /** What a box's reading says at this frame, padded to what it ends on, and its dial. */
@@ -885,6 +965,12 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     const drop = stands.leaving === undefined ? dropOf(node.id, stands.since) : undefined;
     const falling = drop ? dropState(frame, drop) : null;
     const push = pushes.get(node.id);
+    const going =
+      style2 && stands.leaving !== undefined && stands.since !== undefined
+        ? {appear: inAt(node.id, frame, stands.since), fade: 1 - easeOut(ramp(frame, stands.leaving, FADE))}
+        : undefined;
+    const emerging = stands.since !== undefined ? emergingAt(node.id, stands.since) : undefined;
+    const emerge = emerging && frame < emerging.frame + EMERGE_FRAMES ? {from: emerging.from, t: easeOut(ramp(frame, emerging.frame, EMERGE_FRAMES))} : undefined;
     return {
       id: node.id,
       kind,
@@ -910,11 +996,14 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
       ...(falling ? {drop: falling} : {}),
       ...(push ? {push} : {}),
       ...(node.art !== undefined ? {art: node.art} : {}),
+      ...(going ? {going} : {}),
+      ...(emerge ? {emerge} : {}),
+      ...(override?.port !== undefined ? {port: {text: override.port, appear: override.portFrame! <= 0 ? 1 : pop(frame, override.portFrame!)}} : {}),
     };
   });
 
   /** The frame from which an arrow is drawn to a box that has been in since `since`: a moment after, or as a dropped box lands. */
-  const readyAt = (id: string, since: number): number => dropOf(id, since)?.land ?? since + 5;
+  const readyAt = (id: string, since: number): number => dropOf(id, since)?.land ?? (emergingAt(id, since) ? since + EMERGE_FRAMES : since + 5);
   /** How much of an arrow is drawn at a frame: once it is shown and both of its boxes are there; hiding it removes it at once. */
   const drawAt = (edge: {from: string; to: string}, key: string, at: number): number => {
     const line = visibility(toggles.get(key), at);
@@ -1014,7 +1103,9 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
         if (!note.words) return up;
         return {...up, bubble: {words: note.words.map((word) => ({text: word.text, appear: clamp01((frame - note.start - word.after + 1) / BUBBLE_WORD_FRAMES)}))}};
       }
-      const leaving = ramp(frame, note.end, BIG_WORD_FRAMES.leave);
+      // A zoom ends a big word before the camera moves: the word is written over the whole picture, not over a part.
+      const zoomed = Math.min(Infinity, ...visual.steps.flatMap((step) => (step.do === 'zoom' && step.ids.length > 0 && step.frame >= note.start ? [step.frame - CAMERA_LEAD] : [])));
+      const leaving = ramp(frame, Math.min(note.end, Math.max(note.start + BIG_WORD_FRAMES.pop, zoomed - BIG_WORD_FRAMES.leave)), BIG_WORD_FRAMES.leave);
       return {
         ...said,
         appear: frame < note.start ? 0 : clamp01((frame - note.start + 1) / 3) * (1 - easeIn(leaving)),
@@ -1023,7 +1114,7 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     })
     .filter((note) => note.appear > 0.01);
 
-  return {nodes, edges, packets, notes: noteStates, groups};
+  return {nodes, edges, packets, notes: noteStates, groups, ...(crosses.length > 0 ? {crosses} : {})};
 }
 
 /**
@@ -1037,17 +1128,22 @@ function hopsOf(visual: ResolvedDiagram, timing: Pick<MessageTiming, 'burstGapOf
   const hops: Hop[] = [];
   for (const s of visual.steps) {
     const paths = s.do === 'send' ? [s.path] : s.do === 'broadcast' ? s.to.map((target) => [s.from, target]) : [];
-    paths.forEach((path) => {
+    paths.forEach((path, index) => {
       const count = s.do === 'send' ? (s.count ?? 1) : 1;
       const gap = s.do === 'send' ? timing.burstGapOf(s.frame, path.length - 1, count) : 0;
-      const way = timing.wayOf(s.frame, path, count, gap);
-      const wait = (s.do === 'send' || s.do === 'broadcast') && s.wait === false ? false : true;
+      const sets = s.frame + broadcastDelay(visual, s, index);
+      const way = timing.wayOf(sets, path, count, gap);
+      const blocked = s.do === 'send' && s.blocked === true;
+      // A blocked message is one that is never answered: nobody waits for it.
+      const wait = blocked || ((s.do === 'send' || s.do === 'broadcast') && s.wait === false) ? false : true;
       for (let k = 0; k < count; k++) {
         for (let hop = 0; hop < path.length - 1; hop++) {
-          const start = s.frame + k * gap + way.starts[hop]!;
-          const arrival = start + way.frames[hop]!;
-          const lost = timing.isDownAt(path[hop + 1]!, arrival);
+          const start = sets + k * gap + way.starts[hop]!;
           const final = hop === path.length - 2;
+          const stopped = blocked && final;
+          const arrival = start + (stopped ? stopAfter(way.frames[hop]!) : way.frames[hop]!);
+          // What is stopped on its way is lost, as what reaches a box that is down is.
+          const lost = stopped || timing.isDownAt(path[hop + 1]!, arrival);
           hops.push({from: path[hop]!, to: path[hop + 1]!, start, arrival, origin: path[0]!, first: hop === 0, final, lost, outcome: final && k === count - 1 && (s.do === 'send' || s.do === 'broadcast') ? s.outcome : undefined, wait});
           if (lost) break;
         }
@@ -1073,7 +1169,7 @@ export function sendLandings(visual: ResolvedDiagram, options: DiagramStateOptio
     if (s.do !== 'send') return null;
     const count = s.count ?? 1;
     const way = wayOf(s.frame, s.path, count, burstGapOf(s.frame, s.path.length - 1, count));
-    const arrival = (hop: number): number => s.frame + way.starts[hop]! + way.frames[hop]!;
+    const arrival = (hop: number): number => s.frame + way.starts[hop]! + (s.blocked === true && hop === s.path.length - 2 ? stopAfter(way.frames[hop]!) : way.frames[hop]!);
     let hop = 0;
     while (hop < s.path.length - 2 && !isDownAt(s.path[hop + 1]!, arrival(hop))) hop++;
     return arrival(hop);

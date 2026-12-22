@@ -1,8 +1,9 @@
 import {countFigure, type ResolvedDiagram} from '../../../core/resolve';
 import type {ColorName} from '../../../core/storyboard';
 import {CARD, MARK, fitCardText, sharedLabelSize} from '../../kit/card';
-import {ROUTE_PAD, leavesVertically, onCircle, pointOn, route, type Box, type Curve, type Point, type RouteStyle} from '../../kit/geometry';
+import {ROUTE_PAD, leavesVertically, makeCurve, onCircle, pointOn, route, type Box, type Curve, type Point, type RouteStyle} from '../../kit/geometry';
 import {cssEase} from '../../kit/anim';
+import {BIG_CARGO_RADIUS} from './moves';
 import {calloutFontSize, calloutMaxWidth, calloutWidth, textWidth} from '../../kit/text';
 import {HEADER, TYPE, calloutCentre, type Rect} from '../../theme';
 
@@ -18,7 +19,14 @@ export type DiagramLayout = {
   /** Where the tick or cross a message leaves on each card is drawn: its centre, measured from the card's top left corner. */
   marks: Record<string, Point>;
   routeStyle: RouteStyle;
+  /** Style 2: the line of each declared arrow, with the heads that come into one side of a box side by side. */
+  curves?: Record<string, Curve>;
 };
+
+/** Style 2: the least room between two boxes of a row that an arrow joins, so that the arrow reads as one. */
+const JOINED_GAP = 96;
+/** Style 2: how far apart the heads that come into one side of a box are, at most. */
+const SPREAD = 60;
 
 /** A box shows at most its newest three rows of stored data. */
 export const MAX_DATA_ROWS = 3;
@@ -44,7 +52,7 @@ const clearanceFor = (pitch: number): number => Math.min(ROW_CLEARANCE, Math.max
 const sizing = (rowCount: number): {maxWidth: number; maxPitch: number} =>
   rowCount <= 2 ? {maxWidth: 310, maxPitch: 440} : rowCount === 3 ? {maxWidth: 270, maxPitch: 350} : {maxWidth: CARD_W, maxPitch: 300};
 
-type LayoutInput = Pick<ResolvedDiagram, 'layout' | 'rows' | 'groups'> & Partial<Pick<ResolvedDiagram, 'nodes' | 'steps' | 'edges'>>;
+type LayoutInput = Pick<ResolvedDiagram, 'layout' | 'rows' | 'groups'> & Partial<Pick<ResolvedDiagram, 'nodes' | 'steps' | 'edges' | 'style'>>;
 
 /**
  * Every label and second line a node shows during the scene: what it starts with, what `set` steps turn it into, and
@@ -125,10 +133,12 @@ export function storedRoom(visual: Pick<LayoutInput, 'rows' | 'steps'>): {under:
 function placeRows(visual: LayoutInput, area: Rect): Placement {
   const rowCount = visual.rows.length;
   const {maxWidth, maxPitch} = sizing(rowCount);
-  const fitWidth = (n: number): number => Math.min(maxWidth, (area.width - (n - 1) * MIN_GAP_X) / n);
-  const narrowest = Math.min(...visual.rows.map((row) => fitWidth(row.length)));
+  const joins = (a: string, b: string): boolean => (visual.edges ?? []).some((edge) => (edge.from === a && edge.to === b) || (edge.from === b && edge.to === a));
+  const minGap = (row: readonly string[]): number => (visual.style === 2 && row.some((id, c) => c > 0 && joins(row[c - 1]!, id)) ? JOINED_GAP : MIN_GAP_X);
+  const fitWidth = (row: readonly string[]): number => Math.min(maxWidth, (area.width - (row.length - 1) * minGap(row)) / row.length);
+  const narrowest = Math.min(...visual.rows.map(fitWidth));
   // A row with fewer boxes may use wider ones (a hub above a fan-out), but not so wide that sizes look unrelated.
-  const widthOf = (row: readonly string[]): number => Math.min(fitWidth(row.length), narrowest * 1.35);
+  const widthOf = (row: readonly string[]): number => Math.min(fitWidth(row), narrowest * 1.35);
 
   // Stored data hangs under its box. Under the last row it needs room kept free at the bottom of
   // the stage; between two rows it needs the rows a little further apart.
@@ -157,7 +167,7 @@ function placeRows(visual: LayoutInput, area: Rect): Placement {
     const n = row.length;
     const w = widthOf(row);
     const h = Math.min(pitch - clearance, Math.max(w * (CARD_H / CARD_W), ...row.map(needOf)));
-    const gap = n > 1 ? Math.min(MAX_GAP_X, (area.width - n * w) / (n - 1)) : 0;
+    const gap = n > 1 ? Math.min(Math.max(MAX_GAP_X, minGap(row)), (area.width - n * w) / (n - 1)) : 0;
     const rowWidth = n * w + (n - 1) * gap;
     const startX = area.x + (area.width - rowWidth) / 2 + w / 2;
     row.forEach((id, c) => {
@@ -263,7 +273,53 @@ export function layoutDiagram(visual: LayoutInput, stage: Rect): DiagramLayout {
     }),
   );
 
-  return {boxes, groups, scale, labelSize, dataRows, marks: markPlaces(boxes, visual, routeStyle, stage), routeStyle};
+  const curves = visual.style === 2 && !circle ? spreadCurves(visual, boxes) : undefined;
+  return {boxes, groups, scale, labelSize, dataRows, marks: markPlaces(boxes, visual, routeStyle, stage), routeStyle, ...(curves ? {curves} : {})};
+}
+
+/** The arrows of a diagram, those whose heads come into one side of a box moved apart there, in the order they come from. */
+function spreadCurves(visual: LayoutInput, boxes: Record<string, Box>): Record<string, Curve> {
+  const curves: Record<string, Curve> = {};
+  type End = {key: string; end: 'from' | 'to'; from: number; span: number; across: boolean};
+  const sides = new Map<string, End[]>();
+  for (const edge of visual.edges ?? []) {
+    const a = boxes[edge.from];
+    const b = boxes[edge.to];
+    if (!a || !b) continue;
+    const key = `${edge.from}>${edge.to}`;
+    const curve = route(a, b, 'flow');
+    curves[key] = curve;
+    const heads: Array<{end: 'from' | 'to'; node: string; at: Point; box: Box; other: Box}> = [{end: 'to', node: edge.to, at: curve.p1, box: b, other: a}];
+    if (edge.both) heads.push({end: 'from', node: edge.from, at: curve.p0, box: a, other: b});
+    for (const head of heads) {
+      const flat = Math.abs(head.at.x - head.box.cx) > head.box.w / 2;
+      const side = flat ? (head.at.x < head.box.cx ? 'left' : 'right') : head.at.y < head.box.cy ? 'top' : 'bottom';
+      const list = sides.get(`${head.node} ${side}`) ?? [];
+      list.push({key, end: head.end, from: flat ? head.other.cy : head.other.cx, span: flat ? head.box.h : head.box.w, across: !flat});
+      sides.set(`${head.node} ${side}`, list);
+    }
+  }
+  for (const list of sides.values()) {
+    if (list.length < 2) continue;
+    list.sort((x, y) => x.from - y.from || x.key.localeCompare(y.key));
+    const apart = Math.min(SPREAD, (0.6 * list[0]!.span) / (list.length - 1));
+    list.forEach((item, index) => {
+      const by = (index - (list.length - 1) / 2) * apart;
+      const curve = curves[item.key]!;
+      const moved = (p: Point): Point => (item.across ? {x: p.x + by, y: p.y} : {x: p.x, y: p.y + by});
+      curves[item.key] = item.end === 'to' ? makeCurve(curve.p0, curve.c1, moved(curve.c2), moved(curve.p1)) : makeCurve(moved(curve.p0), moved(curve.c1), curve.c2, curve.p1);
+    });
+  }
+  return curves;
+}
+
+/** The line of the arrow declared from one box to another, as a diagram draws it; null where a box is not there. */
+export function curveBetween(layout: Pick<DiagramLayout, 'boxes' | 'routeStyle' | 'curves'>, from: string, to: string): Curve | null {
+  const spread = layout.curves?.[`${from}>${to}`];
+  if (spread) return spread;
+  const a = layout.boxes[from];
+  const b = layout.boxes[to];
+  return a && b ? route(a, b, layout.routeStyle) : null;
 }
 
 /** Half the height of the label that travels with a message. */
@@ -295,9 +351,9 @@ export const MESSAGE_DOT_RADIUS = 13;
 /** Radius of the head of a message that travels as a thing (`cargo`, style 2): about 64 px across. */
 export const CARGO_RADIUS = 32;
 /** How far the head of a message reaches from its middle: a thing is larger than a dot, and its label rides further off. */
-export const headRadius = (message: {cargo?: unknown}): number => (message.cargo === undefined ? MESSAGE_DOT_RADIUS : CARGO_RADIUS);
+export const headRadius = (message: {cargo?: unknown; big?: true}): number => (message.cargo === undefined ? MESSAGE_DOT_RADIUS : message.big ? BIG_CARGO_RADIUS : CARGO_RADIUS);
 /** The room a message that travels as a thing takes with its head at `head`, a little inside its corners. */
-export const cargoBox = (head: Point): Box => ({cx: head.x, cy: head.y, w: 2 * CARGO_RADIUS - 6, h: 2 * CARGO_RADIUS - 12});
+export const cargoBox = (head: Point, radius: number = CARGO_RADIUS): Box => ({cx: head.x, cy: head.y, w: 2 * radius - 6, h: 2 * radius - 12});
 /** How much wider than its text the label of a travelling message is, and how far from the centre of its dot it rides. */
 const MESSAGE_LABEL_PAD = 28;
 export const MESSAGE_LABEL_OFFSET = 28;
@@ -363,13 +419,12 @@ export const arrowHeadShown = (draw: number): number => Math.min(1, Math.max(0, 
  * message that keeps one speed is timed by (`DiagramStateOptions.hopLength`). Undefined for boxes with no arrow
  * between them.
  */
-export function hopLengths(visual: Pick<ResolvedDiagram, 'edges'>, layout: Pick<DiagramLayout, 'boxes' | 'routeStyle'>): (from: string, to: string) => number | undefined {
+export function hopLengths(visual: Pick<ResolvedDiagram, 'edges'>, layout: Pick<DiagramLayout, 'boxes' | 'routeStyle' | 'curves'>): (from: string, to: string) => number | undefined {
   const lengths = new Map<string, number>();
   for (const edge of visual.edges ?? []) {
-    const a = layout.boxes[edge.from];
-    const b = layout.boxes[edge.to];
-    if (!a || !b) continue;
-    const {length} = route(a, b, layout.routeStyle);
+    const curve = curveBetween(layout, edge.from, edge.to);
+    if (!curve) continue;
+    const {length} = curve;
     lengths.set(`${edge.from}>${edge.to}`, length);
     lengths.set(`${edge.to}>${edge.from}`, length);
   }

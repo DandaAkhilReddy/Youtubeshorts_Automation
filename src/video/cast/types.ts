@@ -63,7 +63,7 @@ export type CastState = {
    * point of its near end a finger presses, `press` the frame of the window it is pressed on). 'cable': the knotted
    * cable of the opening gag, in the plush's lap (off by default).
    */
-  prop: {kind: 'subscribe'; box: Box; frame: number; durationInFrames: number; bell: 'left' | 'right'; tap: Point; press: number} | {kind: 'cable'; knot: number; at: Point} | null;
+  prop: {kind: 'subscribe'; box: Box; frame: number; durationInFrames: number; bell: 'left' | 'right'; tap: Point; press: number; aside?: true} | {kind: 'cable'; knot: number; at: Point} | null;
   /**
    * The scene the frame is in: its role in the video (the hook, the recap, the outro and so on; null for a scene
    * without one), how many frames into it, and its length. A design that brings a figure on only at some moments reads

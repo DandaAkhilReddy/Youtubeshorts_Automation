@@ -45,7 +45,7 @@ import {CARDS, CARDS_LEAST, layoutCards} from './scenes/cards/layout';
 import {NEAR_ENOUGH, sameBox, sameIcons, samePicture, sameTextSize} from './scenes/carry';
 import {CODE, layoutCode} from './scenes/code/layout';
 import {CAMERA, SAID_HELD, SHOWN, cameraAt, cameraBounds, cameraPlan, fitScale, focusOf, notesBy, seenBox, seenPoint, shownShare, type Shot} from './scenes/diagram/camera';
-import {BIG_WORD, CARGO_RADIUS, bigWordPlace, dataRowBox, edgeLabelBox, groupTitleBox, groupTitleWidth, hopLengths, layoutDiagram, nearNoteBox, nodeTexts, noteBox, storedRoom, type DiagramLayout} from './scenes/diagram/layout';
+import {BIG_WORD, CARGO_RADIUS, bigWordPlace, dataRowBox, edgeLabelBox, groupTitleBox, groupTitleWidth, hopLengths, layoutDiagram, nearNoteBox, nodeTexts, noteBox, storedRoom, type DiagramLayout, curveBetween} from './scenes/diagram/layout';
 import {DROP, PLUG, SNAP, moveFrames} from './scenes/diagram/moves';
 import {
   SWELL_CAUSES,
@@ -516,7 +516,7 @@ function describeOverlaps(overlaps: readonly Overlap[], visual: ResolvedDiagram,
   const circle = layout.routeStyle === 'straight';
   const stepPath = (index: number): string => `${path}.steps[${visual.steps[index]?.listed ?? index}]`;
   const ends = (index: number): string => `${quote(edges[index]!.from)} and ${quote(edges[index]!.to)}`;
-  const curveOf = (index: number): Curve => route(layout.boxes[edges[index]!.from]!, layout.boxes[edges[index]!.to]!, layout.routeStyle);
+  const curveOf = (index: number): Curve => curveBetween(layout, edges[index]!.from, edges[index]!.to)!;
   const findings: Finding[] = [];
   const labelledOverBox = new Set<number>();
   /**
@@ -1170,7 +1170,7 @@ function lintBigWords(video: RenderProps, stage: Rect, add: Add): void {
       return false;
     });
     if (underNote) add('warning', word.path, `the big word "${word.text}" is drawn under the case note at the top of the stage: cue it on a word after the note is gone, or leave it out.`);
-    if (subscribe.some((window) => window.from < until && window.from + window.durationInFrames > word.from && overlap(place.box, subscribeBox(window.size, stage)))) {
+    if (subscribe.some((window) => window.from < until && window.from + window.durationInFrames > word.from && overlap(place.box, subscribeBox(window.size, stage, window.below)))) {
       add('warning', word.path, `the big word "${word.text}" comes while the subscribe animation is over it: cue it away from the subscribe line.`);
     }
   });
@@ -1197,7 +1197,7 @@ function lintCameras(video: RenderProps, stage: Rect, tempo: Tempo | undefined, 
     if (!zoomed(scene.visual)) return;
     const {visual, early, entranceLead, sceneFrames} = playScene(scene.visual, scene.durationInFrames, {isFirst: index === 0, isLast: index === video.scenes.length - 1, carried: runs[index]!.carried, dissolveIn: runs[index]!.dissolveIn === true});
     const layout = layoutDiagram(visual, stage);
-    const bounds = cameraBounds(scene.durationInFrames, early, ceilings?.[index]);
+    const bounds = cameraBounds(scene.durationInFrames, early, ceilings?.[index], runs[index]!.dissolveOut);
     const options: DiagramStateOptions = {entranceLead, sceneFrames, hopLength: hopLengths(visual, layout), ...(tempo ? {tempo} : {})};
     const plan = cameraPlan(visual, layout, stage, bounds, options)!;
     const {window} = plan;
@@ -1230,11 +1230,18 @@ function lintCameras(video: RenderProps, stage: Rect, tempo: Tempo | undefined, 
       if (!Array.from({length: FPS}, (_, i) => from + i).some(thereAt)) {
         add('warning', at(zoom), 'what this zoom names is not on the board yet, so it pushes in on blank board: zoom to it once it is shown or dropped.');
       }
-      // The camera is back at the whole picture by the end of the scene: a zoom too close to it is hardly seen.
-      if (zoom.frame > 0 && Math.max(bounds.from, zoom.frame - CAMERA.lead) + CAMERA.frames + HELD_LEAST > bounds.end - CAMERA.frames) {
+      // The camera is back at the whole picture by the end of the scene, or holds into the dissolve: a zoom too close to
+      // it is hardly seen.
+      if (zoom.frame > 0 && Math.max(bounds.from, zoom.frame - CAMERA.lead) + CAMERA.frames + HELD_LEAST > bounds.end - (bounds.hold ? 0 : CAMERA.frames)) {
         add('warning', at(zoom), 'this zoom comes as the scene ends and is hardly seen: cue it on an earlier word.');
       }
     });
+    // A big word is written over the picture as it stands, so a picture pushed in shows through it as something else.
+    for (const step of visual.steps) {
+      if (step.do === 'note' && isBigWord(step) && step.frame >= early && cameraAt(plan, step.frame + BIG_WORD_FRAMES.pop, true).scale > 1.001) {
+        add('warning', at(step), 'the big word is written over a zoomed picture: zoom out (a "zoom" with no ids) before it.');
+      }
+    }
     const named = plan.zooms.filter(({step}) => step.ids.length > 0);
     if (named.length > MOST_ZOOMS) add('warning', at(named[MOST_ZOOMS]!.step), `more than ${MOST_ZOOMS} zooms in one scene: keep the camera for what matters.`);
     // What stands by a box is cut where a zoom held while it is up leaves it out of the window.
@@ -1285,10 +1292,8 @@ const whollyIn = (box: Box, window: Rect): boolean =>
 /** Whether the arrow a step names is in view: its middle and, for a plug, the end it goes into. */
 function arrowSeen(visual: ResolvedDiagram, layout: DiagramLayout, step: ResolvedDiagram['steps'][number], ref: string, shot: Shot, window: Rect): boolean {
   const [from, to] = keyOf(visual.edges, ref).split('>') as [string, string];
-  const a = layout.boxes[from];
-  const b = layout.boxes[to];
-  if (!a || !b) return true;
-  const curve = route(a, b, layout.routeStyle);
+  const curve = curveBetween(layout, from, to);
+  if (!curve) return true;
   const socket = ref.split('>')[1] === to ? curve.p1 : curve.p0;
   const points: Point[] = [pointOn(curve, 0.5), ...(step.do === 'plug' ? [socket] : [])];
   return points.every((point) => {
@@ -1369,7 +1374,10 @@ export const EMPTY_LONGEST = FPS;
  */
 function lintEmptyBoard(video: RenderProps, stage: Rect, tempo: Tempo | undefined, add: Add): void {
   if (video.style !== 2) return;
-  const {runs} = shortSchedule(video, stage);
+  const {runs, covers, cases} = shortSchedule(video, stage);
+  /** A case note, or the card over the stage, is what the board shows then. */
+  const covered = (frame: number): boolean =>
+    covers.some((window) => frame >= window.from && frame < window.from + window.durationInFrames) || (cases?.notes.some((note) => frame >= note.enter && frame < note.leave + CASE_FRAMES.leave) ?? false);
   video.scenes.forEach((scene, index) => {
     if (scene.visual.type !== 'diagram') return;
     const run = runs[index]!;
@@ -1380,7 +1388,7 @@ function lintEmptyBoard(video: RenderProps, stage: Rect, tempo: Tempo | undefine
     let from = 0;
     for (let frame = run.dissolveIn ? DISSOLVE_FRAMES / 2 : 0; frame < scene.durationInFrames; frame++) {
       const state = computeDiagramState(visual, early + frame, options);
-      const there = state.nodes.some((node) => node.appear > 0.5) || state.notes.some((note) => note.appear > 0.5);
+      const there = covered(scene.from + frame) || state.nodes.some((node) => node.appear > 0.5) || state.notes.some((note) => note.appear > 0.5);
       empty = there ? 0 : empty + 1;
       if (empty > longest) {
         longest = empty;

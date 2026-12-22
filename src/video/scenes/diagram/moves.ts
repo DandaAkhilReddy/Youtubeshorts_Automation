@@ -12,6 +12,10 @@ import {clamp01, easeInOut, ramp} from '../../kit/anim';
  * frames. One cued as its scene starts still falls over `least` frames.
  */
 export const DROP = {height: 90, least: 4, squash: 3, fade: 3} as const;
+/** How far the head of a message of style 2 that travels as a thing reaches from its middle, in px (layout.ts). */
+export const BIG_CARGO_RADIUS = 44;
+/** The camera (camera.ts) starts a zoom this many frames before its word; a big word leaves ahead of it (state.ts). */
+export const CAMERA_LEAD = 7;
 
 /**
  * A plug: its line grows over `least` frames at the least; then its head slides `slide` px into the socket over `seat`

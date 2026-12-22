@@ -213,3 +213,24 @@ export const markShown = (strength: number): number => Math.min(1, Math.max(0, s
 /** Width and height of a mark of this strength: it swells a little as it lands. */
 export const markSize = (strength: number): number => MARK.size * (0.6 + 0.5 * markShown(strength));
 
+/** A socket under a box, with a word on it (`port`, style 2): it stands below the box, `into` px of it over its foot. */
+export const PORT = {w: 136, h: 52, fontSize: 26, pad: 22, into: 8} as const;
+
+/** Where a box's port is, in the box's own coordinates: across the middle of its foot, hanging under it. */
+export const portBox = (text: string, card: {w: number; h: number}): Box => ({cx: card.w / 2, cy: card.h + PORT.h / 2 - PORT.into, w: Math.max(PORT.w, textWidth(text, PORT.fontSize, 'mono') + 2 * PORT.pad), h: PORT.h});
+
+/** A padlock of style 2 is drawn this many times larger, its middle this much further out from the corner, in px. */
+export const BIG_MARK = {scale: 2, out: 22} as const;
+
+/** The room a mark takes on the picture, by a box whose layout puts it `at` (in the box's own coordinates). */
+export function markBoxBy(mark: {strength: number; big?: true}, at: {x: number; y: number}, card: Box): Box {
+  const place = markAround(mark, at);
+  return {cx: card.cx - card.w / 2 + place.x, cy: card.cy - card.h / 2 + place.y, w: place.size, h: place.size};
+}
+
+/** Where a mark is drawn, from where the layout puts one: its centre, and its width and height. */
+export function markAround(mark: {strength: number; big?: true}, at: {x: number; y: number}): {x: number; y: number; size: number} {
+  if (!mark.big) return {x: at.x, y: at.y, size: markSize(mark.strength)};
+  return {x: at.x - BIG_MARK.out, y: at.y + BIG_MARK.out, size: markSize(mark.strength) * BIG_MARK.scale};
+}
+

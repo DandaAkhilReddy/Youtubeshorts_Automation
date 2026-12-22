@@ -3,7 +3,7 @@ import {AbsoluteFill, Sequence, useCurrentFrame} from 'remotion';
 import {formatFor} from '../core/format';
 import type {RenderProps, SubscribeWindow} from '../core/resolve';
 import {sectionTitle, sectionsOf} from '../core/sections';
-import {RX_DIM, caseDimAt, caseNoteAt, caseZoomAt, type CasePlan} from './chrome/caseNote';
+import {RX_DIM, RX_DIM_STYLE2, caseDimAt, caseNoteAt, caseZoomAt, type CasePlan} from './chrome/caseNote';
 import {subscribeBox} from './chrome/Subscribe';
 import {design} from './design';
 import './fonts.gen';
@@ -164,11 +164,11 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
   return (
     <>
       {/* The scenes are one layer of their own, so that a scene dissolving into the next blends with that scene and nothing else. */}
-      <AbsoluteFill style={{isolation: 'isolate', ...(cases ? steppedBack(cases, frame) : {})}}>
+      <AbsoluteFill style={{isolation: 'isolate', ...(cases ? steppedBack(cases, frame, props.style === 2 ? RX_DIM_STYLE2 : RX_DIM) : {})}}>
         {props.scenes.map((scene, index) => (
           // A scene that is continued, or dissolved over (style 2), stays on while the next one comes in over it. A
           // scene over a photo is drawn as overlays on it (kit/surface.ts), in the same places.
-          <Sequence key={scene.id} name={scene.id} from={scene.from} durationInFrames={scene.durationInFrames + (runs[index]!.continues ? CARRY_FRAMES : runs[index]!.dissolveOut ? DISSOLVE_FRAMES : 0)}>
+          <Sequence key={scene.id} name={scene.id} from={scene.from} durationInFrames={scene.durationInFrames + (runs[index]!.continues ? CARRY_FRAMES : runs[index]!.dissolveOut ? DISSOLVE_FRAMES + (runs[index]!.holds ?? 0) : 0)}>
             <OnPhoto.Provider value={scene.photo !== undefined}>
               <SceneVisual
                 visual={scene.visual}
@@ -212,13 +212,13 @@ export {coveredFrom, partOpenings};
  * the stage, then moved down (`caseZoomAt`); and on a stage too short to step back for a prescription, dimmed under it
  * instead (`caseDimAt`).
  */
-const steppedBack = (plan: CasePlan, frame: number): React.CSSProperties => {
+const steppedBack = (plan: CasePlan, frame: number, to: number): React.CSSProperties => {
   const {scale, drop} = caseZoomAt(plan, frame);
   const dim = caseDimAt(plan, frame);
   return {
     transform: `translateY(${drop.toFixed(2)}px) scale(${scale.toFixed(4)})`,
     transformOrigin: `${plan.origin.x}px ${plan.origin.y}px`,
-    ...(dim > 0 ? {opacity: Number((1 - (1 - RX_DIM) * dim).toFixed(4))} : {}),
+    ...(dim > 0 ? {opacity: Number((1 - (1 - to) * dim).toFixed(4))} : {}),
   };
 };
 
@@ -243,7 +243,7 @@ const SubscribeAt: React.FC<{window: SubscribeWindow; stage: Rect; accent: strin
   const {Subscribe} = design();
   return (
     <Subscribe
-      box={subscribeBox(window.size, stage)}
+      box={subscribeBox(window.size, stage, window.below)}
       size={window.size}
       frame={frame}
       durationInFrames={window.durationInFrames}

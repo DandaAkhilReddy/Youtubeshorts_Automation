@@ -254,6 +254,8 @@ const SIGN_FRAMES = 16;
 const FIRST_WORD_EARLY = 15;
 /** How long a prescription stands still once it is written, signed and ticked: about two seconds, the moment to keep. */
 export const RX_HOLD = 60;
+/** Style 2: the least a complete prescription stands, when it would otherwise go before the next picture comes in. */
+export const RX_LEAST_HELD = 24;
 /** How long, at most, a prescription stays on into the next scene to stand still that long. */
 export const RX_HOLD_MOST = 45;
 /**
@@ -304,6 +306,8 @@ export type CasePlan = {
    * to step back. Eased in before and out after (`caseDimAt`).
    */
   dims: Array<{from: number; to: number}>;
+  /** Style 2: the line the closing card keeps under, so that the next case's note stays on above it. */
+  cardBelow?: number;
 };
 
 /**
@@ -311,6 +315,8 @@ export type CasePlan = {
  * opacity, so the grown paper is read over it and what is under it is plainly not the point.
  */
 export const RX_DIM = 0.18;
+/** Style 2 dims it less: what acts the recap under the paper (messages, a drop, a plug) has to be seen on a phone. */
+export const RX_DIM_STYLE2 = 0.5;
 
 /**
  * Whether the picture is dimmed under a prescription instead of stepped back for it: on the short stage of a video that
@@ -419,7 +425,7 @@ const scenesOn = (scenes: readonly AnyResolvedScene[], from: number, to: number)
  * the middle of the strip's foot, as far as it still has to be to fit under the note.
  */
 export function casePlan(
-  props: {scenes: readonly AnyResolvedScene[]; caseNotes?: readonly CaseNote[] | undefined; subscribe?: readonly SubscribeWindow[] | undefined; brand: {signature?: string | undefined}; durationInFrames?: number | undefined},
+  props: {scenes: readonly AnyResolvedScene[]; caseNotes?: readonly CaseNote[] | undefined; subscribe?: readonly SubscribeWindow[] | undefined; brand: {signature?: string | undefined}; durationInFrames?: number | undefined; style?: 2 | undefined},
   stage: Rect,
 ): CasePlan {
   const notes = props.caseNotes ?? [];
@@ -430,6 +436,8 @@ export function casePlan(
   // Where each would land on its own: a little before its first word.
   const wanted = notes.map((note) => (note.from === 0 ? 0 : Math.max(note.from, (note.words[0]?.frame ?? note.from) - ENTER - LEAD)));
   const card = (props.subscribe ?? []).find((window) => window.size === 'full');
+  const style2 = props.style === 2;
+  let cardBelow: number | undefined;
   const planned: PlannedNote[] = [];
   notes.forEach((note, i) => {
     const before = planned[i - 1];
@@ -469,11 +477,16 @@ export function casePlan(
       // It stands still about two seconds once it is complete, into the next scene if it has to, and has gone before the next note lands.
       const next = wanted[i + 1] ?? end;
       leave = Math.max(leave, Math.min(still + RX_HOLD, note.to + RX_HOLD_MOST, next - ZOOM - LEAVE));
+      // In style 2 it has gone before the next picture comes in under it, unless it is only just complete by then.
+      if (style2) leave = Math.max(enter + ENTER, still + RX_LEAST_HELD, Math.min(leave, note.to - LEAVE));
     }
     if (note.kind === 'next' && card) {
       const reach = caseNoteReach(layouts[i]!);
-      const cover = subscribeBox('full', stage);
-      const covered = cover.cy - cover.h / 2 < reach.y + reach.height && cover.cy + cover.h / 2 > reach.y && cover.cx - cover.w / 2 < reach.x + reach.width && cover.cx + cover.w / 2 > reach.x;
+      const overlaps = (cover: Box): boolean => cover.cy - cover.h / 2 < reach.y + reach.height && cover.cy + cover.h / 2 > reach.y && cover.cx - cover.w / 2 < reach.x + reach.width && cover.cx + cover.w / 2 > reach.x;
+      // In style 2 the card moves down under the note instead, when the stage has the room for both.
+      const lowered = style2 ? subscribeBox('full', stage, reach.y + reach.height + 8) : null;
+      if (lowered && !overlaps(lowered)) cardBelow = reach.y + reach.height + 8;
+      const covered = overlaps(subscribeBox('full', stage, cardBelow));
       leave = covered ? Math.max(enter + ENTER, card.from - LEAVE) : Math.max(leave, props.durationInFrames ?? leave);
     }
     planned.push({note, layout: layouts[i]!, enter, leave, words, ...(marks ? {marks} : {}), rx});
@@ -534,7 +547,7 @@ export function casePlan(
     return {from: step.from, room: step.room, ...stepBack(step.room, top, bottom, stage)};
   });
   const dims = dimsPrescription(stage) ? planned.flatMap((each) => (each.rx ? [{from: each.rx.grow, to: each.leave + LEAVE}] : [])) : [];
-  return {notes: planned, levels, origin, dims};
+  return {notes: planned, levels, origin, dims, ...(cardBelow === undefined ? {} : {cardBelow})};
 }
 
 /**

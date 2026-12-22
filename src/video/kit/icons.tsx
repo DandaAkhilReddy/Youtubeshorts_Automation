@@ -264,7 +264,7 @@ export const KindIcon: React.FC<{kind: NodeKind; size: number; color: string; st
   </svg>
 );
 
-/** The things a box may be drawn as in place of its kind (`art`, style 2), on the same 48 grid: a power plug, a USB-C plug. */
+/** The things a box may be drawn as in place of its kind (`art`, style 2), on the same 48 grid: plugs and a shop front. */
 const ART_ICONS: Record<NodeArt, React.ReactNode> = {
   plug: (
     <>
@@ -279,6 +279,30 @@ const ART_ICONS: Record<NodeArt, React.ReactNode> = {
       <path d="M19 12.5h10" />
       <rect x="10" y="20" width="28" height="15" rx="4" />
       <path d="M24 35v8" />
+    </>
+  ),
+  barrel: (
+    <>
+      <path d="M20 18V9a4 4 0 0 1 8 0v9" />
+      <path d="M20 13h8" />
+      <rect x="14" y="19" width="20" height="17" rx="7" />
+      <path d="M24 36v7" />
+    </>
+  ),
+  wide: (
+    <>
+      <path d="M7 19l2-8h30l2 8" />
+      <path d="M13 15v2M18.5 15v2M24 15v2M29.5 15v2M35 15v2" />
+      <rect x="6" y="20" width="36" height="14" rx="4" />
+      <path d="M24 34v9" />
+    </>
+  ),
+  shop: (
+    <>
+      <path d="M8 16l3-9h26l3 9" />
+      <path d="M8 16a4 4 0 0 0 8 0a4 4 0 0 0 8 0a4 4 0 0 0 8 0a4 4 0 0 0 8 0" />
+      <path d="M11 21v20h26V21" />
+      <path d="M20 41V30h8v11" />
     </>
   ),
 };
