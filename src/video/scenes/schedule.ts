@@ -53,8 +53,8 @@ export function shortSchedule(props: RenderProps, stage: Rect): ShortSchedule {
   const {caseNotes, scenes, subscribe: windows, durationInFrames} = props;
   const cases =
     caseNotes && caseNotes.length > 0 ? casePlan({caseNotes, scenes, subscribe: windows, durationInFrames, brand: {signature: props.brand.signature}, style: props.style}, stage) : null;
-  // Style 2: a picture does not come in under a prescription that is still on: it waits for the paper to go, and the
-  // picture before stays under it until then.
+  // Style 2: a picture does not come in under the prescription written before it while the paper is about to go: it
+  // waits for the paper, and the picture before stays under it until then.
   const runs = waitingForPrescriptions(pictures, props.scenes, cases);
   // Its question is the hook line, written there instead of in the strip.
   const written = cases?.notes.some(({note}) => note.kind === 'question' && note.size === 'headline') ?? false;
@@ -95,16 +95,20 @@ const WAIT_MOST = RX_HOLD_MOST + CASE_FRAMES.leave;
 
 /**
  * The runs of the scenes with the change-overs that wait: a scene of style 2 that dissolves over the one before it,
- * while a prescription written there is still on the board, comes in as the paper goes, and the scene before it stays
- * on until then.
+ * while a prescription written there is still on the board and about to go (it goes within `WAIT_MOST`), comes in as
+ * the paper goes, and the scene before it stays on until then. A scene never waits for a prescription of its own,
+ * which is written while it is on: the question asked back before a recap grows into the recap's prescription and
+ * stays on to its end, and a recap that waited for it would miss its first moves.
  */
 export function waitingForPrescriptions(runs: readonly SceneRun[], scenes: ReadonlyArray<{from: number; durationInFrames: number}>, cases: CasePlan | null): SceneRun[] {
   const out = [...runs];
   scenes.forEach((scene, index) => {
     if (!out[index]!.dissolveIn) return;
-    const over = cases?.notes.find((planned) => planned.rx && planned.enter < scene.from && planned.leave > scene.from);
+    const over = cases?.notes.find(
+      ({note, rx, enter, leave}) => rx !== null && note.rx !== undefined && note.rx.from < scene.from && enter < scene.from && leave > scene.from && leave - scene.from <= WAIT_MOST,
+    );
     if (!over) return;
-    const wait = Math.min(over.leave - scene.from, WAIT_MOST, scene.durationInFrames - DISSOLVE_FRAMES);
+    const wait = Math.min(over.leave - scene.from, scene.durationInFrames - DISSOLVE_FRAMES);
     if (wait <= 0) return;
     out[index] = {...out[index]!, wait};
     out[index - 1] = {...out[index - 1]!, holds: wait};

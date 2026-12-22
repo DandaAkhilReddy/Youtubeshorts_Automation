@@ -4,18 +4,18 @@ import {isBigWord} from '../../../core/build';
 import {HEIGHT, WIDTH} from '../../../core/constants';
 import type {ResolvedDiagram} from '../../../core/resolve';
 import {design} from '../../design';
-import {clamp01} from '../../kit/anim';
+import {clamp01, lerp} from '../../kit/anim';
 import {angleOn, around2, paramAtShare, pointOn, reverseCurve, type Box, type Curve, type Point} from '../../kit/geometry';
 import {Callout, SpeechBubble, calloutMaxWidth, stripClear, type StripWindow} from '../../kit/Callout';
-import {badgeBox, markBoxBy, markShown, markSize} from '../../kit/card';
+import {markSize} from '../../kit/card';
 import {NodeCard} from '../../kit/NodeCard';
 import {seedOf} from '../../kit/seed';
 import {COLOR_HEX, theme, type Rect, dimTo} from '../../theme';
 import {alikeRows} from '../alike';
-import type {HandedBox} from '../handover';
-import {cameraAlpha, cameraAt, cameraPlan, type CameraBounds, type Shot} from './camera';
+import {turning, type HandedBox} from '../handover';
+import {cameraAlpha, cameraAt, cameraPlan, reachOf, type CameraBounds, type Shot} from './camera';
 import {MoveWire} from './MoveWire';
-import {DROP} from './moves';
+import {DROP, planMoves} from './moves';
 import {MAX_DATA_ROWS, bigWordPlace, bubbleTail, edgeLabelBox, edgeLabelFade, edgeLabelShown, headRadius, hopLengths, layoutDiagram, messageLabelBox, messageLabelShown, nearNoteBox, curveBetween} from './layout';
 import {computeDiagramState, edgeKey, type Hop, type NodeState, type NoteState} from './state';
 
@@ -48,8 +48,8 @@ export type DiagramSceneProps = {
   /** Style 2: boxes the scene after has taken over (scenes/handover.ts), which this one no longer draws. */
   skip?: readonly string[];
   /**
-   * Style 2: draw only these boxes, each on its way from where the scene before had it to where it stands here, `t`
-   * of the way (scenes/handover.ts). Everything else of the picture is drawn under it, dissolving in.
+   * Style 2: draw only these boxes, each on its way from how the scene before had it to how it stands here, `t` of the
+   * way (scenes/handover.ts). Everything else of the picture is drawn under it, dissolving in.
    */
   glide?: {from: Readonly<Record<string, HandedBox>>; t: number};
 };
@@ -63,6 +63,28 @@ const wayTo = (from: Box, to: Box | undefined): Point | null => {
 
 /** What is left of the picture's strength under a big word. */
 const UNDER_BIG_WORD = 0.25;
+
+/** The view of a picture whose camera is not zoomed in. */
+const UNZOOMED = {scale: 1, x: 0, y: 0};
+
+/** The point, or unit vector, `t` of the way from one to another; where only one is there, the nearer end's. */
+const mixPoints = <T extends Point | null | undefined>(from: T, to: T, t: number): T | Point => (from && to ? {x: lerp(from.x, to.x, t), y: lerp(from.y, to.y, t)} : t < 0.5 ? from : to);
+
+/** How a card is set as it is drawn: in its place in this picture, or on its way there from another (`glide`). */
+type CardSetting = {
+  box: Box;
+  /** The size of its icon, and the most its label is set at (`DiagramLayout.scale` and `labelSize`). */
+  scale: number;
+  labelMax: number;
+  /** The most rows of data shown under it, and the rows it sets them alike with. */
+  dataRows: number;
+  storedTexts: readonly string[] | undefined;
+  /** Where its mark stands, from its top left corner. */
+  markAt: Point | undefined;
+  /** The way to the box it looks at. */
+  toward: Point | null;
+  opacity: number;
+};
 
 /** A layer over the whole frame, its children placed in frame px. */
 const LAYER: React.CSSProperties = {position: 'absolute', left: 0, top: 0, width: WIDTH, height: HEIGHT};
@@ -100,6 +122,8 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
 
   // A message that keeps one speed takes as long as its arrow is.
   const hopLength = useMemo(() => hopLengths(visual, layout), [visual, layout]);
+  // The drops of the picture, for how far each falls.
+  const drops = useMemo(() => planMoves(visual.steps, () => null).drops, [visual.steps]);
   const timing = {entranceLead, sceneFrames, tempo: theme.tempo, hopLength, origin, ...(around ? {around} : {})};
   const state = computeDiagramState(visual, frame, timing);
   const s = layout.scale;
@@ -129,10 +153,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
     state.nodes.map((node) => {
       const box = layout.boxes[node.id];
       if (!box) return [node.id, 1] as const;
-      const badged = node.badge && node.badge.appear > 0.01 ? around2(box, badgeBox(node.badge.text, box)) : box;
-      const markAt = layout.marks[node.id];
-      const whole = node.mark && markAt && markShown(node.mark.strength) > 0.01 ? around2(badged, markBoxBy(node.mark, markAt, box)) : badged;
-      return [node.id, inView(whole)] as const;
+      return [node.id, inView(reachOf(node, box, layout.marks[node.id]))] as const;
     }),
   );
   /** How much of an arrow, and of what goes along it, shows: as much as the lesser of the two boxes it joins. */
@@ -175,31 +196,51 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
     return <Callout key={note.key} text={note.text} box={place} color={note.color} appear={appear} maxWidth={calloutMaxWidth(stage)} />;
   };
 
-  /** How much of its fall a dropped box takes: none of it into a box above its place, so that the two never collide. */
+  /**
+   * How much of its fall a dropped box takes: none of it into a box above its place that stands there as it lands, so
+   * that the two never collide. It is taken from that one frame, so that the fall holds its course while other boxes
+   * come and go.
+   */
   const fallRoom = (id: string): number => {
     const box = layout.boxes[id];
-    if (!box) return 1;
-    const gaps = state.nodes.flatMap((other) => {
+    // The drop it is falling in: one that has started and has not landed. Once down, it has no fall left to shorten.
+    const falling = drops.find((drop) => drop.id === id && frame >= drop.start && frame < drop.land);
+    if (!box || !falling) return 1;
+    const gaps = computeDiagramState(visual, falling.land, timing).nodes.flatMap((other) => {
       const above = layout.boxes[other.id];
-      if (!above || other.id === id || (other.going?.appear ?? other.appear) < 0.3 || above.cy >= box.cy || Math.abs(above.cx - box.cx) >= (above.w + box.w) / 2 - 4) return [];
+      // `appear` is how far in a box is with how much of it still shows: one taken off by then is out of the way.
+      if (!above || other.id === id || other.appear < 0.3 || above.cy >= box.cy || Math.abs(above.cx - box.cx) >= (above.w + box.w) / 2 - 4) return [];
       return [box.cy - box.h / 2 - (above.cy + above.h / 2)];
     });
     return gaps.length === 0 ? 1 : clamp01((Math.min(...gaps) - 6) / DROP.height);
   };
 
-  const card = (node: NodeState, markAt: {x: number; y: number} | undefined = layout.marks[node.id]): React.ReactNode => {
+  /** How a box of this picture is set in its place. */
+  const settingOf = (node: NodeState, box: Box): CardSetting => ({
+    box,
+    scale: s,
+    labelMax: layout.labelSize,
+    dataRows: layout.dataRows[node.id] ?? MAX_DATA_ROWS,
+    storedTexts: stored[node.id],
+    markAt: layout.marks[node.id],
+    toward: wayTo(box, node.activity.toward ? layout.boxes[node.activity.toward] : undefined),
+    opacity: (viewed.get(node.id) ?? 1) * (node.going?.fade ?? 1),
+  });
+
+  const card = (node: NodeState, setting?: CardSetting): React.ReactNode => {
     const box = layout.boxes[node.id];
     if (!box) return null;
+    const at = setting ?? settingOf(node, box);
     return (
       <NodeCard
         key={node.id}
-        box={box}
+        box={at.box}
         id={node.id}
-        scale={s}
+        scale={at.scale}
         kind={node.kind}
         label={node.label}
         sub={node.sub}
-        labelMax={layout.labelSize}
+        labelMax={at.labelMax}
         color={node.color}
         appear={node.going?.appear ?? node.appear}
         failed={node.failed}
@@ -211,11 +252,11 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
         {...(node.ping ? {ping: node.ping} : {})}
         changed={node.changed}
         badge={node.badge}
-        rows={node.rows.slice(-(layout.dataRows[node.id] ?? MAX_DATA_ROWS))}
-        storedTexts={stored[node.id]}
+        rows={node.rows.slice(-at.dataRows)}
+        storedTexts={at.storedTexts}
         mark={node.mark}
-        markAt={markAt}
-        activity={{...node.activity, toward: wayTo(box, node.activity.toward ? layout.boxes[node.activity.toward] : undefined)}}
+        markAt={at.markAt}
+        activity={{...node.activity, toward: at.toward}}
         clock={origin + frame}
         {...(node.reading ? {reading: true} : {})}
         {...(node.dial ? {dial: node.dial} : {})}
@@ -224,7 +265,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
         {...(node.push ? {push: pushed(node.push)} : {})}
         {...(node.art ? {art: node.art} : {})}
         {...(node.port ? {port: node.port} : {})}
-        {...((viewed.get(node.id) ?? 1) * (node.going?.fade ?? 1) < 1 ? {opacity: (viewed.get(node.id) ?? 1) * (node.going?.fade ?? 1)} : {})}
+        {...(at.opacity < 1 ? {opacity: at.opacity} : {})}
       />
     );
   };
@@ -247,35 +288,37 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
   const nodesInOrder = state.nodes.some((node) => node.emerge) ? [...state.nodes.filter((node) => !node.emerge), ...state.nodes.filter((node) => node.emerge)] : state.nodes;
 
   if (glide) {
-    // Each box handed over, solid, on its way from where the scene before left it to its place here.
+    // Each box handed over, solid, on its way from where the scene before left it to its place here: set, and viewed,
+    // as that picture had it at the start of the way, and as this one does at its end.
     const t = clamp01(glide.t);
+    const here = shot ?? UNZOOMED;
     return (
       <div style={LAYER}>
         {state.nodes.map((node) => {
           const from = glide.from[node.id];
-          const box = layout.boxes[node.id];
-          if (!from || !box) return null;
-          const scale = 1 + (Math.sqrt((from.box.w * from.box.h) / (box.w * box.h)) - 1) * (1 - t);
-          const x = (from.box.cx - box.cx) * (1 - t);
-          const y = (from.box.cy - box.cy) * (1 - t);
-          // A badge, mark or port the scene before had and this one has not goes as the box glides.
-          const left = {
-            ...(from.badge && !node.badge ? {badge: {...from.badge, appear: from.badge.appear * (1 - t)}} : {}),
-            ...(from.mark && !node.mark ? {mark: {...from.mark, strength: from.mark.strength * (1 - t)}} : {}),
-            ...(from.port && !node.port ? {port: {...from.port, appear: from.port.appear * (1 - t)}} : {}),
-          };
+          const to = layout.boxes[node.id];
+          if (!from || !to) return null;
+          const own = settingOf(node, to);
+          const there = from.view ?? UNZOOMED;
+          const [scale, x, y] = [lerp(there.scale, here.scale, t), lerp(there.x, here.x, t), lerp(there.y, here.y, t)];
+          const view = scale === 1 && x === 0 && y === 0 ? {} : {transform: `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${scale.toFixed(5)})`, transformOrigin: '0 0'};
+          // The picture it leaves was dimmed if a big word stood over it, and this one may be.
+          const veil = Number((1 - (1 - UNDER_BIG_WORD) * lerp(from.big ?? 0, dim, t)).toFixed(4));
+          // A mark only the old picture had keeps its place by the box as it goes, one only this one has takes its own,
+          // and otherwise the mark's place moves from the one to the other.
+          const markAt = from.mark && !node.mark ? from.markAt : node.mark && !from.mark ? own.markAt : mixPoints(from.markAt, own.markAt, t);
           return (
-            <div key={node.id} data-glide={node.id} style={{...LAYER, transform: `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${scale.toFixed(4)})`, transformOrigin: `${box.cx}px ${box.cy}px`}}>
-              {card(
-                {
-                  ...node,
-                  ...left,
-                  glow: from.glow * (1 - t) + node.glow * t,
-                  glowColor: from.glow > node.glow ? from.glowColor : node.glowColor,
-                  dim: from.dim * (1 - t) + node.dim * t,
-                },
-                'mark' in left ? from.markAt : layout.marks[node.id],
-              )}
+            <div key={node.id} data-glide={node.id} style={{...LAYER, ...(veil < 1 ? {opacity: veil} : {}), ...view}}>
+              {card(turning(node, from, t), {
+                box: {cx: lerp(from.box.cx, to.cx, t), cy: lerp(from.box.cy, to.cy, t), w: lerp(from.box.w, to.w, t), h: lerp(from.box.h, to.h, t)},
+                scale: lerp(from.cardScale, own.scale, t),
+                labelMax: lerp(from.labelSize, own.labelMax, t),
+                dataRows: t < 0.5 ? from.dataRows : own.dataRows,
+                storedTexts: t < 0.5 ? from.storedTexts : own.storedTexts,
+                markAt,
+                toward: mixPoints(wayTo(from.box, node.activity.toward ? from.places[node.activity.toward] : undefined), own.toward, t),
+                opacity: lerp(1, viewed.get(node.id) ?? 1, t) * (node.going?.fade ?? 1),
+              })}
             </div>
           );
         })}

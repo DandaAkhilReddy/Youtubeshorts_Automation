@@ -11,13 +11,13 @@
 import {FPS} from '../../../core/constants';
 import type {ResolvedDiagram} from '../../../core/resolve';
 import {easeInOut, ramp} from '../../kit/anim';
-import type {Box, Point} from '../../kit/geometry';
-import {markBoxBy} from '../../kit/card';
+import {around2, type Box, type Point} from '../../kit/geometry';
+import {badgeBox, markBoxBy, markShown} from '../../kit/card';
 import {HEADER, type Rect} from '../../theme';
 import {CARRY_FRAMES} from '../transition';
 import {nearNoteBox, type DiagramLayout} from './layout';
 import {CAMERA_LEAD, DROP, PLUG, SNAP, moveFrames} from './moves';
-import {nearNoteSpans, sendLandings, type DiagramStateOptions} from './state';
+import {nearNoteSpans, sendLandings, type DiagramStateOptions, type NodeState} from './state';
 
 /**
  * A zoom starts `lead` frames before its word and takes `frames`, so the framing is half there on the word. It frames
@@ -193,6 +193,12 @@ export function cameraAlpha(plan: CameraPlan, frame: number, box: Box): number {
   if (before === after) return before ? 1 : 0;
   const half = CAMERA.frames / 2;
   return before ? 1 - ramp(frame, move.at, half) : ramp(frame, move.at + half, half);
+}
+
+/** A box with what hangs on it, its badge and its mark (`markAt`, its place from the box's top left corner): what a view has to show to show the box. */
+export function reachOf(node: Pick<NodeState, 'badge' | 'mark'>, box: Box, markAt: Point | undefined): Box {
+  const badged = node.badge && node.badge.appear > 0.01 ? around2(box, badgeBox(node.badge.text, box)) : box;
+  return node.mark && markAt && markShown(node.mark.strength) > 0.01 ? around2(badged, markBoxBy(node.mark, markAt, box)) : badged;
 }
 
 /** A note by a box, speech bubbles among them: where it is drawn, and when it is up. */

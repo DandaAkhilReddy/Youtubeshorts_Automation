@@ -5,23 +5,44 @@
  * for its line, and a change of picture that waits for the prescription to go.
  */
 import fs from 'node:fs';
-import {describe, expect, it} from 'vitest';
-import type {ResolvedCode, ResolvedDiagram, ResolvedDiagramStep} from '../../src/core/resolve';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
+import {DEFAULT_BRAND} from '../../src/core/brand';
+import type {CaseNote, ResolvedCode, ResolvedDiagram, ResolvedDiagramStep} from '../../src/core/resolve';
 import {storyboardV2Schema} from '../../src/core/storyboard';
 import {validateStoryboard} from '../../src/core/validate';
-import type {CasePlan} from '../../src/video/chrome/caseNote';
+import {casePlan, type CasePlan} from '../../src/video/chrome/caseNote';
 import {subscribeBox} from '../../src/video/chrome/Subscribe';
 import {computeCodeState} from '../../src/video/scenes/code/state';
 import {cameraAlpha, cameraAt, cameraBounds, cameraPlan} from '../../src/video/scenes/diagram/camera';
+import {DiagramScene} from '../../src/video/scenes/diagram/DiagramScene';
 import {curveBetween, hopLengths, layoutDiagram} from '../../src/video/scenes/diagram/layout';
+import {DROP} from '../../src/video/scenes/diagram/moves';
 import {BLOCKED_HOLD, CARGO_HOLD, CARGO_STAGGER, EMERGE_FRAMES, computeDiagramState} from '../../src/video/scenes/diagram/state';
 import type {SceneRun} from '../../src/video/scenes/runs';
 import {waitingForPrescriptions} from '../../src/video/scenes/schedule';
 import {DISSOLVE_FRAMES, sceneFade} from '../../src/video/scenes/transition';
 import {BOARD_TEMPO} from '../../src/video/templates/tempo';
-import {STAGE_WITH_CAST} from '../../src/video/theme';
+import type {NodeCardProps} from '../../src/video/kit/NodeCard';
+import {STAGE_WITH_CAST, applyTemplate} from '../../src/video/theme';
 
 const STAGE = STAGE_WITH_CAST;
+
+const clock = vi.hoisted(() => ({frame: 0}));
+/** The props of every card drawn since it was last cleared. */
+const cards = vi.hoisted(() => [] as unknown[]);
+vi.mock('remotion', async (importOriginal) => ({...(await importOriginal<typeof import('remotion')>()), useCurrentFrame: () => clock.frame}));
+vi.mock('../../src/video/fonts.gen', () => ({fontsLoaded: Promise.resolve([])}));
+vi.mock('../../src/video/kit/NodeCard', async (importOriginal) => {
+  const kit = await importOriginal<typeof import('../../src/video/kit/NodeCard')>();
+  const {createElement} = await import('react');
+  const NodeCard = (props: NodeCardProps) => {
+    cards.push({...props});
+    return createElement(kit.NodeCard, props);
+  };
+  return {...kit, NodeCard};
+});
 
 const board = (steps: ResolvedDiagramStep[], overrides: Partial<ResolvedDiagram> = {}): ResolvedDiagram => ({
   type: 'diagram',
@@ -136,6 +157,42 @@ describe('boxes and notes of style 2', () => {
   });
 });
 
+describe('a drop under another box', () => {
+  beforeAll(() => applyTemplate('sketch', 'short3'));
+  afterAll(() => applyTemplate(DEFAULT_BRAND.template));
+
+  /** Three boxes in a column, close enough that a full fall would run into the box above. */
+  const column = (steps: ResolvedDiagramStep[], hidden: string[]): ResolvedDiagram =>
+    board(steps, {
+      rows: [['chat'], ['db'], ['log']],
+      nodes: board([]).nodes.map((node) => (hidden.includes(node.id) ? {...node, hidden: true} : node)),
+      edges: [],
+    });
+  /** The share of its fall the dropped box takes, at each frame of the fall that is drawn. */
+  const shares = (visual: ResolvedDiagram): number[] =>
+    Array.from({length: 10}, (_, f) => {
+      clock.frame = 50 + f;
+      cards.length = 0;
+      renderToStaticMarkup(React.createElement(DiagramScene, {visual, stage: STAGE}));
+      const fall = (cards as NodeCardProps[]).find((card) => card.id === 'log')!.drop!;
+      return fall.lift / computeDiagramState(visual, clock.frame).nodes.find((node) => node.id === 'log')!.drop!.lift;
+    });
+  const drop: ResolvedDiagramStep = {frame: 60, do: 'drop', ids: ['log'], lead: 10};
+
+  it('falls its full height under a box that has been taken off', () => {
+    const visual = column([{frame: 10, do: 'hide', ids: ['db']}, drop], ['log']);
+    clock.frame = 50;
+    expect(computeDiagramState(visual, 50).nodes.find((node) => node.id === 'log')!.drop!.lift).toBe(DROP.height);
+    for (const share of shares(visual)) expect(share).toBeCloseTo(1, 6);
+  });
+
+  it('keeps the same fall all the way down when the box above it comes while it falls', () => {
+    const [first, ...rest] = shares(column([drop, {frame: 55, do: 'show', ids: ['db']}], ['db', 'log']));
+    expect(first).toBeLessThan(0.8);
+    for (const share of rest) expect(share).toBeCloseTo(first!, 6);
+  });
+});
+
 describe('the camera of style 2', () => {
   const planOf = (visual: ResolvedDiagram, hold = false) => {
     const layout = layoutDiagram(visual, STAGE);
@@ -194,7 +251,8 @@ describe('a picture under a prescription', () => {
     {from: 0, durationInFrames: 300},
     {from: 300, durationInFrames: 200},
   ];
-  const cases = (leave: number): CasePlan => ({notes: [{note: {kind: 'question'}, enter: 100, leave, rx: {}} as never], levels: [], origin: {x: 0, y: 0}, dims: []});
+  // A prescription written in the first scene, `rx.from` of the note, and on until `leave`.
+  const cases = (leave: number): CasePlan => ({notes: [{note: {kind: 'question', rx: {from: 150, lines: []}}, enter: 100, leave, rx: {}} as never], levels: [], origin: {x: 0, y: 0}, dims: []});
 
   it('comes in as the paper goes, the picture before staying under it until then', () => {
     const waiting = waitingForPrescriptions(runs, scenes, cases(322));
@@ -207,6 +265,37 @@ describe('a picture under a prescription', () => {
       expect(old.opacity + next.opacity, `frame ${f}`).toBeCloseTo(1, 6);
       if (f < 22) expect(next.opacity).toBe(0);
     }
+  });
+
+  it('does not hold a recap back for the prescription the recap itself writes, only the scene it leaves into', () => {
+    // The question asked back in the why scene grows into the recap's prescription, which stays on to the recap's end
+    // and, its last line cued late, a moment into the next case.
+    const why = {from: 300, durationInFrames: 300, visual: board([])};
+    const recap = {from: 600, durationInFrames: 300, visual: board([])};
+    const next = {from: 900, durationInFrames: 200, visual: board([])};
+    const note: CaseNote = {
+      kind: 'question',
+      size: 'asked',
+      from: why.from,
+      to: recap.from + recap.durationInFrames,
+      words: [{text: 'Why?', frame: why.from + 20}],
+      rx: {from: recap.from, lines: [{text: 'Cache the answer', frame: recap.from + 280}]},
+    };
+    const plan = casePlan({scenes: [why, recap, next] as never, caseNotes: [note], brand: {}, durationInFrames: 1100, style: 2}, STAGE);
+    const {leave} = plan.notes[0]!;
+    // The note is on as the recap starts and leaves just after it ends.
+    expect(plan.notes[0]!.enter).toBeLessThan(recap.from);
+    expect(leave).toBeGreaterThan(next.from);
+    const chain: SceneRun[] = [
+      {carried: false, continues: false, alike: {texts: [], rows: {}}, dissolveOut: true},
+      {carried: false, continues: false, alike: {texts: [], rows: {}}, dissolveIn: true, dissolveOut: true},
+      {carried: false, continues: false, alike: {texts: [], rows: {}}, dissolveIn: true},
+    ];
+    const waiting = waitingForPrescriptions(chain, [why, recap, next], plan);
+    expect(waiting[0]!.holds).toBeUndefined();
+    expect(waiting[1]!.wait).toBeUndefined();
+    expect(waiting[1]!.holds).toBe(leave - next.from);
+    expect(waiting[2]!.wait).toBe(leave - next.from);
   });
 
   it('keeps the closing card under the note of the next case', () => {
