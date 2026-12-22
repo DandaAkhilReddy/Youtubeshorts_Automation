@@ -687,7 +687,8 @@ describe('computeDiagramState: the moves ("style 2")', () => {
       {frame: 30, do: 'snap', ids: ['app>db'], lead: 5},
       {frame: 60, do: 'plug', ids: ['app>db'], lead: 12},
     ]);
-    expect(edgeOf(replugged, 59, 'app>db').broken).toBeDefined();
+    // Broken until the plug sets off.
+    expect(edgeOf(replugged, 47, 'app>db').broken).toBeDefined();
     expect(edgeOf(replugged, 60, 'app>db').broken).toBeUndefined();
     expect(edgeOf(replugged, 60, 'app>db').dashed).toBe(false);
     const hidden = shop([
@@ -697,6 +698,45 @@ describe('computeDiagramState: the moves ("style 2")', () => {
     ]);
     expect(edgeOf(hidden, 45, 'you>app').broken).toBeDefined();
     expect(edgeOf(hidden, 100, 'you>app').broken).toBeUndefined();
+  });
+
+  it('grows a plug into a snapped arrow as into a new one: its halves go as the line grows in from its end', () => {
+    const v = shop([
+      {frame: 30, do: 'snap', ids: ['app>db'], lead: 5},
+      {frame: 60, do: 'plug', ids: ['app>db'], lead: 12},
+    ]);
+    // Half way through the plug: no halves, and the line is as long as the plug has grown it, with its head on it.
+    const halfway = edgeOf(v, 54, 'app>db');
+    expect(halfway.broken).toBeUndefined();
+    expect(halfway.plug).toMatchObject({under: false, head: 1, seat: 0});
+    expect(halfway.plug!.grown).toBeGreaterThan(0.3);
+    expect(halfway.plug!.grown).toBeLessThan(0.8);
+    expect(halfway.draw).toBe(halfway.plug!.grown);
+    // Its label is drawn with the line, not held back as a snapped arrow's is.
+    expect(edgeOf(v, 58, 'app>db').broken).toBeUndefined();
+    expect(edgeOf(v, 48, 'app>db').draw).toBeLessThan(0.1);
+    expect(edgeOf(v, 60, 'app>db')).toMatchObject({draw: 1, dashed: false});
+
+    // Plugged back in right after it breaks, the halves are seen to spring apart first; the line is whole where they are.
+    const quick = shop([
+      {frame: 30, do: 'snap', ids: ['app>db'], lead: 5},
+      {frame: 45, do: 'plug', ids: ['app>db'], lead: 12},
+    ]);
+    for (let frame = 30; frame < 30 + SNAP.recoil; frame++) {
+      expect(edgeOf(quick, frame, 'app>db').broken, `${frame}`).toBeDefined();
+      expect(edgeOf(quick, frame, 'app>db').draw, `${frame}`).toBe(1);
+    }
+    expect(edgeOf(quick, 30 + SNAP.recoil, 'app>db').broken).toBeUndefined();
+    expect(edgeOf(quick, 30 + SNAP.recoil, 'app>db').draw).toBeLessThan(1);
+
+    // Cleared first, the arrow is whole again, and the plug grows over it as over any arrow.
+    const cleared = shop([
+      {frame: 30, do: 'snap', ids: ['app>db'], lead: 5},
+      {frame: 40, do: 'clear'},
+      {frame: 80, do: 'plug', ids: ['app>db'], lead: 12},
+    ]);
+    expect(edgeOf(cleared, 74, 'app>db').plug).toMatchObject({under: true});
+    expect(edgeOf(cleared, 74, 'app>db').draw).toBe(1);
   });
 });
 

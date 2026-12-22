@@ -39,14 +39,14 @@ import type {Issue} from '../core/validate';
 import {CASE_FRAMES, CLEAR, QUESTION_SIZE, RX_LINE_SIZE, caseDimAt, caseNoteAt, casePlan, caseZoomAt, paperReach, sceneBottom, sceneTop, stripNotesFrom, stripsWritten, zoomedY} from './chrome/caseNote';
 import {subscribeBox} from './chrome/Subscribe';
 import {BADGE, CARD, badgeBox, canBreak, cardIconSize, fitCardText, markShown, sharedLabelSize} from './kit/card';
-import {route, type Box, type Curve} from './kit/geometry';
+import {pointOn, route, type Box, type Curve, type Point} from './kit/geometry';
 import {textWidth} from './kit/text';
 import {CARDS, CARDS_LEAST, layoutCards} from './scenes/cards/layout';
 import {NEAR_ENOUGH, sameBox, sameIcons, samePicture, sameTextSize} from './scenes/carry';
 import {CODE, layoutCode} from './scenes/code/layout';
-import {CAMERA, cameraAt, cameraBounds, cameraPlan, cameraWindow, fitScale, focusOf, shownShare} from './scenes/diagram/camera';
+import {CAMERA, SAID_HELD, SHOWN, cameraAt, cameraBounds, cameraPlan, fitScale, focusOf, notesBy, seenBox, seenPoint, shownShare, type Shot} from './scenes/diagram/camera';
 import {BIG_WORD, CARGO_RADIUS, bigWordPlace, dataRowBox, edgeLabelBox, groupTitleBox, groupTitleWidth, hopLengths, layoutDiagram, nearNoteBox, nodeTexts, noteBox, storedRoom, type DiagramLayout} from './scenes/diagram/layout';
-import {DROP, SNAP, moveFrames} from './scenes/diagram/moves';
+import {DROP, PLUG, SNAP, moveFrames} from './scenes/diagram/moves';
 import {
   SWELL_CAUSES,
   arrowThroughTitle,
@@ -65,6 +65,7 @@ import {BIG_WORD_FRAMES, computeDiagramState, messageHops, type DiagramStateOpti
 import {playScene, type ScenePlay} from './scenes/play';
 import {layoutRing} from './scenes/ring/layout';
 import {shortSchedule} from './scenes/schedule';
+import {sceneFade} from './scenes/transition';
 import {layoutSequence, orderMessages, pillWidth} from './scenes/sequence/layout';
 import type {Tempo} from './templates';
 import {HEADER, STAGE, STAGE_WITH_CAST, TYPE, type Rect} from './theme';
@@ -1012,7 +1013,7 @@ export function lintIssues(storyboard: AnyStoryboard, options: LintOptions = {})
   if (storyboard.schemaVersion === 2) {
     videos.forEach((video) => lintCaseNotes(video, stage, add));
     videos.forEach((video) => lintBigWords(video, stage, add));
-    videos.forEach((video) => lintCameras(video, stage, add));
+    videos.forEach((video) => lintCameras(video, stage, options.tempo, add));
     videos.forEach((video) => lintMoves(video, stage, options.tempo, add));
   }
 
@@ -1181,59 +1182,114 @@ const HELD_LEAST = FPS / 2;
 
 /**
  * The camera of a 3-minute Short ("style 2"), by playing each diagram with its zooms in the view they are drawn in: a
- * zoom at the start of a carried picture would double it, what is named has to fit at the scale asked, zooms keep apart
- * and few, and what a later step names is in view.
+ * zoom at the start of a carried picture would double it, what is named has to fit at the scale asked and be on the
+ * board, zooms keep apart and few, what a later step names is in view and no bubble or note by a box is cut off.
  */
-function lintCameras(video: RenderProps, stage: Rect, add: Add): void {
+function lintCameras(video: RenderProps, stage: Rect, tempo: Tempo | undefined, add: Add): void {
   const zoomed = (visual: AnyResolvedVisual): visual is ResolvedDiagram => visual.type === 'diagram' && visual.steps.some((step) => step.do === 'zoom');
   if (!video.scenes.some((scene) => zoomed(scene.visual))) return;
   const {runs, ceilings} = shortSchedule(video, stage);
   video.scenes.forEach((scene, index) => {
     if (!zoomed(scene.visual)) return;
-    const {visual, early} = playScene(scene.visual, scene.durationInFrames, {isFirst: index === 0, isLast: index === video.scenes.length - 1, carried: runs[index]!.carried});
+    const {visual, early, entranceLead, sceneFrames} = playScene(scene.visual, scene.durationInFrames, {isFirst: index === 0, isLast: index === video.scenes.length - 1, carried: runs[index]!.carried});
     const layout = layoutDiagram(visual, stage);
     const bounds = cameraBounds(scene.durationInFrames, early, ceilings?.[index]);
-    const plan = cameraPlan(visual, layout, stage, bounds)!;
-    const window = cameraWindow(stage, ceilings?.[index]);
+    const options: DiagramStateOptions = {entranceLead, sceneFrames, hopLength: hopLengths(visual, layout), ...(tempo ? {tempo} : {})};
+    const plan = cameraPlan(visual, layout, stage, bounds, options)!;
+    const {window} = plan;
     const at = (step: ResolvedDiagram['steps'][number]): string => `scenes[${index}].visual.steps[${listedAt(visual, step)}]`;
-    const zooms = visual.steps.flatMap((step) => (step.do === 'zoom' ? [step] : [])).sort((a, b) => a.frame - b.frame);
-    zooms.forEach((zoom, k) => {
+    plan.zooms.forEach(({step: zoom, focus}, k) => {
       if (early > 0 && zoom.frame <= 0 && zoom.ids.length > 0) {
         add('error', at(zoom), 'a zoom cued as the scene starts would double every box while the picture carries on from the scene before: cue it on a word.');
       }
-      const before = zooms[k - 1];
+      const before = plan.zooms[k - 1]?.step;
       if (before && zoom.frame - before.frame < ZOOMS_APART) {
         add('warning', at(zoom), `this zoom comes less than ${ZOOMS_APART / FPS} s after the one before it: give each framing time to be seen.`);
       }
-      const focus = focusOf(zoom.ids, layout);
       if (!focus) return;
       const fit = fitScale(focus, window);
+      // A zoom that takes in what is said by a box it names has less room for the rest.
+      const alone = focusOf(zoom.ids, layout)!;
+      const what = focus.width > alone.width + 1 || focus.height > alone.height + 1 ? 'what this zoom names, with what is said by it,' : 'what this zoom names';
       if (zoom.scale !== undefined && zoom.scale > fit + 0.005) {
-        add('warning', at(zoom), `what this zoom names does not fit at ${zoom.scale}x: it is shown at ${Math.max(1, fit).toFixed(2)}x. Name fewer things, or leave out "scale".`);
+        add('warning', at(zoom), `${what} does not fit at ${zoom.scale}x: it is shown at ${Math.max(1, fit).toFixed(2)}x. Name fewer things, or leave out "scale".`);
       } else if (fit <= 1.001) {
-        add('warning', at(zoom), 'what this zoom names fills the board, so the camera does not move: name fewer things.');
+        add('warning', at(zoom), `${what} fills the board, so the camera does not move: name fewer things.`);
+      }
+      // A push in on what is not there yet shows blank board: one thing it names is there within a second of its hold.
+      const from = zoom.frame <= 0 && bounds.from <= 0 ? 0 : Math.max(bounds.from, zoom.frame - CAMERA.lead) + CAMERA.frames;
+      const ids = zoom.ids.flatMap((ref) => ref.split('>'));
+      const thereAt = (frame: number): boolean => {
+        const {nodes, groups} = computeDiagramState(visual, frame, options);
+        return ids.some((id) => ((nodes.find((node) => node.id === id) ?? groups.find((group) => group.id === id))?.appear ?? 0) >= 0.5);
+      };
+      if (!Array.from({length: FPS}, (_, i) => from + i).some(thereAt)) {
+        add('warning', at(zoom), 'what this zoom names is not on the board yet, so it pushes in on blank board: zoom to it once it is shown or dropped.');
       }
       // The camera is back at the whole picture by the end of the scene: a zoom too close to it is hardly seen.
       if (zoom.frame > 0 && Math.max(bounds.from, zoom.frame - CAMERA.lead) + CAMERA.frames + HELD_LEAST > bounds.end - CAMERA.frames) {
         add('warning', at(zoom), 'this zoom comes as the scene ends and is hardly seen: cue it on an earlier word.');
       }
     });
-    const named = zooms.filter((zoom) => zoom.ids.length > 0);
-    if (named.length > MOST_ZOOMS) add('warning', at(named[MOST_ZOOMS]!), `more than ${MOST_ZOOMS} zooms in one scene: keep the camera for what matters.`);
+    const named = plan.zooms.filter(({step}) => step.ids.length > 0);
+    if (named.length > MOST_ZOOMS) add('warning', at(named[MOST_ZOOMS]!.step), `more than ${MOST_ZOOMS} zooms in one scene: keep the camera for what matters.`);
+    // What stands by a box is cut where a zoom held while it is up leaves it out of the window.
+    const cut = new Set<ResolvedDiagram['steps'][number]>();
+    const moving = (frame: number): boolean => plan.moves.some((move) => frame >= move.at && frame < move.at + CAMERA.frames);
+    for (const note of notesBy(visual, layout, stage)) {
+      // What of it is below the header: a note that reaches into the header is said so elsewhere.
+      const top = Math.max(note.box.cy - note.box.h / 2, HEADER_BOTTOM);
+      const foot = note.box.cy + note.box.h / 2;
+      const below: Box = {cx: note.box.cx, cy: (top + foot) / 2, w: note.box.w, h: foot - top};
+      let hidden = 0;
+      for (let frame = Math.max(note.start, bounds.from); frame < note.end && hidden < SAID_HELD; frame++) {
+        if (moving(frame)) continue;
+        const shot = cameraAt(plan, frame, true);
+        if (shot.scale > 1.001 && !whollyIn(seenBox(shot, below), window)) hidden++;
+      }
+      if (hidden < SAID_HELD) continue;
+      cut.add(note.step);
+      add('warning', at(note.step), `the ${note.step.do === 'note' && note.step.bubble !== undefined ? 'speech bubble' : 'note'} by "${note.near}" is cut off by the zoom: name "${note.near}" in the zoom, or zoom out before it comes.`);
+    }
     // What a step names while the camera is pushed in elsewhere is out of the frame.
     for (const step of visual.steps) {
-      if (step.do === 'zoom' || step.do === 'hide' || step.do === 'dim' || step.do === 'clear' || step.frame < early) continue;
+      if (step.do === 'zoom' || step.do === 'hide' || step.do === 'dim' || step.do === 'clear' || step.frame < early || cut.has(step)) continue;
       const shot = cameraAt(plan, step.frame + CAMERA.lead, true);
       if (shot.scale <= 1.001) continue;
-      const out = [...new Set(namedBy(step).filter((ref) => !ref.includes('>')))].filter((id) => {
+      const refs = [...new Set(namedBy(step))];
+      const boxes = refs.filter((id) => {
+        if (id.includes('>')) return false;
         const box = layout.boxes[id] ?? layout.groups.find((group) => group.id === id)?.box;
-        return box !== undefined && shownShare(plan, shot, box) < SEEN_ENOUGH;
+        return box !== undefined && shownShare(plan, shot, box) < SHOWN;
       });
+      // An arrow can run out of the frame with its ends in it, and a plug's end is its socket; one whose box is said
+      // already is not said again.
+      const arrows = refs.filter((ref) => ref.includes('>') && !ref.split('>').some((id) => boxes.includes(id)) && !arrowSeen(visual, layout, step, ref, shot, window));
+      const out = [...boxes, ...arrows];
       if (out.length > 0) {
         const which = out.map((id) => `"${id}"`).join(' and ');
         add('warning', at(step), `${which} ${out.length > 1 ? 'are' : 'is'} named here but out of the camera's frame: zoom out first, or zoom to what this names.`);
       }
     }
+  });
+}
+
+/** Whether a box of a shot is wholly inside the camera's window, to a px. */
+const whollyIn = (box: Box, window: Rect): boolean =>
+  box.cx - box.w / 2 >= window.x - 1 && box.cx + box.w / 2 <= window.x + window.width + 1 && box.cy - box.h / 2 >= window.y - 1 && box.cy + box.h / 2 <= window.y + window.height + 1;
+
+/** Whether the arrow a step names is in view: its middle and, for a plug, the end it goes into. */
+function arrowSeen(visual: ResolvedDiagram, layout: DiagramLayout, step: ResolvedDiagram['steps'][number], ref: string, shot: Shot, window: Rect): boolean {
+  const [from, to] = keyOf(visual.edges, ref).split('>') as [string, string];
+  const a = layout.boxes[from];
+  const b = layout.boxes[to];
+  if (!a || !b) return true;
+  const curve = route(a, b, layout.routeStyle);
+  const socket = ref.split('>')[1] === to ? curve.p1 : curve.p0;
+  const points: Point[] = [pointOn(curve, 0.5), ...(step.do === 'plug' ? [socket] : [])];
+  return points.every((point) => {
+    const seen = seenPoint(shot, point);
+    return seen.x >= window.x && seen.x <= window.x + window.width && seen.y >= window.y && seen.y <= window.y + window.height;
   });
 }
 
@@ -1244,12 +1300,29 @@ function lintCameras(video: RenderProps, stage: Rect, add: Add): void {
 function lintMoves(video: RenderProps, stage: Rect, tempo: Tempo | undefined, add: Add): void {
   const moving = (visual: AnyResolvedVisual): visual is ResolvedDiagram => visual.type === 'diagram' && visual.steps.some((step) => step.do === 'drop' || step.do === 'plug' || step.do === 'snap');
   if (!video.scenes.some((scene) => moving(scene.visual))) return;
-  const {runs} = shortSchedule(video, stage);
+  const {runs, opens} = shortSchedule(video, stage);
   video.scenes.forEach((scene, index) => {
     if (!moving(scene.visual)) return;
-    const {visual, entranceLead, sceneFrames} = playScene(scene.visual, scene.durationInFrames, {isFirst: index === 0, isLast: index === video.scenes.length - 1, carried: runs[index]!.carried});
+    const role = {isFirst: index === 0, isLast: index === video.scenes.length - 1, carried: runs[index]!.carried, continues: runs[index]!.continues, newPart: opens[index]!};
+    const {visual, entranceLead, sceneFrames} = playScene(scene.visual, scene.durationInFrames, role);
     const options: DiagramStateOptions = {entranceLead, sceneFrames, hopLength: hopLengths(visual, layoutDiagram(visual, stage)), ...(tempo ? {tempo} : {})};
     const at = (step: ResolvedDiagram['steps'][number]): string => `scenes[${index}].visual.steps[${listedAt(visual, step)}]`;
+    // A move cued as a new picture comes in can be over before the picture is seen. In a scene that carries the picture
+    // on, one cued as it starts is what the scene before showed.
+    for (const step of role.carried ? [] : visual.steps) {
+      if (step.do !== 'drop' && step.do !== 'plug') continue;
+      const {land} = moveFrames(step, step.do === 'drop' ? DROP.least : PLUG.least);
+      // A late cue is held clear of the fade out, so what hides it here is the fade in.
+      if (sceneFade(land, scene.durationInFrames, role, tempo?.change, tempo?.board).opacity >= 0.5) continue;
+      const which = step.ids.map((id) => `"${id}"`).join(' and ');
+      add(
+        'warning',
+        at(step),
+        step.do === 'drop'
+          ? `${which} drops as the scene starts, while its new picture is still fading in, so the drop is not seen: cue it on a word.`
+          : `the plug into ${which} is over while the new picture is still fading in, so it is not seen: cue it on a word.`,
+      );
+    }
     for (const step of visual.steps) {
       if (step.do === 'drop') {
         const {nodes} = computeDiagramState(visual, moveFrames(step, DROP.least).land, options);

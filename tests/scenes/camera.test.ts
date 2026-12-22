@@ -16,10 +16,11 @@ import {brandFor, loadConfig} from '../../src/pipeline/config';
 import {Short} from '../../src/video/Short';
 import {planBoard, boardAt} from '../../src/video/scenes/board';
 import {CAMERA, SHAKE, SOFT_EDGE, cameraAt, cameraBounds, cameraPlan, cameraWindow, fitScale, focusOf, framingAt, seenBox, type CameraBounds, type CameraPlan} from '../../src/video/scenes/diagram/camera';
-import {layoutDiagram, type DiagramLayout} from '../../src/video/scenes/diagram/layout';
+import {bubbleBox, layoutDiagram, noteBox, type DiagramLayout} from '../../src/video/scenes/diagram/layout';
 import {sendLandings} from '../../src/video/scenes/diagram/state';
 import {shortSchedule} from '../../src/video/scenes/schedule';
-import {CAST_COLUMN, CAST_LANE, CAST_SAFE_RIGHT, STAGE_WITH_CAST, applyTemplate, theme} from '../../src/video/theme';
+import {CARRY_FRAMES} from '../../src/video/scenes/transition';
+import {CAST_COLUMN, CAST_LANE, CAST_SAFE_RIGHT, HEADER, STAGE_WITH_CAST, applyTemplate, theme} from '../../src/video/theme';
 
 const clock = vi.hoisted(() => ({frame: 0}));
 vi.mock('remotion', async (importOriginal) => {
@@ -192,6 +193,83 @@ describe('the camera of a diagram', () => {
     }
     // A send without one lands without a jolt.
     expect(cameraPlan(visualOf([{do: 'send', path: ['you', 'chat'], frame: 10}]), layoutDiagram(visual, STAGE), STAGE, cameraBounds(300, 0))).toBeNull();
+  });
+});
+
+describe('the camera and what stands by a box', () => {
+  const bubble = (frame: number, near: string, text = 'Where is order 42?'): ResolvedDiagramStep => ({do: 'note', near, text, bubble: 'speech', frame});
+  const note = (frame: number, near: string, text: string): ResolvedDiagramStep => ({do: 'note', near, text, frame});
+
+  /** Whether a box of the picture is drawn whole in the camera's window at a frame, and inside what is clipped. */
+  const whole = (plan: CameraPlan, frame: number, box: {cx: number; cy: number; w: number; h: number}): void => {
+    const shot = cameraAt(plan, frame, true);
+    const seen = seenBox(shot, box);
+    const {window} = plan;
+    expect(seen.cy - seen.h / 2, `${frame}`).toBeGreaterThanOrEqual(window.y - 0.5);
+    expect(seen.cy + seen.h / 2, `${frame}`).toBeLessThanOrEqual(window.y + window.height + 0.5);
+    expect(seen.cx - seen.w / 2, `${frame}`).toBeGreaterThanOrEqual(window.x - 0.5);
+    expect(seen.cx + seen.w / 2, `${frame}`).toBeLessThanOrEqual(window.x + window.width + 0.5);
+    for (const [, y] of shot.clip!.slice(0, 1)) expect(seen.cy - seen.h / 2, `${frame}`).toBeGreaterThanOrEqual(y - 0.5);
+  };
+
+  it('frames a speech bubble by a box it zooms to, above the top row, whole', () => {
+    for (const ids of [['you'], ['you', 'chat']]) {
+      const visual = visualOf([bubble(60, 'you'), zoom(60, ids)]);
+      const {plan, layout} = planOf(visual, cameraBounds(300, 0));
+      const box = bubbleBox('Where is order 42?', layout.boxes.you!, STAGE);
+      // The bubble stands above the stage, up under the header.
+      expect(box.cy - box.h / 2).toBeLessThan(STAGE.y);
+      expect(cameraAt(plan, 100).scale).toBeGreaterThan(1);
+      for (let frame = 60 - CAMERA.lead + CAMERA.frames; frame < 60 + 84; frame++) whole(plan, frame, box);
+      // Nothing is shown above the header.
+      expect(plan.window.y).toBeGreaterThanOrEqual(HEADER.y + HEADER.height - 3);
+    }
+  });
+
+  it('frames a bubble said later in the hold, and a plain note, as the zoom moves in', () => {
+    const long = 'asks the shop where order 42 is';
+    const visual = visualOf([zoom(30, ['server']), bubble(90, 'server'), note(190, 'server', long), zoom(230, [])]);
+    const {plan, layout} = planOf(visual, cameraBounds(400, 0));
+    const said = bubbleBox('Where is order 42?', layout.boxes.server!, STAGE);
+    const written = noteBox(long, layout.boxes.server!, STAGE);
+    // Wider than a push-in on the server alone would show.
+    expect(written.w).toBeGreaterThan(STAGE.width / CAMERA.most);
+    for (let frame = 37; frame < 230 - CAMERA.lead; frame++) {
+      expect(cameraAt(plan, frame), `${frame}`).toEqual(cameraAt(plan, 37));
+      whole(plan, frame, said);
+      whole(plan, frame, written);
+    }
+  });
+
+  it('frames the picture as before when nothing stands by what it zooms to', () => {
+    // The bubble is by a box of the bottom row and the zoom is on the top one: the framing is the top box's alone.
+    const plain = planOf(visualOf([zoom(60, ['you'])]), cameraBounds(300, 0)).plan;
+    const beside = planOf(visualOf([zoom(60, ['you']), bubble(200, 'db'), zoom(150, ['db'])]), cameraBounds(300, 0)).plan;
+    expect(framingAt(beside, 100)).toEqual(framingAt(plain, 100));
+    // A note long gone when the zoom comes takes no room in it.
+    const gone = planOf(visualOf([bubble(0, 'you'), zoom(200, ['you'])]), cameraBounds(400, 0)).plan;
+    expect(framingAt(gone, 250)).toEqual(framingAt(planOf(visualOf([zoom(200, ['you'])]), cameraBounds(400, 0)).plan, 250));
+    expect(gone.window).toEqual(plain.window);
+  });
+
+  it('shakes only while the scene is whole: never as it dissolves in or out', () => {
+    // Carried: played 150 frames early, dissolving in over the scene before until 158, its end at frame 349.
+    const bounds = cameraBounds(200, 150);
+    const jolted = planOf(
+      visualOf([
+        // In place from before: the scene before showed it.
+        {do: 'fail', ids: ['chat'], frame: 0, shake: true},
+        {do: 'fail', ids: ['db'], frame: 152, shake: true},
+        {do: 'stamp', id: 'files', stamp: 'fail', frame: 346, shake: true},
+      ]),
+      bounds,
+    ).plan;
+    expect(jolted.jolts).toEqual([150 + CARRY_FRAMES, 346]);
+    for (let frame = 0; frame < 150 + CARRY_FRAMES; frame++) expect(cameraAt(jolted, frame), `${frame}`).toMatchObject({x: 0, y: 0});
+    expect(Math.abs(cameraAt(jolted, 150 + CARRY_FRAMES).x)).toBe(SHAKE.reach);
+    expect(Math.abs(cameraAt(jolted, 347).x)).toBeGreaterThan(1);
+    // Past its last frame it dissolves into the next scene, which stands still.
+    for (let frame = 350; frame < 370; frame++) expect(cameraAt(jolted, frame), `${frame}`).toMatchObject({x: 0, y: 0});
   });
 });
 

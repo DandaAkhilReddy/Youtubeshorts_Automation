@@ -18,7 +18,7 @@ import {ARROW_HEAD, bubbleBox, bubbleTail, layoutDiagram, noteBox} from '../../s
 import {HEAD_REACH, headInk, headStrokeEnds, inkDistance} from '../../src/video/scenes/diagram/overlaps';
 import {computeDiagramState} from '../../src/video/scenes/diagram/state';
 import {TEMPLATES} from '../../src/video/templates';
-import {HEADER, STAGE, STAGE_WITH_CAPTIONS, STAGE_WITH_CAST, applyTemplate, stageFor} from '../../src/video/theme';
+import {HEADER, STAGE, STAGE_WITH_CAPTIONS, STAGE_WITH_CAST, applyTemplate, stageFor, tempoOf} from '../../src/video/theme';
 
 type Visual = Storyboard['scenes'][number]['visual'];
 
@@ -1761,6 +1761,44 @@ describe('lintStoryboard: the camera ("style 2")', () => {
   it('says when a later step names what the camera has left out of frame', () => {
     expect(saidOf(withSteps(1, [zoom('@10%', ['db'])]), /out of the camera/)).toContainEqual(expect.stringMatching(/^warning .*"customer" is named here/));
   });
+
+  it('says so of an arrow too: a snap or a highlight of one out of frame, and a plug whose socket is', () => {
+    const snap = saidOf(withSteps(1, [zoom('@80%', ['db']), {at: '@90%', do: 'snap', ids: ['customer>you']}]), /out of the camera/);
+    expect(snap).toEqual([expect.stringMatching(/^warning scenes\[1\]\.visual\.steps\[\d+\]: "customer>you" is named here but out of the camera's frame/)]);
+    expect(saidOf(withSteps(1, [zoom('@80%', ['db']), {at: '@90%', do: 'highlight', ids: ['you>customer']}]), /out of the camera/)).toEqual([expect.stringMatching(/"you>customer" is named here/)]);
+    // The arrow in the frame is no matter, and an arrow with an end already said to be out of frame is not said twice.
+    expect(saidOf(withSteps(1, [zoom('@80%', ['db', 'chat']), {at: '@90%', do: 'highlight', ids: ['chat>db']}]), /out of the camera/)).toEqual([]);
+    expect(saidOf(withSteps(1, [zoom('@80%', ['db']), {at: '@90%', do: 'send', path: ['customer', 'you']}]), /out of the camera/)).toEqual([
+      expect.stringMatching(/: "customer" and "you" are named here/),
+    ]);
+  });
+
+  it('says when a zoom names only what is not on the board yet: it pushes in on blank board', () => {
+    // The files are never brought onto this scene's board; the customer comes on only later, on "customer".
+    for (const ids of [['files'], ['customer'], ['files', 'github']]) {
+      expect(saidOf(withSteps(1, [zoom('@start', [])]), /blank board/)).toEqual([]);
+      expect(saidOf(withSteps(1, [zoom('@10%', ids)]), /blank board/), ids.join()).toEqual([
+        expect.stringMatching(/^warning scenes\[1\]\.visual\.steps\[\d+\]: what this zoom names is not on the board yet/),
+      ]);
+    }
+    // One box there, or one that comes within the second (on the same word, say), is enough.
+    expect(saidOf(withSteps(1, [zoom('@10%', ['files', 'db'])]), /blank board/)).toEqual([]);
+    expect(saidOf(withSteps(1, [zoom('customer', ['customer'])]), /blank board/)).toEqual([]);
+  });
+
+  it('says when a speech bubble or a note by a box is cut off by a zoom that is on as it is said', () => {
+    const said = (near: string, bubble: boolean): unknown => ({at: 'where', do: 'note', near, text: 'Where is order 42?', ...(bubble ? {bubble: 'speech'} : {})});
+    // The zoom is on the database while the customer, out of its frame, speaks.
+    expect(saidOf(withSteps(1, [zoom('@10%', ['db']), said('customer', true)]), /cut off/)).toEqual([
+      expect.stringMatching(/^warning scenes\[1\]\.visual\.steps\[\d+\]: the speech bubble by "customer" is cut off by the zoom/),
+    ]);
+    expect(saidOf(withSteps(1, [zoom('@10%', ['db']), said('customer', false)]), /cut off/)).toEqual([expect.stringMatching(/^warning .*: the note by "customer" is cut off/)]);
+    // A zoom on the speaker takes the bubble into its frame, above the top row as it is.
+    expect(saidOf(withSteps(1, [zoom('where', ['customer', 'you', 'chat']), said('customer', true)]), /cut off|out of the camera/)).toEqual([]);
+    expect(saidOf(withSteps(1, [zoom('where', ['customer']), said('customer', true)]), /cut off/)).toEqual([]);
+    // Zoomed back out before it is said, nothing is cut off.
+    expect(saidOf(withSteps(1, [zoom('@10%', ['db']), zoom('customer', []), said('customer', true)]), /cut off/)).toEqual([]);
+  });
 });
 
 describe('lintStoryboard: the moves ("style 2")', () => {
@@ -1776,6 +1814,26 @@ describe('lintStoryboard: the moves ("style 2")', () => {
     // Cued late in its scene, after every message across it; one restated as the next scene starts is in place.
     expect(saidOf(withSteps(2, [move('@95%', 'snap', ['chat>db'])]), MOVE_SAID)).toEqual([]);
     expect(saidOf(withSteps(2, [move('@start', 'snap', ['you>chat'])]), /not drawn/)).toEqual([]);
+  });
+
+  it('says when a drop or a plug cued as a new picture comes in is over before the picture is seen', () => {
+    const drawn = (board: StoryboardV2): string[] => {
+      const validated = validateStoryboard(board, {format: 'short3'});
+      if (!validated.ok) return validated.issues.map((issue) => issue.message);
+      return lintStoryboard(validated.storyboard, {stage: STAGE_WITH_CAST, tempo: tempoOf(TEMPLATES.sketch, 'short3')})
+        .filter((issue) => /not seen/.test(issue.message))
+        .map((issue) => `${issue.level} ${issue.path}: ${issue.message}`);
+    };
+    // The fifth scene, the pile-up, draws a new picture: it fades in after the drop and the plug are over.
+    expect(drawn(withSteps(4, [move('@start', 'drop', ['helper'])]))).toEqual([
+      expect.stringMatching(/^warning scenes\[4\]\.visual\.steps\[\d+\]: "helper" drops as the scene starts, while its new picture is still fading in, so the drop is not seen/),
+    ]);
+    expect(drawn(withSteps(4, [move('@start', 'plug', ['helper>github'])]))).toEqual([expect.stringMatching(/^warning .*the plug into "helper>github" .* not seen/)]);
+    // Cued on a word, it is seen; so is one in the first scene, which is there from its first frame, and one in a
+    // scene that carries the picture on.
+    expect(drawn(withSteps(4, [move('helper', 'drop', ['helper']), move('@80%', 'plug', ['helper>github'])]))).toEqual([]);
+    expect(drawn(withSteps(0, [move('@start', 'drop', ['files'])]))).toEqual([]);
+    expect(drawn(withSteps(5, [move('@start', 'plug', ['chat>db'])]))).toEqual([]);
   });
 
   it('warns of a drop with nothing to drop, of a snap of an arrow not drawn yet, and of a message over a snapped arrow', () => {

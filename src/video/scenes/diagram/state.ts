@@ -6,7 +6,7 @@
  * pure function of its arguments, which is what makes renders deterministic and
  * lets any frame be drawn without having drawn the ones before it.
  */
-import {keyOf, namedBy, withEnds} from '../../../core/build';
+import {isBigWord, keyOf, namedBy, withEnds} from '../../../core/build';
 import {countFigure, type BubbleWord, type Counting, type Reading, type ResolvedDiagram} from '../../../core/resolve';
 import {HARDWARE_KINDS, type Cargo, type ColorName, type Medium, type NodeArt, type NodeKind, type StampType} from '../../../core/storyboard';
 import {bell, clamp01, cssEase, easeIn, easeInOut, easeOut, pop, popAt, ramp, shake, swell} from '../../kit/anim';
@@ -403,6 +403,31 @@ function messageTiming(visual: ResolvedDiagram, options: DiagramStateOptions): M
   return {burstGapOf, wayOf, failEvents, isDownAt};
 }
 
+type NoteStep = Extract<ResolvedDiagram['steps'][number], {do: 'note'}>;
+
+/** The words a speech bubble (style 2) says as the voice comes to them; undefined for a note that is not one. */
+const bubbleWords = (step: NoteStep): BubbleWord[] | undefined =>
+  !isBigWord(step) && step.near !== undefined && step.bubble !== undefined ? (step.words ?? step.text.split(' ').map((text) => ({text, after: 0}))) : undefined;
+
+/** How long a note stays up: a speech bubble until its words have been read. */
+const noteFrames = (words: BubbleWord[] | undefined): number => (words ? Math.max(NOTE_FRAMES, ...words.map((word) => word.after + BUBBLE_HOLD)) : NOTE_FRAMES);
+
+/**
+ * When each note by a box is up, as `computeDiagramState` draws it: from its step until it has been read, or until a
+ * note or a `clear` listed after it takes it off. The camera makes room for the ones its zooms hold, and the lint looks
+ * for the ones a zoom cuts.
+ */
+export function nearNoteSpans(steps: ResolvedDiagram['steps']): Array<{step: NoteStep; start: number; end: number}> {
+  const spans: Array<{step: NoteStep; start: number; end: number}> = [];
+  for (const step of steps) {
+    // A big word has a place of its own: it takes off no note, and a `clear` takes notes off with everything else.
+    if (step.do !== 'clear' && (step.do !== 'note' || isBigWord(step))) continue;
+    for (const span of spans) span.end = Math.min(span.end, step.frame);
+    if (step.do === 'note') spans.push({step, start: step.frame, end: step.frame + noteFrames(bubbleWords(step))});
+  }
+  return spans.filter((span) => span.step.near !== undefined && span.end > span.start);
+}
+
 export function computeDiagramState(visual: ResolvedDiagram, frame: number, options: DiagramStateOptions = {}): DiagramState {
   const lead = options.entranceLead ?? 0;
   const tempo = options.tempo ?? STEADY_TEMPO;
@@ -755,8 +780,8 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
         const big = 'big' in s && s.big === true;
         for (const note of notes) if ((note.big === true) === big) note.end = Math.min(note.end, s.frame);
         // A speech bubble says its words as the voice does, and stays until they have been read.
-        const words = !big && s.near !== undefined && s.bubble !== undefined ? (s.words ?? s.text.split(' ').map((text) => ({text, after: 0}))) : undefined;
-        const stays = words ? Math.max(NOTE_FRAMES, ...words.map((word) => word.after + BUBBLE_HOLD)) : NOTE_FRAMES;
+        const words = bubbleWords(s);
+        const stays = noteFrames(words);
         notes.push(
           big
             ? {key: `note-${stepIndex}`, text: s.text, color: hex(s.color, theme.text), near: undefined, start: s.frame, end: s.frame + BIG_WORD_FRAMES.hold, big: true}
@@ -915,18 +940,28 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     };
     const plug = latest(moves.plugs);
     const snap = latest(moves.snaps);
-    const under = plug !== undefined && drawAt(edge, key, plug.start - 1) > 0.001;
+    // A plug into an arrow that is still snapped as it sets off grows it in anew, as into one that was not there.
+    const intoBreak =
+      plug !== undefined &&
+      snap !== undefined &&
+      plug.index > snap.index &&
+      plug.start > snap.start &&
+      !moves.clears.some((each) => each.index > snap.index && each.frame >= snap.start && each.frame <= plug.start) &&
+      !moves.plugs.some((each) => each.key === key && each.index > snap.index && each.index < plug.index && each.land <= plug.start);
+    const under = plug !== undefined && !intoBreak && drawAt(edge, key, plug.start - 1) > 0.001;
     const plugged = plug ? plugState(frame, plug, plug.reverse, under) : null;
     const solid = plug !== undefined && frame >= plug.land;
-    // A later plug that has landed mends a snap at once; a `clear` after it mends it as its halves come back.
-    const mended = snap !== undefined && moves.plugs.some((each) => each.key === key && each.index > snap.index && each.land <= frame);
+    // A later plug mends a snap as it sets off, once the halves have sprung apart, and by the time it lands; a `clear`
+    // after the snap mends it as its halves come back.
+    const mended = snap !== undefined && moves.plugs.some((each) => each.key === key && each.index > snap.index && frame >= Math.min(each.land, Math.max(each.start, snap.land + SNAP.recoil)));
     const cleared = snap ? moves.clears.find((each) => each.index > snap.index && each.frame >= snap.start && each.frame <= frame) : undefined;
     const broken = snap && !mended ? breakState(frame, snap, cleared?.frame) : null;
     let spark: EdgeState['spark'];
     if (plug && frame >= plug.land && frame < plug.land + PLUG.spark) spark = {at: plug.reverse ? 0 : 1, t: (frame - plug.land) / PLUG.spark, color: COLOR_HEX.amber};
     if (broken && frame >= snap!.land && frame < snap!.land + SNAP.spark) spark = {at: 0.5, t: (frame - snap!.land) / SNAP.spark, color: theme.fail};
     return {
-      draw: solid ? 1 : plugged && !under ? plugged.grown : draw,
+      // While the halves of a break still show, they are the whole arrow: the plug's line takes over as they go.
+      draw: solid ? 1 : plugged && !under && !(intoBreak && broken) ? plugged.grown : draw,
       solid,
       ...(plugged ? {plug: plugged} : {}),
       ...(broken ? {broken} : {}),
