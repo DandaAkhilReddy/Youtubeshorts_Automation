@@ -147,6 +147,22 @@ describe('handovers', () => {
     expect(turning(badged, from, 0.2).badge?.text).toBe('done');
   });
 
+  it('leaves to fade a box the corner under the player buttons cut from the old picture while the header was up', () => {
+    const first = picture({steps: [{frame: 30, do: 'zoom', ids: ['users', 'db'], scale: 1.1}]});
+    const run = [
+      {visual: first, from: 0, durationInFrames: 120},
+      {visual: shop, from: 120, durationInFrames: 150},
+    ];
+    const db = layoutDiagram(first, STAGE).boxes['db']!;
+    const handedWith = (column?: {until: number; x: number; y: number}) => Object.keys(handovers(run, runsOf(run as never), STAGE, BOARD_TEMPO, undefined, column)[1]!.in!);
+    expect(handedWith()).toEqual(['users', 'db']);
+    // A corner from the middle of the database down and right.
+    const corner = {x: db.cx, y: db.cy};
+    expect(handedWith({...corner, until: Infinity})).toEqual(['users']);
+    // Once the header has gone, on the video's clock, there is no corner to keep out of.
+    expect(handedWith({...corner, until: 100})).toEqual(['users', 'db']);
+  });
+
   it('leaves to fade a box whose words changed, one not yet shown, and one the old scene took off', () => {
     const renamed = picture({...shop, nodes: shop.nodes.map((node) => (node.id === 'db' ? {...node, label: 'Shop DB'} : node))});
     expect(Object.keys(handedOf(renamed)[1]!.in!)).toEqual(['users']);

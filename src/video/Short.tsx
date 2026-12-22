@@ -154,10 +154,15 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
   // While the header of a board drawn scaled with its cast is up, a picture the camera has zoomed keeps out of the
   // corner under the player's button column (diagram/camera.ts).
   const headerUp = scaled && lane && parts.cast ? (headerExitFor(props.scenes, true, theme.tempo) ?? {from: Infinity, frames: 0}) : null;
+  // Until when the header is up, on the video's clock.
+  const headerEnd = headerUp ? headerUp.from + headerUp.frames : undefined;
   // A box acts on the video's clock, and goes on doing in a scene what it started in the scene whose picture it carries on.
   const acting = useMemo(() => sceneActing(props.scenes, runs, stage, theme.tempo), [props.scenes, runs, stage]);
   // Style 2: the boxes two pictures that dissolve into each other share are handed from one to the other.
-  const handed = useMemo(() => handovers(props.scenes, runs, stage, theme.tempo, ceilings), [props.scenes, runs, stage, ceilings]);
+  const handed = useMemo(
+    () => handovers(props.scenes, runs, stage, theme.tempo, ceilings, headerEnd === undefined ? undefined : {...CAST_COLUMN, until: headerEnd}),
+    [props.scenes, runs, stage, ceilings, headerEnd],
+  );
   // A 59-second Short ends on the channel's end card. A format without one ends on its closing subscribe animation.
   const format = formatFor(props.format);
 
@@ -180,7 +185,7 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
                 accent={accent}
                 {...coveredFrom(covers, scene.from, scene.durationInFrames)}
                 {...(ceilings?.[index] === undefined ? {} : {ceiling: ceilings[index]})}
-                {...(headerUp ? {column: {...CAST_COLUMN, until: headerUp.from + headerUp.frames - scene.from}} : {})}
+                {...(headerEnd === undefined ? {} : {column: {...CAST_COLUMN, until: headerEnd - scene.from}})}
                 {...(opens[index] ? {newPart: true} : {})}
                 {...runs[index]!}
                 handover={handed[index]!}

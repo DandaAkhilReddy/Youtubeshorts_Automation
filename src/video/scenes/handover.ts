@@ -16,7 +16,7 @@ import {lerp} from '../kit/anim';
 import type {Box, Point} from '../kit/geometry';
 import type {Tempo} from '../templates';
 import type {Rect} from '../theme';
-import {cameraAlpha, cameraAt, cameraBounds, cameraPlan, reachOf} from './diagram/camera';
+import {cameraAlpha, cameraAt, cameraBounds, cameraPlan, reachOf, type CameraBounds} from './diagram/camera';
 import {MAX_DATA_ROWS, hopLengths, layoutDiagram} from './diagram/layout';
 import {computeDiagramState, type MarkState, type NodeState} from './diagram/state';
 import {playScene} from './play';
@@ -127,11 +127,24 @@ export function turning(node: NodeState, from: HandedBox, t: number): NodeState 
 
 /**
  * For each scene, in order, what it takes over and hands on. `runs` says which scenes dissolve over the one before
- * (runs.ts); `ceilings` is the highest the camera of each may show its picture (schedule.ts).
+ * (runs.ts); `ceilings` is the highest the camera of each may show its picture (schedule.ts), and `column` the corner a
+ * zoomed picture keeps out of while the header is up (Short.tsx), its `until` on the video's clock.
  */
-export function handovers(scenes: readonly Played[], runs: readonly SceneRun[], stage: Rect, tempo: Tempo, ceilings?: ReadonlyArray<number | undefined>): Handover[] {
+export function handovers(
+  scenes: readonly Played[],
+  runs: readonly SceneRun[],
+  stage: Rect,
+  tempo: Tempo,
+  ceilings?: ReadonlyArray<number | undefined>,
+  column?: CameraBounds['column'],
+): Handover[] {
   const out: Handover[] = scenes.map(() => ({}));
   const last = scenes.length - 1;
+  /** The camera's bounds for a scene, in the frames of the visual it draws, as `SceneVisual` gives them to it. */
+  const boundsOf = (scene: Played, early: number, ceiling: number | undefined, hold: boolean): CameraBounds => ({
+    ...cameraBounds(scene.durationInFrames, early, ceiling, hold),
+    ...(column ? {column: {...column, until: column.until - (scene.from ?? 0) + early}} : {}),
+  });
   for (let index = 1; index < scenes.length; index++) {
     const run = runs[index]!;
     const before = scenes[index - 1]!;
@@ -151,10 +164,10 @@ export function handovers(scenes: readonly Played[], runs: readonly SceneRun[], 
     const from = taken.early + (run.wait ?? 0);
     const stood = computeDiagramState(left.visual, end, options);
     const starts = computeDiagramState(taken.visual, from, takenOptions);
-    const camera = cameraPlan(left.visual, layoutOf, stage, cameraBounds(before.durationInFrames, left.early, ceilings?.[index - 1], true), options);
+    const camera = cameraPlan(left.visual, layoutOf, stage, boundsOf(before, left.early, ceilings?.[index - 1], true), options);
     const shot = camera ? cameraAt(camera, end, true) : null;
     const view = shot && shot.scale > 1.001 ? {scale: shot.scale, x: shot.x, y: shot.y} : undefined;
-    const next = cameraPlan(taken.visual, nextLayout, stage, cameraBounds(scene.durationInFrames, taken.early, ceilings?.[index], run.dissolveOut === true), takenOptions);
+    const next = cameraPlan(taken.visual, nextLayout, stage, boundsOf(scene, taken.early, ceilings?.[index], run.dissolveOut === true), takenOptions);
     const big = Math.max(0, ...stood.notes.map((note) => (note.big ? note.appear : 0)));
     // The rows the old picture's boxes were set alike with, as `SceneVisual` hands them to it.
     const setAlike = runs[index - 1]!.alike.rows;
