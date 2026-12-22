@@ -16,6 +16,8 @@
  * its author, and treat what it returns like validator issues.
  */
 import {DEFAULT_BRAND} from '../core/brand';
+import {isBigWord} from '../core/build';
+import {FPS} from '../core/constants';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
 import {
   resolveStoryboard,
@@ -35,13 +37,14 @@ import type {AnyStoryboard, SequenceVisual} from '../core/storyboard';
 import {estimateTiming, type PacingOf, type VoiceTiming} from '../core/timing';
 import type {Issue} from '../core/validate';
 import {CASE_FRAMES, CLEAR, QUESTION_SIZE, RX_LINE_SIZE, caseDimAt, caseNoteAt, casePlan, caseZoomAt, paperReach, sceneBottom, sceneTop, stripNotesFrom, stripsWritten, zoomedY} from './chrome/caseNote';
+import {subscribeBox} from './chrome/Subscribe';
 import {BADGE, CARD, badgeBox, canBreak, cardIconSize, fitCardText, markShown, sharedLabelSize} from './kit/card';
 import {route, type Box, type Curve} from './kit/geometry';
 import {textWidth} from './kit/text';
 import {CARDS, CARDS_LEAST, layoutCards} from './scenes/cards/layout';
 import {NEAR_ENOUGH, sameBox, sameIcons, samePicture, sameTextSize} from './scenes/carry';
 import {CODE, layoutCode} from './scenes/code/layout';
-import {dataRowBox, edgeLabelBox, groupTitleBox, groupTitleWidth, layoutDiagram, nodeTexts, noteBox, storedRoom, type DiagramLayout} from './scenes/diagram/layout';
+import {BIG_WORD, bigWordPlace, dataRowBox, edgeLabelBox, groupTitleBox, groupTitleWidth, layoutDiagram, nodeTexts, noteBox, storedRoom, type DiagramLayout} from './scenes/diagram/layout';
 import {
   SWELL_CAUSES,
   arrowThroughTitle,
@@ -56,9 +59,10 @@ import {
   type SwellCause,
 } from './scenes/diagram/overlaps';
 import {layoutLog} from './scenes/log/layout';
-import {computeDiagramState, type MarkType} from './scenes/diagram/state';
+import {BIG_WORD_FRAMES, computeDiagramState, type MarkType} from './scenes/diagram/state';
 import {playScene, type ScenePlay} from './scenes/play';
 import {layoutRing} from './scenes/ring/layout';
+import {shortSchedule} from './scenes/schedule';
 import {layoutSequence, orderMessages, pillWidth} from './scenes/sequence/layout';
 import type {Tempo} from './templates';
 import {HEADER, STAGE, STAGE_WITH_CAST, TYPE, type Rect} from './theme';
@@ -979,8 +983,12 @@ export function lintIssues(storyboard: AnyStoryboard, options: LintOptions = {})
     }
   });
 
-  // A 3-minute Short writes its case on a note at the top of the stage, and the picture steps back under it.
-  if (storyboard.schemaVersion === 2) videos.forEach((video) => lintCaseNotes(video, stage, add));
+  // A 3-minute Short writes its case on a note at the top of the stage, and the picture steps back under it. Its big
+  // words are written over the middle of the stage, each on its own.
+  if (storyboard.schemaVersion === 2) {
+    videos.forEach((video) => lintCaseNotes(video, stage, add));
+    videos.forEach((video) => lintBigWords(video, stage, add));
+  }
 
   // A scene that declares what the scene before it shows is meant to continue its picture. When
   // it does not, the stage empties and fills again for no reason the author can see.
@@ -1036,7 +1044,7 @@ function lintCaseNotes(video: RenderProps, stage: Rect, add: Add): void {
   const notePath = (frame: number, text: string): string => {
     const index = sceneOf(frame);
     const visual = video.scenes[index]?.visual;
-    const step = visual?.type === 'diagram' ? visual.steps.find((each) => each.do === 'note' && each.near === undefined && each.text === text) : undefined;
+    const step = visual?.type === 'diagram' ? visual.steps.find((each) => each.do === 'note' && each.near === undefined && !isBigWord(each) && each.text === text) : undefined;
     return step ? `scenes[${index}].visual.steps[${step.listed ?? 0}]` : `scenes[${index}].visual`;
   };
   for (const planned of plan.notes) {
@@ -1089,6 +1097,52 @@ function lintCaseNotes(video: RenderProps, stage: Rect, add: Add): void {
       );
     }
   }
+}
+
+/** How close two big words may come: nearer than this each is lost in the other. */
+const BIG_WORDS_APART = 5 * FPS;
+
+/**
+ * The big words of a 3-minute Short ("style 2"): each has to fit the middle of the stage at the size of a big word, two
+ * of them keep 5 s apart, and none stands under the case note at the top of the stage, or with the subscribe animation.
+ */
+function lintBigWords(video: RenderProps, stage: Rect, add: Add): void {
+  const words = video.scenes
+    .flatMap((scene, index) => {
+      const {visual} = scene;
+      if (visual.type !== 'diagram') return [];
+      return visual.steps.flatMap((step) => (step.do === 'note' && isBigWord(step) ? [{text: step.text, from: scene.from + step.frame, path: `scenes[${index}].visual.steps[${listedAt(visual, step)}]`}] : []));
+    })
+    .sort((a, b) => a.from - b.from);
+  if (words.length === 0) return;
+  const plan = video.caseNotes && video.caseNotes.length > 0 ? casePlan(video, stage) : null;
+  const {subscribe} = shortSchedule(video, stage);
+  words.forEach((word, k) => {
+    const place = bigWordPlace(word.text, stage);
+    if (place.size < BIG_WORD.least) {
+      add('error', word.path, `the big word "${word.text}" does not fit the middle of the stage at ${BIG_WORD.least} px: shorten it, or write it as a note.`);
+      return;
+    }
+    const before = words[k - 1];
+    if (before && word.from - before.from < BIG_WORDS_APART) {
+      add('warning', word.path, `the big word "${word.text}" comes less than ${BIG_WORDS_APART / FPS} s after "${before.text}": keep big words apart, so that each one lands.`);
+    }
+    const until = word.from + BIG_WORD_FRAMES.hold + BIG_WORD_FRAMES.leave;
+    // The picture steps back under a note, and the big word with it, but a note grown into a prescription may still reach it.
+    const underNote = plan?.notes.some((planned) => {
+      for (let frame = Math.max(word.from, planned.enter); frame < Math.min(until, planned.leave + CASE_FRAMES.leave); frame++) {
+        const state = caseNoteAt(planned, frame);
+        if (!state) continue;
+        const reach = paperReach(planned.layout, state.height);
+        if (zoomedY(plan, caseZoomAt(plan, frame), place.box.cy - place.box.h / 2) < reach.y + reach.height) return true;
+      }
+      return false;
+    });
+    if (underNote) add('warning', word.path, `the big word "${word.text}" is drawn under the case note at the top of the stage: cue it on a word after the note is gone, or leave it out.`);
+    if (subscribe.some((window) => window.from < until && window.from + window.durationInFrames > word.from && overlap(place.box, subscribeBox(window.size, stage)))) {
+      add('warning', word.path, `the big word "${word.text}" comes while the subscribe animation is over it: cue it away from the subscribe line.`);
+    }
+  });
 }
 
 /** The scenes drawn at `frame`, a dissolve's worth either side. */

@@ -13,7 +13,7 @@
  *
  * Pure: no React, no Node APIs.
  */
-import {keyOf, withEnds} from '../../core/build';
+import {isBigWord, keyOf, withEnds} from '../../core/build';
 import {countFigure, type AnyResolvedVisual, type RenderProps, type ResolvedAgenda, type ResolvedCode, type ResolvedDiagram, type ResolvedLog, type ResolvedRecap, type ResolvedRing, type ResolvedSequence, type SubscribeWindow} from '../../core/resolve';
 import type {ColorName, SceneRole} from '../../core/storyboard';
 import type {TimedWord} from '../../core/timing';
@@ -29,7 +29,7 @@ import {layoutCards, secondOf} from './cards/layout';
 import {SWEEP_FRAMES, TICK_FRAMES, WRITE_AFTER, WRITE_FRAMES} from './cards/state';
 import {bandBox, layoutCode} from './code/layout';
 import {LINE_STAGGER, spanOf} from './code/state';
-import {MAX_DATA_ROWS, dataRowBox, hopLengths, layoutDiagram, noteBox, type DiagramLayout} from './diagram/layout';
+import {MAX_DATA_ROWS, bigWordPlace, dataRowBox, hopLengths, layoutDiagram, noteBox, type DiagramLayout} from './diagram/layout';
 import {computeDiagramState, countValue, edgeKey, type DiagramStateOptions} from './diagram/state';
 import {boundaryX, cellCentre, layoutLog} from './log/layout';
 import {HOP_FRAMES as LOG_HOP_FRAMES} from './log/state';
@@ -216,13 +216,14 @@ const frameOf = (context: SceneContext, stepFrame: number): number | null => (st
 const visualFrame = (context: SceneContext, frame: number): number => frame - context.from + context.early;
 
 /** A note in the strip: as long as it stays up, unless another note or a `clear` takes it down first. */
-function stripNotes(context: SceneContext, steps: ReadonlyArray<{frame: number; do: string; near?: string; text?: string}>, box: (text: string) => Box): StripUse[] {
+function stripNotes(context: SceneContext, steps: ReadonlyArray<{frame: number; do: string; near?: string; text?: string; big?: boolean}>, box: (text: string) => Box): StripUse[] {
   const uses: StripUse[] = [];
   steps.forEach((step, index) => {
-    if (step.do !== 'note' || step.near !== undefined || step.text === undefined) return;
+    // A big word is written over the middle of the stage, not in the strip, and takes no strip note down.
+    if (step.do !== 'note' || step.near !== undefined || step.text === undefined || isBigWord(step)) return;
     const at = frameOf(context, step.frame);
     if (at === null) return;
-    const ends = steps.slice(index + 1).find((later) => later.do === 'note' || later.do === 'clear');
+    const ends = steps.slice(index + 1).find((later) => (later.do === 'note' && !isBigWord(later)) || later.do === 'clear');
     const end = Math.min(at + NOTE_FRAMES, ends ? context.from + ends.frame - context.early : Infinity, context.from + context.durationInFrames);
     uses.push({from: at, to: end, what: 'note', box: box(step.text)});
   });
@@ -377,6 +378,10 @@ function planDiagram(visual: ResolvedDiagram, context: SceneContext): Planned {
         break;
       }
       case 'note': {
+        if ('big' in step && step.big === true) {
+          beat('note', [{id: `note:${step.listed ?? index}`, kind: 'note', box: bigWordPlace(step.text, context.stage).box}], {...(step.color ? {color: step.color} : {})});
+          break;
+        }
         const anchor = step.near !== undefined ? layout.boxes[step.near] : undefined;
         // A note near a box is over the stage; one without is in the strip under it.
         const note: Target = anchor

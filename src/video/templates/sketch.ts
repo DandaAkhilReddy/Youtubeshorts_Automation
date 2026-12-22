@@ -48,7 +48,7 @@ export const sketch: Look = {
   chips: {round: 0.7, border: 1.1, borderColor: null, drop: 0, fill: 'plain'},
   stroke: {width: 4, head: 1.25},
   // Yellow sticky notes and a highlighter of the same yellow, the one colour on the board that is not a marker's.
-  paper: {fill: '#FFE45E', ink: '#1D2228', mark: '#1E5ED0', shadowRgb: '60, 50, 0', shadow: 1},
+  paper: {fill: '#FFE45E', ink: '#1D2228', mark: '#1E5ED0', shadowRgb: '60, 50, 0', shadow: 1, highlight: {color: '#FF9A3C', strength: 0.6}},
   highlighter: {color: '#FFE45E', strength: 0.88},
   // The counter the first design would lay under captions with the cast; this design writes them on the bare board.
   captionDesk: {fill: '#FFFFFF', edge: 'rgba(29, 34, 40, 0.22)', radius: 30, shadowRgb: '29, 34, 40', shadow: 0.12},

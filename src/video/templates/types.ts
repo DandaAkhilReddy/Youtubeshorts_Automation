@@ -86,9 +86,11 @@ export type Look = {
    * Paper pressed onto the picture, in a design that draws it (the sticky notes of the "sketch" hook, end card and
    * language tag): its colour, the ink written on it, the coloured marker written on it (the end card's handle), and
    * the colour of the shadow under its lifted edge, as "r, g, b". All hex but the shadow. On a light board the paper
-   * can lift off with a soft shadow; on a dark one the shadow is black and barely there.
+   * can lift off with a soft shadow; on a dark one the shadow is black and barely there. `highlight` is the marker
+   * pulled across the words of a question written whole on a note (`hookWritten: "whole"`) as they are said, and how
+   * strong it is laid on (0 to 1): the ink, and the coloured marker, have to read through it.
    */
-  paper: {fill: string; ink: string; mark: string; shadowRgb: string; shadow: number};
+  paper: {fill: string; ink: string; mark: string; shadowRgb: string; shadow: number; highlight: {color: string; strength: number}};
   /**
    * The highlighter pulled across the word being said in burned-in captions, as hex, and how strong it is laid on
    * (0 to 1). `text` is read through it, so `text` has to stay readable on it mixed into the background.

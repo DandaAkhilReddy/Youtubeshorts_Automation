@@ -16,14 +16,22 @@ export type NamingStep =
   | {do: 'note'; near?: string}
   | {do: 'send'; path: string[]}
   | {do: 'broadcast'; from: string; to: string[]}
+  | {do: 'zoom'; ids: string[]}
   | {do: 'clear'};
+
+/**
+ * Whether a step is a big word ("style 2"): a note written large in the middle of the stage, not in the strip under it
+ * and not on the case note, so whatever reads a scene's notes passes it over.
+ */
+export const isBigWord = (step: {do: string; big?: boolean}): boolean => step.do === 'note' && step.big === true;
 
 /** An arrow between two boxes, written as a step names it. */
 export const arrowRef = (from: string, to: string): string => `${from}>${to}`;
 
 /**
  * The boxes, groups and arrows ("from>to") a step brings onto the stage of a diagram that is being built: what it
- * shows, sends a message over, lights up, stamps, marks or writes on. A `hide`, a `dim` and a `clear` bring nothing in.
+ * shows, sends a message over, lights up, stamps, marks or writes on. A `hide`, a `dim`, a `clear` and a `zoom` (which
+ * only moves the camera) bring nothing in.
  */
 export function namedBy(step: NamingStep): string[] {
   switch (step.do) {
@@ -48,6 +56,7 @@ export function namedBy(step: NamingStep): string[] {
     case 'hide':
     case 'dim':
     case 'clear':
+    case 'zoom':
       return [];
   }
 }

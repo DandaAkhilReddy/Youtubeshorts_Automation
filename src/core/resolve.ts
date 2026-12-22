@@ -9,7 +9,7 @@ import type {Brand} from './brand';
 import {FPS, MIN_SCENE_PRE_ROLL_S, SCENE_HOLD_S, SCENE_PRE_ROLL_S, TOTAL_FRAMES, framesFromSeconds} from './constants';
 import {burnsCaptions, drawsCast, type FormatId} from './format';
 import type {Language} from './languages';
-import {sameCast, standingAtEnd, writtenAtEnd} from './build';
+import {isBigWord, sameCast, standingAtEnd, writtenAtEnd} from './build';
 import type {
   AnyScene,
   AnyStoryboard,
@@ -33,7 +33,7 @@ import {splitWords} from './narration';
 import {ENDS_CLAUSE, heardFrom, joinPauses, type Pause} from './pauses';
 import {scenePhotoOf, type ScenePhoto} from './photo';
 import {formatOf, videoLengthOf, type SceneTiming, type TimedWord, type VoiceTiming} from './timing';
-import {questionSpan, writeAlong, type CueGuide, type TimedWriting} from './written';
+import {keyedWords, questionSpan, writeAlong, type CueGuide, type TimedWriting} from './written';
 
 /**
  * A step with its cue replaced by a frame number relative to the start of its scene.
@@ -237,7 +237,12 @@ export type RenderProps<V = AnyResolvedVisual> = {
 };
 
 /** A word of a case note, with the frame of the video at which the marker starts to write it. */
-export type CaseWord = {text: string; frame: number};
+export type CaseWord = {
+  text: string;
+  frame: number;
+  /** A word of the storyboard's `hookKey`, held in the accent colour. */
+  key?: true;
+};
 
 /** A line of the prescription: one of the notes the recap would write in the strip, with the frame of the video its step is cued at. */
 export type CaseLine = {text: string; frame: number; color?: ColorName};
@@ -262,6 +267,11 @@ export type CaseNote = {
   size: 'headline' | 'asked';
   /** The words written on it, in order, each with the frame its marker starts. */
   words: CaseWord[];
+  /**
+   * The note is written whole as it lands (`hookWritten: "whole"`): each word's frame is when the voice says it, and a
+   * highlighter runs under it then.
+   */
+  whole?: true;
   /** The prescription it grows into at the recap: the recap's first frame, and its lines in the order they are cued. */
   rx?: {from: number; lines: CaseLine[]};
 };
@@ -708,12 +718,20 @@ export function caseNotesOf(storyboard: StoryboardV2, timing: VoiceTiming, scene
   const notes: CaseNote[] = [];
   const at = (role: SceneRole): number => storyboard.scenes.findIndex((scene) => scene.role === role);
   const end = (index: number): number => scenes[index]!.from + scenes[index]!.durationInFrames;
+  const question = storyboard.hook;
+  /** The words of the hook's question held in the accent colour (`hookKey`), by their place in it. */
+  const keyed = new Set(question !== undefined && storyboard.hookKey !== undefined ? keyedWords(question, storyboard.hookKey) : []);
   const inFrames = (written: readonly TimedWriting[]): CaseWord[] => written.map((word) => ({text: word.text, frame: framesFromSeconds(word.at)}));
-  /** What a diagram would write in the strip under the stage: its notes about no box, with the frame of the video each is cued at. */
+  /** The words of the question as written, its key words marked. */
+  const asQuestion = (words: CaseWord[]): CaseWord[] => words.map((word, index) => (keyed.has(index) ? {...word, key: true as const} : word));
+  /**
+   * What a diagram would write in the strip under the stage: its notes about no box, with the frame of the video each
+   * is cued at. A big word is no such note: it is written over the middle of the stage.
+   */
   const stripNotes = (index: number): CaseLine[] => {
     const {visual, from} = scenes[index]!;
     if (visual.type !== 'diagram') return [];
-    return visual.steps.flatMap((step) => (step.do === 'note' && step.near === undefined ? [{text: step.text, frame: from + step.frame, ...(step.color ? {color: step.color} : {})}] : []));
+    return visual.steps.flatMap((step) => (step.do === 'note' && step.near === undefined && !isBigWord(step) ? [{text: step.text, frame: from + step.frame, ...(step.color ? {color: step.color} : {})}] : []));
   };
   /** The stretch of a scene's narration, in seconds of the video: its first word to its last. */
   const spokenSpan = (index: number): {from: number; to: number} => {
@@ -727,18 +745,24 @@ export function caseNotesOf(storyboard: StoryboardV2, timing: VoiceTiming, scene
    */
   const guideOf = (index: number, upTo: CueGuide['upTo'], from?: string): CueGuide | undefined =>
     timing.language === 'en' ? undefined : {source: storyboard.scenes[index]!.narration.en, times: timing.scenes[index]!.cueTimes, upTo, ...(from !== undefined ? {from} : {})};
-  const question = storyboard.hook;
   const hook = at('hook');
   if (question !== undefined && hook >= 0) {
     // Written as the hook asks it, and on until "Here's how." ends the hook.
     const words = timing.scenes[hook]!.words;
-    notes.push({kind: 'question', size: 'headline', from: scenes[hook]!.from, to: scenes[hook]!.from + scenes[hook]!.speechEnd, words: inFrames(writeAlong(question, words, questionSpan(words), guideOf(hook, 'question')))});
+    notes.push({
+      kind: 'question',
+      size: 'headline',
+      from: scenes[hook]!.from,
+      to: scenes[hook]!.from + scenes[hook]!.speechEnd,
+      words: asQuestion(inFrames(writeAlong(question, words, questionSpan(words), guideOf(hook, 'question')))),
+      ...(storyboard.hookWritten === 'whole' ? {whole: true as const} : {}),
+    });
   }
   const why = at('why');
   const recap = at('recap');
   let asked: CaseNote | null = null;
   if (question !== undefined && why >= 0) {
-    asked = {kind: 'question', size: 'asked', from: scenes[why]!.from, to: end(why), words: inFrames(writeAlong(question, timing.scenes[why]!.words, spokenSpan(why), guideOf(why, 'all')))};
+    asked = {kind: 'question', size: 'asked', from: scenes[why]!.from, to: end(why), words: asQuestion(inFrames(writeAlong(question, timing.scenes[why]!.words, spokenSpan(why), guideOf(why, 'all'))))};
     notes.push(asked);
   }
   const lines = recap >= 0 ? stripNotes(recap) : [];
@@ -750,7 +774,7 @@ export function caseNotesOf(storyboard: StoryboardV2, timing: VoiceTiming, scene
       asked.rx = rx;
     } else {
       // Without a why scene just before it, the question is put on whole as the recap starts.
-      const words = question === undefined ? [] : splitWords(question).map((word) => ({text: word.text, frame: scenes[recap]!.from}));
+      const words = question === undefined ? [] : asQuestion(splitWords(question).map((word) => ({text: word.text, frame: scenes[recap]!.from})));
       notes.push({kind: 'question', size: 'asked', from: scenes[recap]!.from, to: end(recap), words, rx});
     }
   }
@@ -766,7 +790,7 @@ export function caseNotesOf(storyboard: StoryboardV2, timing: VoiceTiming, scene
     const cued = (asks.frame - 0.5) / FPS;
     // A narration that says none of its words is written by the next scene's cues, from the cue of its note on.
     const visual = storyboard.scenes[next]!.visual;
-    const step = 'steps' in visual ? (visual.steps ?? []).find((entry) => entry.do === 'note' && !('near' in entry && entry.near !== undefined) && entry.text === asks.text) : undefined;
+    const step = 'steps' in visual ? (visual.steps ?? []).find((entry) => entry.do === 'note' && !('near' in entry && entry.near !== undefined) && !isBigWord(entry) && entry.text === asks.text) : undefined;
     const cue = step === undefined || step.at === '@start' ? undefined : step.at;
     const guide = cue === undefined || !cue.startsWith('@') ? guideOf(next, 'all', cue) : undefined;
     notes.push({kind: 'next', size: 'headline', from: scenes[next]!.from, to, words: inFrames(writeAlong(asks.text, timing.scenes[next]!.words, {from: Math.min(span.to, cued), to: span.to}, guide))});

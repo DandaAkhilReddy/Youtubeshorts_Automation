@@ -10,7 +10,7 @@ export const CLASSIC = {
   chips: {round: 1, border: 1, borderColor: null, drop: 0, fill: 'plain'},
   stroke: {width: 3.5, head: 1},
   // The first design draws no paper, highlighter or eraser marks; these are only what another design would make of it.
-  paper: {fill: '#FFE45E', ink: '#1D2228', mark: '#1E5ED0', shadowRgb: '60, 50, 0', shadow: 1},
+  paper: {fill: '#FFE45E', ink: '#1D2228', mark: '#1E5ED0', shadowRgb: '60, 50, 0', shadow: 1, highlight: {color: '#FF9A3C', strength: 0.6}},
   highlighter: {color: '#FFE45E', strength: 0.88},
   // The first design draws its captions on a chip of its own; this is what it lays under them with the cast.
   captionDesk: {fill: '#FFFFFF', edge: 'rgba(29, 34, 40, 0.22)', radius: 30, shadowRgb: '0, 0, 0', shadow: 0.2},

@@ -17,6 +17,7 @@
  * Every text is measured as the wider of the label font and the board's handwriting (`measured`), so that a design
  * writing in either fits the room. Pure: no React, no clock.
  */
+import {isBigWord} from '../../core/build';
 import type {AnyResolvedScene, CaseNote, SubscribeWindow} from '../../core/resolve';
 import type {ColorName} from '../../core/storyboard';
 import {RX_LINES_MOST} from '../../core/written';
@@ -75,8 +76,8 @@ const RULE_GAP = 12;
 /** The width of a text written at `size`: the wider of the label font and the board's handwriting. */
 export const measured = (text: string, size: number): number => Math.max(textWidth(text, size, 'heavy'), textWidth(text, size, 'shantell'));
 
-/** A word of a question as the layout places it: its place in the question, and where it starts on its line. */
-export type PlacedWord = {text: string; index: number; x: number; width: number};
+/** A word of a question as the layout places it: its place in the question, and where it starts on its line. `key`: one of the words held in the accent colour. */
+export type PlacedWord = {text: string; index: number; x: number; width: number; key?: true};
 /** A line of words, its left end, the middle of its line and its width, all in px of the frame. */
 export type PlacedLine = {words: PlacedWord[]; x: number; cy: number; width: number};
 
@@ -184,7 +185,8 @@ export function caseNoteLayout(note: Pick<CaseNote, 'kind' | 'size' | 'words' | 
     // Each line centred on the paper; the last one with its tick after it.
     const lineLeft = left + (inner - width - (i === lines.length - 1 ? tickWidth : 0)) / 2;
     const first = lines.slice(0, i).reduce((count, l) => count + l.length, 0);
-    return {words: placeWords(line.map((text, k) => ({text, index: first + k})), lineLeft, questionSize), x: lineLeft, cy: y + pitch * (i + 0.5), width};
+    const onLine = placeWords(line.map((text, k) => ({text, index: first + k})), lineLeft, questionSize);
+    return {words: onLine.map((word) => (note.words[word.index]?.key ? {...word, key: true as const} : word)), x: lineLeft, cy: y + pitch * (i + 0.5), width};
   });
   y += pitch * lines.length;
   const lastLine = placed.at(-1);
@@ -270,6 +272,8 @@ export type PlannedNote = {
   enter: number;
   leave: number;
   words: Array<{start: number; frames: number}>;
+  /** For a note written whole: when the highlighter is pulled under each word, as the voice says it. */
+  marks?: Array<{start: number; frames: number}>;
   /**
    * The prescription: when the paper starts to grow, the rule and its mark, each line and its tick, the signature, and
    * the question's tick; when the paper grows to each of its stops after the first (`CaseNoteLayout.rx.stops`); and
@@ -368,7 +372,7 @@ export function sceneBottom(scene: Pick<AnyResolvedScene, 'visual'>, stage: Rect
 export function stripNotesFrom(scene: Pick<AnyResolvedScene, 'visual' | 'from'>): number {
   const {visual} = scene;
   if (!('steps' in visual)) return Infinity;
-  const frames = (visual.steps as ReadonlyArray<{do: string; near?: string; frame: number}>).flatMap((step) => (step.do === 'note' && step.near === undefined ? [scene.from + step.frame] : []));
+  const frames = (visual.steps as ReadonlyArray<{do: string; near?: string; big?: boolean; frame: number}>).flatMap((step) => (step.do === 'note' && step.near === undefined && !isBigWord(step) ? [scene.from + step.frame] : []));
   return Math.min(Infinity, ...frames);
 }
 
@@ -432,11 +436,14 @@ export function casePlan(
     const enter = before ? Math.max(wanted[i]!, before.leave + LEAVE + ZOOM) : wanted[i]!;
     const ready = enter === 0 ? 0 : enter + ENTER - 2;
     // A note on from the first frame has its first word half written on that frame, when it is said in the first half
-    // second: the first frame of the video is never a blank note, and the marker is already moving.
+    // second: the first frame of the video is never a blank note, and the marker is already moving. A note written
+    // whole has every word on it as it lands, and the highlighter marks each as the voice says it.
     const words = note.words.map((word, k) => {
       const frames = writeFrames(word.text, WRITE);
+      if (note.whole) return {start: enter - frames, frames};
       return {start: k === 0 && enter === 0 && word.frame <= FIRST_WORD_EARLY ? -Math.floor(frames / 2) : Math.max(ready, word.frame), frames};
     });
+    const marks = note.whole ? note.words.map((word) => ({start: Math.max(ready, word.frame), frames: writeFrames(word.text, WRITE)})) : undefined;
     let leave = Math.max(enter + ENTER, note.to);
     let rx: PlannedNote['rx'] = null;
     if (note.rx && layouts[i]!.rx) {
@@ -469,7 +476,7 @@ export function casePlan(
       const covered = cover.cy - cover.h / 2 < reach.y + reach.height && cover.cy + cover.h / 2 > reach.y && cover.cx - cover.w / 2 < reach.x + reach.width && cover.cx + cover.w / 2 > reach.x;
       leave = covered ? Math.max(enter + ENTER, card.from - LEAVE) : Math.max(leave, props.durationInFrames ?? leave);
     }
-    planned.push({note, layout: layouts[i]!, enter, leave, words, rx});
+    planned.push({note, layout: layouts[i]!, enter, leave, words, ...(marks ? {marks} : {}), rx});
   });
 
   // The room each note needs at the top of the stage while it is on: the foot of its paper's room and clean board
@@ -575,6 +582,8 @@ export type CaseNoteState = {
   height: number;
   stamp: number;
   words: number[];
+  /** On a note written whole: how far the highlighter has been pulled under each word. */
+  marks?: number[];
   rule: number;
   mark: number;
   lines: Array<{text: number; tick: number}>;
@@ -603,6 +612,7 @@ export function caseNoteAt(planned: PlannedNote, frame: number): CaseNoteState |
     height: paperHeight(planned, frame),
     stamp: planned.note.kind === 'next' ? landed : 0,
     words: planned.words.map((word) => ramp(frame, word.start, word.frames)),
+    ...(planned.marks ? {marks: planned.marks.map((mark) => ramp(frame, mark.start, mark.frames))} : {}),
     rule: rx ? easeOut(ramp(frame, rx.rule, RULE_FRAMES)) : 0,
     mark: rx ? easeOut(ramp(frame, rx.rule + 2, RULE_FRAMES)) : 0,
     lines: rx ? rx.lines.map((line) => ({text: ramp(frame, line.start, line.frames), tick: easeOut(ramp(frame, line.tick, TICK_FRAMES))})) : [],

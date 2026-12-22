@@ -13,7 +13,9 @@ import {FORMATS, shortestLength, type FormatId} from './format';
 import {CAPTION_RANGES, DRAWABLE_CHARS} from './glyphs.gen';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from './languages';
 import {DELIVERY_TAG_NAMES, DELIVERY_TAGS, codePointLength, isDeliveryTag, parseNarration, tagPauses, type ParsedNarration, type TagProblem} from './narration';
-import {RX_LINES_MOST} from './written';
+import {isBigWord} from './build';
+import {BIG_WORD_CHARS} from './storyboard';
+import {keyedWords, RX_LINES_MOST} from './written';
 import {resolveStoryboard, type RenderProps} from './resolve';
 import {
   cuedOf,
@@ -371,11 +373,33 @@ function checkDiagram(visual: DiagramVisual | DiagramVisualV2, path: string, add
         break;
       case 'note':
         if (s.near !== undefined) checkNode(s.near, p);
+        if ('big' in s && s.big === true) {
+          if (s.near !== undefined) add('error', p, 'a big word is written in the middle of the stage, not near a box: leave out "near".');
+          if (s.text.length > BIG_WORD_CHARS) add('error', `${p}.text`, `a big word is a keyword or a number of at most ${BIG_WORD_CHARS} characters ("${s.text}" is ${s.text.length}).`);
+        }
+        break;
+      case 'zoom':
+        for (const ref of s.ids) checkRef(ref, p);
+        if (s.ids.length === 0 && s.scale !== undefined) add('warning', p, 'a zoom that names nothing shows the whole board, at full size: its "scale" does nothing.');
         break;
       case 'clear':
         break;
     }
   });
+}
+
+/**
+ * How a 3-minute Short writes its hook's question ("style 2"): `hookWritten` and `hookKey` are about `hook`, and the
+ * words of `hookKey` are words of it, as they stand in it.
+ */
+function checkHookWriting(storyboard: StoryboardV2, add: (level: Issue['level'], p: string, m: string) => void): void {
+  const {hook, hookWritten, hookKey} = storyboard;
+  if (hook === undefined) {
+    if (hookWritten !== undefined) add('error', 'hookWritten', '"hookWritten" says how the written question comes on, and this storyboard writes none: add "hook".');
+    if (hookKey !== undefined) add('error', 'hookKey', '"hookKey" names words of the written question, and this storyboard writes none: add "hook".');
+    return;
+  }
+  if (hookKey !== undefined && keyedWords(hook, hookKey).length === 0) add('error', 'hookKey', `"${hookKey}" is not words of the hook "${hook}" as they stand in it, one after another.`);
 }
 
 /** The most words a tag on a card of the agenda may have. */
@@ -663,6 +687,7 @@ export function checkStoryboard(storyboard: AnyStoryboard, options: CheckOptions
   checkDrawable(storyboard.title, 'title', add);
   if (storyboard.kicker !== undefined) checkDrawable(storyboard.kicker, 'kicker', add);
   if (storyboard.hook !== undefined) checkDrawable(storyboard.hook, 'hook', add);
+  if (storyboard.schemaVersion === 2) checkHookWriting(storyboard, add);
   for (const [field, text] of [['title', storyboard.title], ['kicker', storyboard.kicker], ['hook', storyboard.hook]] as const) {
     if (text === undefined) continue;
     checkNoTags(text, field, add);
@@ -1117,7 +1142,7 @@ function checkTemplate(storyboard: StoryboardV2, add: (level: Issue['level'], p:
  * scene drawn as a diagram has one.
  */
 function checkCaseNotes(storyboard: StoryboardV2, add: (level: Issue['level'], p: string, m: string) => void): void {
-  const stripNotes = (scene: StoryboardV2['scenes'][number]): number => (scene.visual.type === 'diagram' ? (scene.visual.steps ?? []).filter((step) => step.do === 'note' && step.near === undefined).length : 0);
+  const stripNotes = (scene: StoryboardV2['scenes'][number]): number => (scene.visual.type === 'diagram' ? (scene.visual.steps ?? []).filter((step) => step.do === 'note' && step.near === undefined && !isBigWord(step)).length : 0);
   storyboard.scenes.forEach((scene, index) => {
     if (scene.role === 'recap' && stripNotes(scene) > RX_LINES_MOST) {
       add('warning', `scenes[${index}].visual.steps`, `the recap writes ${stripNotes(scene)} notes, and they are the lines of its prescription, which holds ${RX_LINES_MOST}: the notes after the fourth are not written. One short note for each sentence of the recap, four at most.`);
@@ -2433,8 +2458,8 @@ function checkShort3Narration(
 }
 
 /** The fields of a diagram that only a 3-minute Short has, and what each goes on; and the steps only its diagram has. */
-const SHORT3_FIELDS: Readonly<Record<string, string>> = {medium: 'on an arrow', lock: 'on a send or a broadcast'};
-const SHORT3_STEPS: readonly string[] = ['count', 'stamp'];
+const SHORT3_FIELDS: Readonly<Record<string, string>> = {medium: 'on an arrow', lock: 'on a send or a broadcast', shake: 'on a send, a fail or a stamp', big: 'on a note', hookWritten: 'at the top', hookKey: 'at the top'};
+const SHORT3_STEPS: readonly string[] = ['count', 'stamp', 'zoom'];
 
 /**
  * What to add to the schema's refusal of a 59-second storyboard that uses a field or a step of the 3-minute Short's

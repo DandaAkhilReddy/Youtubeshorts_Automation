@@ -3,9 +3,9 @@ import type {ResolvedDiagram} from '../../src/core/resolve';
 import {CARD, fitCardText} from '../../src/video/kit/card';
 import {pointOn, reverseCurve, route, type Box} from '../../src/video/kit/geometry';
 import {MARK} from '../../src/video/kit/card';
-import {MAX_DATA_ROWS, MESSAGE_LABEL_HALF, layoutDiagram, messageLabelY, nodeTexts} from '../../src/video/scenes/diagram/layout';
+import {BIG_WORD, MAX_DATA_ROWS, MESSAGE_LABEL_HALF, bigWordPlace, layoutDiagram, messageLabelY, nodeTexts} from '../../src/video/scenes/diagram/layout';
 import {BURST_STAGGER, HOP_FRAMES, LATE_RESERVE, MIN_HOP_FRAMES, REVEAL_LEAD, computeDiagramState} from '../../src/video/scenes/diagram/state';
-import {STAGE, STAGE_WITH_CAPTIONS} from '../../src/video/theme';
+import {COLOR_HEX, STAGE, STAGE_WITH_CAPTIONS, theme} from '../../src/video/theme';
 
 const visual: ResolvedDiagram = {
   type: 'diagram',
@@ -501,5 +501,53 @@ describe('layoutDiagram: where the tick or cross of a card goes', () => {
     expect(joined.marks.b!.y).toBeCloseTo(box.h + MARK.out);
     // f is entered through its top edge, far from both bottom corners: it keeps the left one.
     expect(joined.marks.f!.x).toBe(-MARK.out);
+  });
+});
+
+describe('computeDiagramState: a big word ("style 2")', () => {
+  const big: ResolvedDiagram = {
+    ...visual,
+    steps: [
+      {frame: 10, do: 'note', text: 'Round robin'},
+      {frame: 30, do: 'note', text: '50,000', big: true},
+      {frame: 50, do: 'note', text: '99.9%', big: true, color: 'red'},
+    ],
+  };
+  const notes = (frame: number) => computeDiagramState(big, frame).notes;
+  const of = (frame: number, text: string) => notes(frame).find((note) => note.text === text);
+
+  it('pops in over 6 frames beside the note in the strip, and leaves 1.2 s later', () => {
+    expect(of(29, '50,000')).toBeUndefined();
+    expect(of(30, '50,000')!.big!.scale).toBeCloseTo(0.6, 5);
+    expect(of(36, '50,000')!.big!.scale).toBeCloseTo(1, 5);
+    expect(of(36, '50,000')!.appear).toBe(1);
+    // The note under the stage is neither taken down by it nor dimmed by the state: it stands as long as it always did.
+    expect(of(36, 'Round robin')!.appear).toBeGreaterThan(0.99);
+    expect(of(90, 'Round robin')!.appear).toBeGreaterThan(0.99);
+    expect(of(36, 'Round robin')).not.toHaveProperty('big');
+    // Another big word takes its place, and the last one leaves 36 frames after it came, over 8.
+    expect(of(52, '50,000')!.appear).toBeLessThan(1);
+    expect(of(60, '50,000')).toBeUndefined();
+    expect(of(50 + 36, '99.9%')!.appear).toBe(1);
+    expect(of(50 + 36 + 8, '99.9%')).toBeUndefined();
+  });
+
+  it('is written in its own colour, or else in the ink of the look', () => {
+    expect(of(36, '50,000')!.color).toBe(theme.text);
+    expect(of(56, '99.9%')!.color).toBe(COLOR_HEX.red);
+  });
+
+  it('stands in the middle of the stage, as large as it fits up to 160 px', () => {
+    for (const stage of [STAGE, STAGE_WITH_CAPTIONS]) {
+      for (const text of ['O(1)', '50,000 QPS', 'CONSISTENCY']) {
+        const {box, size} = bigWordPlace(text, stage);
+        expect(box.cx).toBe(stage.x + stage.width / 2);
+        expect(box.cy).toBe(stage.y + stage.height / 2);
+        expect(box.w).toBeLessThanOrEqual(stage.width - 2 * BIG_WORD.side + 0.01);
+        expect(size).toBeGreaterThanOrEqual(BIG_WORD.least);
+        expect(size).toBeLessThanOrEqual(BIG_WORD.most);
+      }
+      expect(bigWordPlace('O(1)', stage).size).toBe(BIG_WORD.most);
+    }
   });
 });

@@ -33,6 +33,8 @@ export const LATE_RESERVE = EXIT_FRAMES + 2;
 const ENTRANCE_STAGGER = 3;
 /** How long a note stays up. */
 const NOTE_FRAMES = 84;
+/** A big word (`big`): how long it takes to pop in, how long it is up before it leaves (1.2 s), and how long it takes to go. */
+export const BIG_WORD_FRAMES = {pop: 6, hold: 36, leave: 8} as const;
 const FADE = 8;
 
 /**
@@ -179,7 +181,21 @@ export type PacketState = {
   step?: StepOrder;
 };
 
-export type NoteState = {key: string; text: string; color: string; near: string | undefined; appear: number};
+export type NoteState = {
+  key: string;
+  text: string;
+  color: string;
+  near: string | undefined;
+  appear: number;
+  /** A big word over the dimmed picture: how large it is drawn now; `appear` is how much of it there is. */
+  big?: {scale: number};
+};
+
+/** How large a big word is drawn `elapsed` frames after its cue: up from 0.6, a little past its size, and back to it. */
+const bigScale = (elapsed: number): number => {
+  const t = clamp01(elapsed / BIG_WORD_FRAMES.pop) - 1;
+  return 0.6 + 0.4 * (1 + 2.70158 * t * t * t + 1.70158 * t * t);
+};
 export type GroupState = {id: string; appear: number; glow: number; glowColor: string; dim: number};
 
 export type DiagramState = {
@@ -511,7 +527,7 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
   const readings = new Map<string, {count: Reading; frame: number; color: string | null}>();
   /** The latest change of kind of each box (on a board it is drawn again): what it was until then. */
   const redraws = new Map<string, {kind: NodeKind; label: string; sub: string | undefined; color: string; frame: number}>();
-  const notes: Array<{key: string; text: string; color: string; near: string | undefined; start: number; end: number}> = [];
+  const notes: Array<{key: string; text: string; color: string; near: string | undefined; start: number; end: number; big?: true}> = [];
   const packets: PacketState[] = [];
   // A message is a reply by what it is: it goes against the way its first arrow was drawn, in whatever scene it goes.
   const order = stepOrder(
@@ -676,10 +692,17 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
         rows.set(s.id, list);
         break;
       }
-      case 'note':
-        for (const note of notes) note.end = Math.min(note.end, s.frame);
-        notes.push({key: `note-${stepIndex}`, text: s.text, color: hex(s.color, COLOR_HEX.amber), near: s.near, start: s.frame, end: s.frame + NOTE_FRAMES});
+      case 'note': {
+        // A big word takes the place only of a big word, and a note only of a note: each has a place of its own.
+        const big = 'big' in s && s.big === true;
+        for (const note of notes) if ((note.big === true) === big) note.end = Math.min(note.end, s.frame);
+        notes.push(
+          big
+            ? {key: `note-${stepIndex}`, text: s.text, color: hex(s.color, theme.text), near: undefined, start: s.frame, end: s.frame + BIG_WORD_FRAMES.hold, big: true}
+            : {key: `note-${stepIndex}`, text: s.text, color: hex(s.color, COLOR_HEX.amber), near: s.near, start: s.frame, end: s.frame + NOTE_FRAMES},
+        );
         break;
+      }
       case 'send': {
         const source = visual.nodes[nodeIndex.get(s.path[0]!) ?? 0];
         const color = hex(s.color, source ? COLOR_HEX[source.color ?? KIND_COLOR[source.kind]] : COLOR_HEX.cyan);
@@ -834,13 +857,16 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
   });
 
   const noteStates: NoteState[] = notes
-    .map((note) => ({
-      key: note.key,
-      text: note.text,
-      color: note.color,
-      near: note.near,
-      appear: pop(frame, note.start) * (1 - easeOut(ramp(frame, note.end, FADE))),
-    }))
+    .map((note): NoteState => {
+      const said = {key: note.key, text: note.text, color: note.color, near: note.near};
+      if (!note.big) return {...said, appear: pop(frame, note.start) * (1 - easeOut(ramp(frame, note.end, FADE)))};
+      const leaving = ramp(frame, note.end, BIG_WORD_FRAMES.leave);
+      return {
+        ...said,
+        appear: frame < note.start ? 0 : clamp01((frame - note.start + 1) / 3) * (1 - easeIn(leaving)),
+        big: {scale: bigScale(frame - note.start) * (1 + 0.06 * leaving)},
+      };
+    })
     .filter((note) => note.appear > 0.01);
 
   return {nodes, edges, packets, notes: noteStates, groups};

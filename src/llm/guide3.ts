@@ -26,6 +26,7 @@ import {
   VISUAL_V2_TYPES,
   agendaVisualSchema,
   codeVisualSchema,
+  BIG_WORD_CHARS,
   countStepSchema,
   partSchema,
   recapVisualSchema,
@@ -510,6 +511,7 @@ The models:
 
 - \`topicId\`, \`title\`, \`kicker\`, \`persona\` and \`youtube\` are as in version 1. The title and the kicker are in the header from the first frame.
 - \`hook\`: the written hook line. It is written large in marker on a sticky note at the top of the stage, word by word as the voice says each word, and stays up until "Here's how." ends the hook; the why scene writes it again as it asks it back, and the recap ticks it (section 8.8). It says the spoken question, shortened, in its own words: at most ${writtenHookWords} words and ${max(board.hook, 'maxLength', 'the hook')} characters ("Only writes words. Finds orders?"). Keep to words the question says, so that each is written as it is said. Never a second riddle.
+- \`hookWritten\` and \`hookKey\`: style 2 (opt-in): use only when the task asks for style 2. \`"hookWritten": "whole"\` puts the whole written question on its note on the first frame, and a highlighter runs under each word as the voice says it (\`"spoken"\`, the default, writes it word by word). \`hookKey\` is words of \`hook\` as they stand in it, at most ${max(board.hookKey, 'maxLength', 'the hook key')} characters ("real order"), written in the accent colour wherever the question is.
 - \`parts\`: each is \`{id, title}\`, the title at most ${max(part.title, 'maxLength', 'a part title')} plain Latin characters. The header's chapter line writes the title of the part being taught, and no number. Name them like chapter labels a viewer would understand ("Out of reach", "One plug for every app", "Follow order 42"), not "The problem" or "How it works". The narration never says them.
 - \`terms\`: the words the video teaches, as the narration says them: at most ${termsMost}, each at most ${termMost} characters. The hook's question says none of them, and a teach scene says each one (section 7).
 - \`scenes\`: each is \`{id, role, part?, visual, narration, photo?}\`. \`role\` is one of ${SCENE_ROLES.map((role) => `\`${role}\``).join(', ')}. \`visual\` is one of ${VISUAL_V2_TYPES.map((type) => `\`${type}\``).join(', ')}.
@@ -943,6 +945,8 @@ A reading needs its box declared with a second line (\`"sub": "0.00 s"\`), so th
 **\`medium\` on an arrow.** \`{"from", "to", "medium": "radio" | "fiber"}\`: the arrow is drawn as what carries the message, and every message that crosses it takes its look. A radio link is the dotted air between two boxes, and its messages fly as arcs of radio waves, rippling out from the sender; a fiber is a cable with a glass core, and its messages run down it as streaks of light. A medium carries both ways, has no heads and is never dashed, so \`both\` and \`dashed\` mean nothing on it (\`validate\` warns of them). One \`send\` along a radio link and then a fiber leaves as radio and arrives as light.
 
 **\`"lock": true\` on \`send\` and \`broadcast\`.** The message travels locked: its head is a padlock, over any arrow. It changes nothing of when it goes or where.
+
+**\`"big": true\` on a \`note\`** (style 2 (opt-in): use only when the task asks for style 2). A keyword or a number (\`{"at", "do": "note", "text": "50,000", "big": true}\`), at most ${BIG_WORD_CHARS} characters, written large in marker in the middle of the stage over the picture dimmed under it: it pops in on its cue, leaves 1.2 s later, and nothing else moves. In its \`color\`, else in ink. It takes no \`near\`, is not written in the strip and is no line of the prescription or the next case. One at a time, and 5 s apart at least: the one moment a viewer should remember.
 
 **A \`set\` that changes a box's \`kind\` to or from a hardware kind** draws the box again: the old symbol goes as the new one is drawn in, over 12 frames. It is how a picture zooms in (a data center becomes the chip inside it, a server its CPU) and back out. Any other change of kind is made at once, as in version 1. A box that is still coming in, or that the \`set\` itself brings in, is drawn in as its new kind. At \`"@start"\` of a carried scene the box is already the new kind.
 

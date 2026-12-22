@@ -14,10 +14,12 @@ import {framesFromSeconds} from '../../src/core/constants';
 import {caseNotesOf, resolveStoryboard, type RenderProps} from '../../src/core/resolve';
 import {storyboardSchema, storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
 import {estimateTiming, type TimedWord, type VoiceTiming} from '../../src/core/timing';
-import {UNSAID_STEP_S, questionSpan, writeAlong} from '../../src/core/written';
+import {validateStoryboard} from '../../src/core/validate';
+import {UNSAID_STEP_S, keyedWords, questionSpan, writeAlong} from '../../src/core/written';
 import {brandFor, configSchema, loadConfig} from '../../src/pipeline/config';
 import {CASE_FRAMES, CLEAR, NEXT_CASE, NO_ZOOM, RX_DIM, RX_HOLD, caseDimAt, caseNoteAt, caseNoteLayout, caseNoteReach, casePlan, caseZoomAt, paperReach, sceneBottom, sceneTop, stripNotesFrom, stripsWritten, zoomedY, type PlannedNote} from '../../src/video/chrome/caseNote';
 import {sketchNotePlacement} from '../../src/video/design/sketch/CaseNote';
+import {TEMPLATES} from '../../src/video/templates';
 import {CASE_TEXT_LEAST, lintStoryboard} from '../../src/video/lint';
 import {Short} from '../../src/video/Short';
 import {HEADER, STAGE, STAGE_WITH_CAPTIONS, STAGE_WITH_CAST, TYPE, applyTemplate, type Rect} from '../../src/video/theme';
@@ -448,5 +450,69 @@ describe('the case note, drawn', () => {
     const sketch = casePlan(drawn(), STAGE).notes[0]!.layout;
     expect(casePlan(props, STAGE).notes[0]!.layout).toEqual(sketch);
     expect(caseNoteLayout({kind: 'question', size: 'headline', words: props.caseNotes![0]!.words}, STAGE)).toEqual(sketch);
+  });
+});
+
+describe('a question written whole, its key words in colour ("style 2")', () => {
+  const whole = (): StoryboardV2 => ({...video1(), hookWritten: 'whole', hookKey: 'real order'});
+  const timed = (board: StoryboardV2, brand = DEFAULT_BRAND): RenderProps => resolveStoryboard(board, estimateTiming(board, 'en', 0.99), {brand, episode: 1});
+
+  it('finds the key words where the hook says them one after another, whatever their case and punctuation', () => {
+    expect(keyedWords('Can words find a real order?', 'real order')).toEqual([4, 5]);
+    expect(keyedWords('Can words find a real order?', 'ORDER')).toEqual([5]);
+    expect(keyedWords('Can words find a real order?', 'order real')).toEqual([]);
+    expect(keyedWords('Can words find a real order?', '?')).toEqual([]);
+  });
+
+  it('puts every word on the note from the first frame, and pulls a highlighter under each as the voice says it', () => {
+    const props = timed(whole());
+    const plain = timed(video1());
+    const [hook] = props.caseNotes!;
+    expect(hook!.whole).toBe(true);
+    expect(plain.caseNotes![0]).not.toHaveProperty('whole');
+    // The take times every word as before: each word keeps its frame, and "real order?" are the key words.
+    expect(hook!.words.map((word) => word.frame)).toEqual(plain.caseNotes![0]!.words.map((word) => word.frame));
+    expect(hook!.words.filter((word) => word.key).map((word) => word.text)).toEqual(['real', 'order?']);
+    for (const stage of [STAGE, CAST_STAGE]) {
+      const planned = casePlan(props, stage).notes[0]!;
+      expect(caseNoteAt(planned, 0)!.words).toEqual(hook!.words.map(() => 1));
+      expect(caseNoteAt(casePlan(plain, stage).notes[0]!, 0)!.words.filter((share) => share >= 1)).toEqual([]);
+      hook!.words.forEach((word, k) => {
+        expect(caseNoteAt(planned, word.frame)!.marks![k], word.text).toBe(0);
+        expect(caseNoteAt(planned, word.frame + 2)!.marks![k], word.text).toBeGreaterThan(0);
+        expect(caseNoteAt(planned, word.frame + 12)!.marks![k], word.text).toBe(1);
+      });
+    }
+    // The question asked back is written as it is said, its key words in colour too.
+    const asked = props.caseNotes![1]!;
+    expect(asked).not.toHaveProperty('whole');
+    expect(asked.words.filter((word) => word.key).map((word) => word.text)).toEqual(['real', 'order?']);
+  });
+
+  it('draws the highlighter in both designs, and the key words in their colour', () => {
+    const marks = (markup: string): number => markup.split('data-note-highlight').length - 1;
+    for (const brand of [brandFor(loadConfig(), 'en'), {...brandFor(loadConfig(), 'en'), template: 'midnight' as const}]) {
+      const props = timed(whole(), brand);
+      const words = props.caseNotes![0]!.words;
+      expect(marks(markupAt(props, 0)), brand.template).toBe(0);
+      expect(marks(markupAt(props, words.at(-1)!.frame + 12)), brand.template).toBe(words.length);
+      if (brand.template !== 'midnight') {
+        const key = TEMPLATES[brand.template].paper.mark;
+        for (const word of ['real', 'order\\?']) expect(markupAt(props, 0), word).toMatch(new RegExp(`fill="${key}"[^>]*>${word}</text>`));
+        expect(markupAt(props, 0)).not.toMatch(new RegExp(`fill="${key}"[^>]*>words</text>`));
+      }
+    }
+  });
+
+  it('asks for a hook to write, and for key words that are the hook\'s own', () => {
+    const hookErrors = (board: unknown): string[] => {
+      const result = validateStoryboard(board, {format: 'short3'});
+      return result.issues.filter((issue) => issue.level === 'error' && issue.path.startsWith('hook')).map((issue) => issue.path);
+    };
+    expect(hookErrors(whole())).toEqual([]);
+    expect(hookErrors({...whole(), hookKey: 'real database'})).toEqual(['hookKey']);
+    const bare: Partial<StoryboardV2> = {...whole()};
+    delete bare.hook;
+    expect(hookErrors(bare)).toEqual(['hookWritten', 'hookKey']);
   });
 });

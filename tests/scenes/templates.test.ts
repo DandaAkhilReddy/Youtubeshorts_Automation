@@ -90,6 +90,10 @@ describe('templates', () => {
         // What is written on paper notes (the hook, the end card, the language tag): its ink and its coloured marker.
         expect(contrast(look.paper.ink, look.paper.fill), 'ink on paper').toBeGreaterThanOrEqual(7);
         expect(contrast(look.paper.mark, look.paper.fill), 'marker on paper').toBeGreaterThanOrEqual(4.5);
+        // A word of a question written whole, once it is said: ink, and the marker of a key word, on the highlighter.
+        const said = mix(look.paper.fill, look.paper.highlight.color, look.paper.highlight.strength);
+        expect(contrast(look.paper.ink, said), 'ink on the note highlighter').toBeGreaterThanOrEqual(7);
+        expect(contrast(look.paper.mark, said), 'a key word on the note highlighter').toBeGreaterThanOrEqual(3);
         // A caption word under the highlighter, as it is laid over the board. Only the design that draws one is held
         // to it: the first design marks the word being said in its own way.
         for (const surface of look.design === 'sketch' ? [look.bg, look.bgSoft] : []) {
@@ -283,6 +287,7 @@ describe('designs', () => {
     'lineLayer',
     'entrance',
     'Note',
+    'BigWord',
     'ArrowLabel',
     'MessageLabel',
     'SequenceLabel',

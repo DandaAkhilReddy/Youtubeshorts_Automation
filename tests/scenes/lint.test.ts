@@ -3,8 +3,8 @@ import path from 'node:path';
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 import {DEFAULT_BRAND} from '../../src/core/brand';
 import {LANGUAGES} from '../../src/core/languages';
-import type {ResolvedDiagram} from '../../src/core/resolve';
-import type {Storyboard} from '../../src/core/storyboard';
+import {caseNotesOf, resolveStoryboard, type ResolvedDiagram} from '../../src/core/resolve';
+import {storyboardV2Schema, type Storyboard, type StoryboardV2} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard, type Issue} from '../../src/core/validate';
 import {brandFor, loadConfig} from '../../src/pipeline/config';
@@ -1687,5 +1687,52 @@ describe('lintStoryboard: on the stage of a channel that burns captions in', () 
       expect(lintStoryboard(result.storyboard, {stage: STAGE_WITH_CAPTIONS}).filter((issue) => issue.level === 'error'), path.basename(file)).toEqual([]);
     }
     expect([...kinds].sort()).toEqual(['diagram', 'log', 'ring', 'sequence']);
+  });
+});
+
+/** Video 1 of the 3-minute Shorts, to hang a "style 2" step on. */
+const mcpShort = (): StoryboardV2 => storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/handed-over/what-is-mcp.json', 'utf8')));
+/** It, with steps added at the end of the steps of one of its scenes. */
+const withSteps = (index: number, steps: unknown[], board = mcpShort()): StoryboardV2 => {
+  const scene = board.scenes[index]!;
+  if (scene.visual.type !== 'diagram') throw new Error(`scene ${index} is not a diagram`);
+  return storyboardV2Schema.parse({...board, scenes: board.scenes.map((each, k) => (k === index ? {...each, visual: {...each.visual, steps: [...(scene.visual as {steps?: unknown[]}).steps!, ...steps]}} : each))});
+};
+const big = (at: string, text: string): unknown => ({at, do: 'note', text, big: true});
+/** What a 3-minute Short's checks say about one of its steps, errors and warnings alike. */
+const saidOf = (board: StoryboardV2, fragment: RegExp): string[] => {
+  const validated = validateStoryboard(board, {format: 'short3'});
+  const all = [...validated.issues, ...(validated.ok ? lintStoryboard(validated.storyboard, {stage: STAGE_WITH_CAST}) : [])];
+  return all.filter((issue) => fragment.test(issue.message)).map((issue) => `${issue.level} ${issue.path}: ${issue.message}`);
+};
+
+describe('lintStoryboard: big words ("style 2")', () => {
+  const recap = (): number => mcpShort().scenes.findIndex((scene) => scene.role === 'recap');
+
+  it('has nothing to say about one that fits, well apart from any other', () => {
+    expect(saidOf(withSteps(1, [big('@50%', '50,000')]), /big word/)).toEqual([]);
+  });
+
+  it('refuses one near a box, or longer than a keyword or a number', () => {
+    expect(saidOf(withSteps(1, [{at: '@50%', do: 'note', text: '50,000', big: true, near: 'chat'}]), /big word/)).toEqual([expect.stringMatching(/^error scenes\[1\]\.visual\.steps\[\d+\]: .*not near a box/)]);
+    expect(saidOf(withSteps(1, [big('@50%', 'A very long phrase')]), /big word/)).toEqual([expect.stringMatching(/^error .*at most 14 characters/)]);
+  });
+
+  it('says when one does not fit the middle of the stage, or comes on the heels of another', () => {
+    expect(saidOf(withSteps(1, [big('@50%', 'WWWWWWWWWWWWWW')]), /big word/)).toEqual([expect.stringMatching(/^error .*does not fit the middle of the stage/)]);
+    expect(saidOf(withSteps(1, [big('@50%', '50,000'), big('@60%', '99.9%')]), /big word/)).toEqual([expect.stringMatching(/^warning .*"99\.9%" comes less than 5 s after "50,000"/)]);
+  });
+
+  it('keeps a big word out of the prescription and the next case: it is no note of the strip', () => {
+    const plain = mcpShort();
+    const board = withSteps(recap(), [big('@10%', 'MCP')], plain);
+    const linesOf = (storyboard: StoryboardV2) => {
+      const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: DEFAULT_BRAND});
+      return caseNotesOf(storyboard, estimateTiming(storyboard, 'en'), props.scenes).flatMap((note) => note.rx?.lines.map((line) => line.text) ?? []);
+    };
+    expect(linesOf(plain)).toHaveLength(4);
+    expect(linesOf(board)).toEqual(linesOf(plain));
+    // Four notes of the recap and a big word are still a prescription of four lines: nothing is over its four.
+    expect(saidOf(board, /prescription, which holds/)).toEqual([]);
   });
 });

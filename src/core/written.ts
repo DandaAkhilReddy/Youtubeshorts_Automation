@@ -56,6 +56,21 @@ export const matchable = (word: string): string => {
 };
 
 /**
+ * Which words of `text`, by their place in it, are the words of `key` (`hookKey` of a storyboard): the first run of
+ * words of `text` that are those of `key`, compared without case or punctuation (`comparable`). None when `text` does
+ * not say them.
+ */
+export function keyedWords(text: string, key: string): number[] {
+  const words = splitWords(text).map((word) => comparable(word.text));
+  const wanted = splitWords(key).map((word) => comparable(word.text)).filter((word) => word !== '');
+  if (wanted.length === 0) return [];
+  for (let start = 0; start + wanted.length <= words.length; start++) {
+    if (wanted.every((word, k) => words[start + k] === word)) return wanted.map((_, k) => start + k);
+  }
+  return [];
+}
+
+/**
  * How to write a line the voice says none of: by the cue markers of its scene. `source` is the scene's narration in
  * the language the line is written in (English), with its cue markers; `times` the second of the video each cue is
  * said at in the narration being drawn; `upTo` where the line's stretch ends in it, as in the narration drawn: where

@@ -431,3 +431,20 @@ export function noteBox(text: string, anchor: Box | undefined, stage: Rect): Box
   }
   return {cx: Math.min(Math.max(anchor.cx, stage.x + w / 2), stage.x + stage.width - w / 2), cy: anchor.cy - anchor.h / 2 - NOTE_LIFT, w, h};
 }
+
+/** A big word ("style 2"): the sizes it is written between, and the room kept clear of the stage's sides. */
+export const BIG_WORD = {most: 160, least: 96, side: 24} as const;
+/** Room past each end of a big word for what is drawn behind it, and how tall its box is, both in em. */
+const BIG_WORD_PAD = 0.3;
+const BIG_WORD_HEIGHT = 1.3;
+
+/**
+ * Where a big word stands, in the middle of the stage, and the size it is written at: as large as `BIG_WORD.most`,
+ * smaller where it has to be to leave the sides of the stage clear. Measured as the wider of the label font and the
+ * board's handwriting, so that a design writing in either fits.
+ */
+export function bigWordPlace(text: string, stage: Rect): {box: Box; size: number} {
+  const em = Math.max(textWidth(text, 1, 'heavy'), textWidth(text, 1, 'shantell'));
+  const size = Math.min(BIG_WORD.most, Math.floor((stage.width - 2 * BIG_WORD.side) / (em + BIG_WORD_PAD)));
+  return {box: {cx: stage.x + stage.width / 2, cy: stage.y + stage.height / 2, w: (em + BIG_WORD_PAD) * size, h: BIG_WORD_HEIGHT * size}, size};
+}

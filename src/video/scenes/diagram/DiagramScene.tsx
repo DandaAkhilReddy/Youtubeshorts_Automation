@@ -1,5 +1,6 @@
 import React, {useMemo} from 'react';
 import {useCurrentFrame} from 'remotion';
+import {isBigWord} from '../../../core/build';
 import {HEIGHT, WIDTH} from '../../../core/constants';
 import type {ResolvedDiagram} from '../../../core/resolve';
 import {design} from '../../design';
@@ -10,8 +11,8 @@ import {NodeCard} from '../../kit/NodeCard';
 import {seedOf} from '../../kit/seed';
 import {COLOR_HEX, theme, type Rect, dimTo} from '../../theme';
 import {alikeRows} from '../alike';
-import {MAX_DATA_ROWS, MESSAGE_DOT_RADIUS, edgeLabelBox, edgeLabelFade, edgeLabelShown, hopLengths, layoutDiagram, messageLabelBox, messageLabelShown, noteBox} from './layout';
-import {computeDiagramState, edgeKey, type Hop} from './state';
+import {MAX_DATA_ROWS, MESSAGE_DOT_RADIUS, bigWordPlace, edgeLabelBox, edgeLabelFade, edgeLabelShown, hopLengths, layoutDiagram, messageLabelBox, messageLabelShown, noteBox} from './layout';
+import {computeDiagramState, edgeKey, type Hop, type NoteState} from './state';
 
 export type DiagramSceneProps = {
   visual: ResolvedDiagram;
@@ -42,6 +43,12 @@ const wayTo = (from: Box, to: Box | undefined): Point | null => {
   const length = Math.hypot(to.cx - from.cx, to.cy - from.cy);
   return length > 0 ? {x: (to.cx - from.cx) / length, y: (to.cy - from.cy) / length} : null;
 };
+
+/** What is left of the picture's strength under a big word. */
+const UNDER_BIG_WORD = 0.25;
+
+/** A layer over the whole frame, its children placed in frame px. */
+const LAYER: React.CSSProperties = {position: 'absolute', left: 0, top: 0, width: WIDTH, height: HEIGHT};
 
 /** Boxes, arrows and messages. Coordinates are absolute pixels of the 1080x1920 frame. */
 export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entranceLead = 0, sceneFrames, stripBusy, alike, origin = 0, around}) => {
@@ -92,8 +99,22 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
     );
   });
 
-  return (
-    <div style={{position: 'absolute', left: 0, top: 0, width: WIDTH, height: HEIGHT}}>
+  // Big words are written over the picture, which dims under them; the strip's notes stand as they are. A scene
+  // without one is drawn as it always was.
+  const bigs = visual.steps.some(isBigWord);
+  const notes = bigs ? state.notes.filter((note) => !note.big) : state.notes;
+  const dim = bigs ? Math.max(0, ...state.notes.map((note) => (note.big ? note.appear : 0))) : 0;
+
+  const drawNote = (note: NoteState): React.ReactNode => {
+    const anchor = note.near ? layout.boxes[note.near] : undefined;
+    const place = noteBox(note.text, anchor, stage);
+    // Only a note in the strip shares its place with the hook and the end card; one above a box does not.
+    const appear = anchor ? note.appear : note.appear * stripClear(frame, stripBusy);
+    return <Callout key={note.key} text={note.text} box={place} color={note.color} appear={appear} maxWidth={calloutMaxWidth(stage)} />;
+  };
+
+  const picture = (
+    <>
       {/* Group containers sit behind everything. */}
       {layout.groups.map((group) => {
         const g = state.groups.find((entry) => entry.id === group.id);
@@ -189,13 +210,28 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
         })}
       </svg>
 
-      {state.notes.map((note) => {
-        const anchor = note.near ? layout.boxes[note.near] : undefined;
-        const place = noteBox(note.text, anchor, stage);
-        // Only a note in the strip shares its place with the hook and the end card; one above a box does not.
-        const appear = anchor ? note.appear : note.appear * stripClear(frame, stripBusy);
-        return <Callout key={note.key} text={note.text} box={place} color={note.color} appear={appear} maxWidth={calloutMaxWidth(stage)} />;
-      })}
+      {(bigs ? notes.filter((note) => note.near) : notes).map(drawNote)}
+    </>
+  );
+
+  return (
+    <div style={LAYER}>
+      {bigs ? (
+        <>
+          <div data-picture="true" style={{...LAYER, opacity: Number((1 - (1 - UNDER_BIG_WORD) * dim).toFixed(4))}}>
+            {picture}
+          </div>
+          {notes.filter((note) => !note.near).map(drawNote)}
+          {state.notes
+            .filter((note) => note.big)
+            .map((note) => {
+              const place = bigWordPlace(note.text, stage);
+              return <drawing.BigWord key={note.key} box={place.box} text={note.text} size={place.size} color={note.color} scale={note.big!.scale} opacity={note.appear} seed={seedOf(`big ${note.text}`)} />;
+            })}
+        </>
+      ) : (
+        picture
+      )}
     </div>
   );
 };

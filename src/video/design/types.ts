@@ -188,6 +188,21 @@ export type GroupFrameProps = {
 // The small things written over the picture. Each is handed the box the layout gave it, which is the box the
 // layout checks test, and draws inside it: no shadow, outline or letter may reach past it.
 
+/** A big keyword or number over the dimmed picture ("style 2"), in the middle of the stage. */
+export type BigWordProps = {
+  /** Where it goes (`bigWordPlace`), at its full size. */
+  box: Box;
+  text: string;
+  /** The size its letters are written at, in px: it fits the box, measured as the layout measures it. */
+  size: number;
+  color: string;
+  /** How large it is drawn now, about the middle of its box: it pops in and swells as it leaves. */
+  scale: number;
+  /** 0 = absent, 1 = fully in. */
+  opacity: number;
+  seed: number;
+};
+
 /** A short note: in the strip under the stage, or above the box it is about. */
 export type NoteProps = {
   text: string;
@@ -603,6 +618,7 @@ export type Design = {
   entrance: (appear: number) => Entrance;
 
   Note: React.FC<NoteProps>;
+  BigWord: React.FC<BigWordProps>;
   ArrowLabel: React.FC<ArrowLabelProps>;
   MessageLabel: React.FC<MessageLabelProps>;
   SequenceLabel: React.FC<SequenceLabelProps>;

@@ -30,8 +30,9 @@ const PlainTick: React.FC<{box: Box; shown: number}> = ({box, shown}) => {
 
 /**
  * The case note of the first design: a card of the look's panels at the top of the stage, its question written in
- * the label font, the stamp of a next case in the look's colour of failure, and the prescription in the colour the
- * video leads with. It fades in and out where it stands.
+ * the label font (its key words in the colour the video leads with), the stamp of a next case in the look's colour of
+ * failure, and the prescription in that leading colour. A question written whole is on the card from the start, and a
+ * line in the leading colour is drawn under each word as the voice says it. It fades in and out where it stands.
  */
 export const PlainCaseNote: React.FC<CaseNoteProps> = ({layout, state, accent}) => {
   const {paper, question, stamp, rx} = layout;
@@ -51,8 +52,15 @@ export const PlainCaseNote: React.FC<CaseNoteProps> = ({layout, state, accent}) 
             </text>
           </g>
         ) : null}
+        {state.marks
+          ? words.map((word) => {
+              const shown = clamp01(state.marks![word.index] ?? 0);
+              const y = word.cy + 0.5 * question.size;
+              return shown > 0.001 ? <line key={`mark-${word.index}`} data-note-highlight="true" x1={word.x} y1={y} x2={word.x + word.width * shown} y2={y} stroke={accent} strokeWidth={0.1 * question.size} strokeLinecap="round" /> : null;
+            })
+          : null}
         {words.map((word) => (
-          <Written key={word.index} text={word.text} x={word.x} cy={word.cy} width={word.width} size={question.size} shown={state.words[word.index] ?? 0} color={theme.text} />
+          <Written key={word.index} text={word.text} x={word.x} cy={word.cy} width={word.width} size={question.size} shown={state.words[word.index] ?? 0} color={word.key ? accent : theme.text} />
         ))}
         {question.tick ? <PlainTick box={question.tick} shown={state.tick} /> : null}
         {rx && state.grown > 0.001 ? (

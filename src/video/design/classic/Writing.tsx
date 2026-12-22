@@ -5,7 +5,7 @@ import {chipBorder, chipDrop, chipEdge, chipFace, chipRadius} from '../../kit/ch
 import {StatusMark} from '../../kit/icons';
 import {calloutFontSize} from '../../kit/text';
 import {TYPE, hexToRgba, shadowColor, theme} from '../../theme';
-import type {ArrowLabelProps, BadgeProps, DataRowsProps, MarkProps, MessageLabelProps, NoteProps, SequenceLabelProps} from '../types';
+import type {ArrowLabelProps, BadgeProps, BigWordProps, DataRowsProps, MarkProps, MessageLabelProps, NoteProps, SequenceLabelProps} from '../types';
 
 /**
  * The small things the first design writes over the picture: chips with the look's corners, border, fill and
@@ -214,3 +214,17 @@ export const ClassicMark: React.FC<MarkProps> = ({type, strength, box, open}) =>
     </div>
   );
 };
+
+/** A big keyword or number: large heavy letters ringed in the colour of the ground, so that they read over the dimmed picture. */
+export const ClassicBigWord: React.FC<BigWordProps> = ({box, text, size, color, scale, opacity}) => (
+  <div
+    data-big-word="true"
+    style={{position: 'absolute', left: box.cx - box.w / 2, top: box.cy - box.h / 2, width: box.w, height: box.h, transform: `scale(${scale.toFixed(4)})`, opacity: Number(opacity.toFixed(4))}}
+  >
+    <svg width={box.w} height={box.h} viewBox={`0 0 ${box.w.toFixed(2)} ${box.h.toFixed(2)}`} style={{overflow: 'visible'}}>
+      <text x={box.w / 2} y={box.h / 2 + 0.36 * size} textAnchor="middle" fontFamily={theme.fontLatin} fontWeight={800} fontSize={size} fill={color} stroke={theme.bg} strokeWidth={0.16 * size} strokeLinejoin="round" paintOrder="stroke" style={{whiteSpace: 'pre'}}>
+        {text}
+      </text>
+    </svg>
+  </div>
+);

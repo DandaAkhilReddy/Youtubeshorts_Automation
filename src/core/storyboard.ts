@@ -163,6 +163,12 @@ const broadcastShape = {
   wait: z.boolean().optional(),
 };
 
+/** What a node going down says, in both versions of the storyboard. */
+const failShape = {ids: z.array(idSchema).min(1).max(6)};
+
+/** What a note says, in both versions of the storyboard. */
+const noteShape = {text: z.string().min(1).max(36), near: idSchema.optional(), color: colorSchema.optional()};
+
 /**
  * The steps of a diagram, one schema each, so that the steps of version 2 (below) are those of version 1 but where
  * they add to one.
@@ -184,7 +190,7 @@ const diagramSteps = {
   /** Remove every highlight, dim and note. */
   clear: step('clear', {}),
   /** Node goes down. Messages sent to it fail. */
-  fail: step('fail', {ids: z.array(idSchema).min(1).max(6)}),
+  fail: step('fail', failShape),
   recover: step('recover', {ids: z.array(idSchema).min(1).max(6)}),
   /** Small chip on a node's corner (a role, a count, a status). Empty text removes it. */
   badge: step('badge', {id: idSchema, text: z.string().max(12), color: colorSchema.optional()}),
@@ -199,7 +205,7 @@ const diagramSteps = {
   /** A row of data lands inside a node (a database, cache or queue). Newest three are shown. */
   store: step('store', {id: idSchema, text: z.string().min(1).max(16)}),
   /** A short callout. Keep it to a few words; the voice does the explaining. */
-  note: step('note', {text: z.string().min(1).max(36), near: idSchema.optional(), color: colorSchema.optional()}),
+  note: step('note', noteShape),
 };
 
 export const diagramStepSchema = z.discriminatedUnion('do', [
@@ -520,8 +526,17 @@ const locked = {
   /** The message travels locked (encrypted): its head is drawn as a padlock, whatever it crosses. */
   lock: z.boolean().optional(),
 };
-/** A message of a 3-minute Short: as in version 1, and it may travel locked. */
-export const sendStepV2Schema = step('send', {...sendShape, ...locked});
+/**
+ * A step of a 3-minute Short's diagram may jolt the board ("style 2"): a few frames of shake, on its cue, or for a
+ * message as it lands.
+ */
+const shaken = {
+  /** The board jolts as this happens: 8 frames, a few px, dying away. */
+  shake: z.boolean().optional(),
+};
+
+/** A message of a 3-minute Short: as in version 1, and it may travel locked, and jolt the board as it lands. */
+export const sendStepV2Schema = step('send', {...sendShape, ...locked, ...shaken});
 export const broadcastStepV2Schema = step('broadcast', {...broadcastShape, ...locked});
 
 /** What a stamp leaves by a box: a tick, a cross, a closed padlock or an open one; "none" takes it off. */
@@ -533,11 +548,31 @@ export type StampType = Exclude<(typeof STAMPS)[number], 'none'>;
  * "none": "found it" (a tick), "not here" (a cross), "locked" (a closed padlock) and "unlocked" (a padlock that springs
  * open as it is stamped).
  */
-export const stampStepSchema = step('stamp', {id: idSchema, stamp: z.enum(STAMPS)});
+export const stampStepSchema = step('stamp', {id: idSchema, stamp: z.enum(STAMPS), ...shaken});
+
+/** A node of a 3-minute Short going down, which may jolt the board. */
+export const failStepV2Schema = step('fail', {...failShape, ...shaken});
+
+/** The most characters a big word may have. */
+export const BIG_WORD_CHARS = 14;
 
 /**
- * The steps of a diagram in a 3-minute Short: those of version 1, a message that may be locked, `count` and `stamp`.
- * Each is listed under the name its `do` has.
+ * A note of a 3-minute Short: the note of version 1, or a big word ("style 2"), which is written large in the middle of
+ * the stage over the picture dimmed under it, pops in, and leaves a second later: a keyword or a number.
+ */
+export const noteStepV2Schema = step('note', {...noteShape, big: z.boolean().optional()});
+
+/**
+ * The camera of a 3-minute Short's diagram ("style 2"): from its cue it pushes in to the named things (boxes, groups or
+ * "a>b" arrows) and holds them until the next zoom; no ids is the whole board again. It is back at the whole board
+ * before the scene ends. `scale` says how far to push in; left out, as far as fits the named things, at most 1.8x.
+ */
+export const zoomStepSchema = step('zoom', {ids: z.array(refSchema).max(6), scale: z.number().min(1.2).max(2).optional()});
+
+/**
+ * The steps of a diagram in a 3-minute Short: those of version 1, a message that may be locked, `count`, `stamp` and
+ * `zoom`; a `send`, `fail` or `stamp` may jolt the board, and a `note` may be a big word. Each is listed under the name
+ * its `do` has.
  */
 export const diagramStepV2Schema = z.discriminatedUnion('do', [
   diagramSteps.show,
@@ -548,14 +583,15 @@ export const diagramStepV2Schema = z.discriminatedUnion('do', [
   diagramSteps.pulse,
   diagramSteps.dim,
   diagramSteps.clear,
-  diagramSteps.fail,
+  failStepV2Schema,
   diagramSteps.recover,
   diagramSteps.badge,
   diagramSteps.set,
   diagramSteps.store,
-  diagramSteps.note,
+  noteStepV2Schema,
   countStepSchema,
   stampStepSchema,
+  zoomStepSchema,
 ]);
 
 /**
@@ -751,6 +787,14 @@ export const storyboardV2Schema = z.strictObject({
   /** The format of the video. One for now; a storyboard of version 1 names none and is a 59-second Short. */
   format: z.literal('short3'),
   ...head,
+  /**
+   * How the written question (`hook`) comes on ("style 2"): "spoken" (the default), written word by word as the voice
+   * says it, or "whole", the whole question on its note from the first frame, a highlighter run under each word as the
+   * voice says it.
+   */
+  hookWritten: z.enum(['spoken', 'whole']).optional(),
+  /** Words of `hook` held in the accent colour wherever the question is written, as they stand in it ("real order"). */
+  hookKey: z.string().min(1).max(24).optional(),
   /** The sections of the video, in the order they are taught. */
   parts: z.array(partSchema).min(2).max(4),
   /**
@@ -781,6 +825,7 @@ export type DiagramEdgeV2 = z.infer<typeof diagramEdgeV2Schema>;
 export type DiagramStepV2 = z.infer<typeof diagramStepV2Schema>;
 export type CountStep = z.infer<typeof countStepSchema>;
 export type StampStep = z.infer<typeof stampStepSchema>;
+export type ZoomStep = z.infer<typeof zoomStepSchema>;
 export type AgendaVisual = z.infer<typeof agendaVisualSchema>;
 export type RecapVisual = z.infer<typeof recapVisualSchema>;
 export type CodeVisual = z.infer<typeof codeVisualSchema>;

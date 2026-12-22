@@ -45,7 +45,7 @@ export const blackboard: Look = {
   card: {...sketch.card, tint: 0.2},
   // Chalk on a dark board stays outlines on a wash of their own colour: pastel fills would glare on it.
   fills: null,
-  paper: {fill: '#F2DC62', ink: '#1D2228', mark: '#1E56C0', shadowRgb: '0, 0, 0', shadow: 0.7},
+  paper: {fill: '#F2DC62', ink: '#1D2228', mark: '#1E56C0', shadowRgb: '0, 0, 0', shadow: 0.7, highlight: {color: '#FF9A3C', strength: 0.6}},
   highlighter: {color: '#7A6418', strength: 0.88},
   captionDesk: {fill: '#1F242B', edge: 'rgba(232, 236, 241, 0.28)', radius: 30, shadowRgb: '0, 0, 0', shadow: 0.4},
   captionInk: {halo: '#1F242B', width: 3, alpha: 1, soft: 10},

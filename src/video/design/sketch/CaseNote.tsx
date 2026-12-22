@@ -7,12 +7,16 @@ import {unit} from '../../kit/seed';
 import {COLOR_HEX, theme, type Rect} from '../../theme';
 import type {CaseNoteProps} from '../types';
 import {faceFor} from './faces';
-import {boilOf, drawn, handCurve, handDash} from './hand';
+import {boilOf, drawn, handCurve, handDash, handHighlight} from './hand';
 import {paperShadow} from './Sticky';
 import {insideLoop} from './Writing';
 
 /** Where a handwritten line's baseline sits below the middle of its line, in em: its capitals and descenders centred. */
 const BASELINE = 0.3;
+/** The highlighter under a word of a question written whole: from this far above its baseline to this far below, and past each end, in em. */
+const HIGHLIGHT = {above: 0.68, below: 0.16, reach: 0.12} as const;
+/** Room round a pull of the highlighter for the waver of its edges, in px. */
+const WAVER = 6;
 /** The most the note is tilted, in degrees, and how far it lifts as it lands and leaves, in px. */
 const TILT_MOST = 0.6;
 const LIFT = 6;
@@ -70,6 +74,25 @@ const Writing: React.FC<{text: string; x: number; cy: number; width: number; siz
   );
 };
 
+/** One pull of the highlighter under a word, from left to right: what of it has been pulled so far, as a clip widening from the left. */
+const Marked: React.FC<{x: number; cy: number; width: number; size: number; shown: number; seed: number; boil: number}> = ({x, cy, width, size, shown, seed, boil}) => {
+  if (shown <= 0.001) return null;
+  const across = width + 2 * HIGHLIGHT.reach * size;
+  const height = (HIGHLIGHT.above + HIGHLIGHT.below) * size;
+  const left = x - HIGHLIGHT.reach * size - WAVER;
+  const top = cy + (BASELINE - HIGHLIGHT.above) * size - WAVER;
+  return (
+    <svg x={left} y={top} width={(across + 2 * WAVER) * clamp01(shown)} height={height + 2 * WAVER} overflow="hidden" data-note-highlight="true">
+      <path
+        transform={`translate(${WAVER} ${WAVER})`}
+        d={handHighlight(across, height, {seed, boil, slant: height * 0.28, bow: 1.8, jitter: 1.2})}
+        fill={theme.paper.highlight.color}
+        opacity={theme.paper.highlight.strength}
+      />
+    </svg>
+  );
+};
+
 /** A tick of green marker in `box`: a short stroke down, a long one up, drawn as `shown` goes from 0 to 1. */
 const Tick: React.FC<{box: Box; shown: number; seed: number; boil: number}> = ({box, shown, seed, boil}) => {
   if (shown <= 0.001) return null;
@@ -93,7 +116,9 @@ const Tick: React.FC<{box: Box; shown: number; seed: number; boil: number}> = ({
 
 /**
  * A case note on the whiteboard: our sticky note, pressed onto the top of the board at a slight slant, with the
- * question written on it in marker word by word as the voice says it. The next case's note has "NEXT CASE" stamped
+ * question written on it in marker word by word as the voice says it, its key words in the blue marker. A question
+ * written whole is on the note from the start, and a highlighter is pulled under each word as the voice says it. The
+ * next case's note has "NEXT CASE" stamped
  * on it in red, circled. At the recap the note grows down into a prescription: a marker rule under the question, a
  * blue "Rx", a line for each of the recap's notes with a green tick before it, the doctor's signature in blue marker
  * with a flourish under it, and a green tick after the question. It lands from just above and leaves by lifting off.
@@ -145,8 +170,13 @@ export const SketchCaseNote: React.FC<CaseNoteProps> = ({layout, state, seed}) =
             </text>
           </g>
         ) : null}
+        {state.marks
+          ? words.map((word) => (
+              <Marked key={`mark-${word.index}`} x={word.x} cy={word.cy} width={word.width} size={question.size} shown={state.marks![word.index] ?? 0} seed={seed + 101 + word.index} boil={boil} />
+            ))
+          : null}
         {words.map((word) => (
-          <Writing key={word.index} text={word.text} x={word.x} cy={word.cy} width={word.width} size={question.size} shown={state.words[word.index] ?? 0} color={ink} />
+          <Writing key={word.index} text={word.text} x={word.x} cy={word.cy} width={word.width} size={question.size} shown={state.words[word.index] ?? 0} color={word.key ? theme.paper.mark : ink} />
         ))}
         {question.tick ? <Tick box={question.tick} shown={state.tick} seed={seed + 17} boil={boil} /> : null}
         {rx && rule && state.grown > 0.001 ? (

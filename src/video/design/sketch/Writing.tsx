@@ -4,11 +4,11 @@ import {clamp01, lerp} from '../../kit/anim';
 import {BADGE, ROW_SIZE, markShown} from '../../kit/card';
 import type {Box, Point} from '../../kit/geometry';
 import {unit} from '../../kit/seed';
-import {CALLOUT_CHROME, calloutFontSize, textWidth} from '../../kit/text';
+import {CALLOUT_CHROME, calloutFontSize, fitFontSize, textWidth} from '../../kit/text';
 import {TYPE, theme, dimTo} from '../../theme';
-import type {ArrowLabelProps, BadgeProps, DataRowsProps, MarkProps, MessageLabelProps, NoteProps, SequenceLabelProps} from '../types';
-import {handSetting, inkReach, type HandSetting} from './faces';
-import {boilOf, drawn, handDash, handLoop, handPatch, handRing, type Stroke} from './hand';
+import type {ArrowLabelProps, BadgeProps, BigWordProps, DataRowsProps, MarkProps, MessageLabelProps, NoteProps, SequenceLabelProps} from '../types';
+import {faceFor, handSetting, inkReach, type HandSetting} from './faces';
+import {boilOf, drawn, handDash, handHighlight, handLoop, handPatch, handRing, type Stroke} from './hand';
 
 /*
  * The small things written over the whiteboard: notes, the labels of arrows and messages, badges, stored rows and
@@ -397,5 +397,32 @@ export const SketchMark: React.FC<MarkProps> = ({type, strength, box, seed, open
         <PadlockInk half={half} shown={shown} open={type === 'unlocked' ? (open ?? 1) : 0} color={color} seed={seed} boil={boil} />
       )}
     </svg>
+  );
+};
+
+/** A big keyword or number on the whiteboard: a highlighter swiped across the middle of the stage, the word written large over it in marker. */
+export const SketchBigWord: React.FC<BigWordProps> = ({box, text, size, color, scale, opacity, seed}) => {
+  const frame = useCurrentFrame();
+  const face = faceFor(text, 'heavy');
+  const swipe = {width: box.w - 0.04 * size, height: 0.56 * size};
+  // The handwriting's capitals and digits, centred in the box.
+  const baseline = box.h / 2 + 0.35 * size;
+  return (
+    <div
+      data-big-word="true"
+      style={{position: 'absolute', left: box.cx - box.w / 2, top: box.cy - box.h / 2, width: box.w, height: box.h, transform: `scale(${scale.toFixed(4)})`, opacity: Number(opacity.toFixed(4))}}
+    >
+      <svg width={box.w} height={box.h} viewBox={`0 0 ${box.w.toFixed(2)} ${box.h.toFixed(2)}`} style={{overflow: 'visible'}}>
+        <path
+          transform={`translate(${((box.w - swipe.width) / 2).toFixed(2)} ${(baseline - 0.46 * size).toFixed(2)})`}
+          d={handHighlight(swipe.width, swipe.height, {seed, boil: boilOf(frame), slant: swipe.height * 0.3, bow: 3, jitter: 1.6})}
+          fill={theme.highlighter.color}
+          opacity={theme.highlighter.strength}
+        />
+        <text x={box.w / 2} y={baseline} textAnchor="middle" fontFamily={face.family} fontWeight={face.weight} fontSize={fitFontSize(text, box.w - 0.3 * size, size, face.metrics)} fill={color} style={{whiteSpace: 'pre'}}>
+          {text}
+        </text>
+      </svg>
+    </div>
   );
 };
