@@ -294,13 +294,13 @@ describe('the learning path', () => {
   // Those videos stand on their own, so they come before the general topics some of them touch
   // (OAuth, server-sent events).
   it('runs the MCP, tool-call and evals series straight after the first episode', () => {
-    const series = topics.slice(1, 25);
+    const series = topics.slice(1, 26);
     expect(series[0]?.id).toBe('what-is-mcp');
     expect(series.at(-1)?.id).toBe('evals-in-ci');
     expect(series.filter((topic) => !['MCP', 'Tool Calls', 'AI Agents', 'Evals'].includes(topic.kicker)).map((topic) => topic.id)).toEqual([]);
     for (const kicker of ['MCP', 'Tool Calls', 'Evals']) expect(series.filter((topic) => topic.kicker === kicker).length).toBeGreaterThanOrEqual(5);
     // No second video on the same subject further down the list.
-    const later = topics.slice(25).filter((topic) => ['MCP', 'Tool Calls', 'Evals'].includes(topic.kicker));
+    const later = topics.slice(26).filter((topic) => ['MCP', 'Tool Calls', 'Evals'].includes(topic.kicker));
     expect(later.map((topic) => topic.id)).toEqual([]);
   });
 

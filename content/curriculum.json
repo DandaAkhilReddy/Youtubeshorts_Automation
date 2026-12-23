@@ -208,6 +208,23 @@
       ]
     },
     {
+      "id": "mcp-vs-api",
+      "title": "MCP vs API",
+      "kicker": "MCP",
+      "summary": "MCP does not replace APIs. With an API, your code decides every call in advance. With MCP, an AI app discovers the tools while it runs and the model picks one, and the MCP server usually calls the same API underneath.",
+      "keyPoints": [
+        "With an API, a developer reads the docs and writes the code for each call before the app runs.",
+        "With MCP, the app asks the server for its tools with tools/list while it runs, the model picks one, and the app sends tools/call.",
+        "MCP does not replace the API: the MCP server usually wraps it and makes the same API call underneath.",
+        "When the server adds a tool, the app finds it in the next tools/list, with no new code in the app.",
+        "The cost is an extra hop, and every tool definition takes up tokens in the model's context. If your code already knows which call to make, call the API directly."
+      ],
+      "visualHint": "Diagram. First a developer writes two calls into an app, which sends them to the API. Then a column of LLM, AI App, MCP Server and Orders API: the app lists the tools, the LLM picks one, the app sends tools/call and the server calls the API. Last, a square: Your Code straight to the API, beside AI App through the MCP Server. No arrow ever joins LLM and MCP Server.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
       "id": "mcp-authorization",
       "title": "OAuth for Remote MCP",
       "kicker": "MCP",
