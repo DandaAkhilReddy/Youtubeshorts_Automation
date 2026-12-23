@@ -18,7 +18,7 @@ import {Captions} from '../../src/video/chrome/Captions';
 import {design} from '../../src/video/design';
 import type {CaptionsProps} from '../../src/video/design/types';
 import {SketchCaptions} from '../../src/video/design/sketch/Captions';
-import {CAPTION, FADE_FRAMES, HOLD_FRAMES, captionStates, captionText, layoutCaptions, pageWritten, wordFace, wordWidth, type CaptionLayout, type PlacedWord} from '../../src/video/design/sketch/captions';
+import {CAPTION, FADE_FRAMES, HOLD_FRAMES, captionStates, captionText, layoutCaptions, pageWritten, wordFace, wordWidth, type CaptionLayout, type PlacedWord} from '../../src/video/design/sketch/captionLayout';
 import {WIDTH_SLACK, indicWidth} from '../../src/video/kit/scripts';
 import {textWidth} from '../../src/video/kit/text';
 import {TEMPLATES} from '../../src/video/templates';

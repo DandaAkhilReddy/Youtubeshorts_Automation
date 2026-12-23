@@ -3,7 +3,7 @@ import {useCurrentFrame} from 'remotion';
 import {seedOf} from '../../kit/seed';
 import {hexToRgba, theme} from '../../theme';
 import type {CaptionsProps} from '../types';
-import {captionStates, layoutCaptions, pageWritten, type CaptionLayout, type CaptionWordState, type PlacedWord} from './captions';
+import {captionStates, layoutCaptions, pageWritten, type CaptionLayout, type CaptionWordState, type PlacedWord} from './captionLayout';
 import {boilOf, handHighlight} from './hand';
 /** Words still to be said are written in this share of the ink: lighter, and still easy to read ahead. */
 const NEXT_INK = 0.5;
@@ -18,7 +18,7 @@ const NEXT_INK = 0.5;
  * written in the board's handwriting; in Hindi and Telugu each word is written in a face that can draw it, so the
  * English terms of a code-mixed line keep the handwriting.
  *
- * Where each word goes and how large is worked out in captions.ts from the font widths; the browser only sets the
+ * Where each word goes and how large is worked out in captionLayout.ts from the font widths; the browser only sets the
  * words in their faces, and the highlighter stretches to the word it is behind.
  */
 export const SketchCaptions: React.FC<CaptionsProps> = ({pages, box}) => {

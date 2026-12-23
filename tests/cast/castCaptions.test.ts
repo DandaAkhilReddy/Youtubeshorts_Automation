@@ -25,7 +25,7 @@ import {PhotoCast} from '../../src/video/cast/photo/Cast';
 import {PICTURE, apply, placeDoctor, placePlush} from '../../src/video/cast/photo/pose';
 import type {CastState} from '../../src/video/cast/types';
 import {SketchCaptions} from '../../src/video/design/sketch/Captions';
-import {CAPTION, layoutCaptions} from '../../src/video/design/sketch/captions';
+import {CAPTION, layoutCaptions} from '../../src/video/design/sketch/captionLayout';
 import {planBoard, type BoardPlan} from '../../src/video/scenes/board';
 import {
   CAST_BAND_LIFT,

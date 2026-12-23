@@ -2,7 +2,7 @@
  * The words of narration as the whiteboard writes them in burned-in captions, by the face each is written in.
  * scripts/measure-caption-widths.mjs measures these in Chrome, so that every width it records is that of a word
  * as a caption page holds it (captionWords in src/core/resolve.ts), without the punctuation the board leaves off,
- * set in the face the board sets it in (wordFace in src/video/design/sketch/captions.ts): a word the handwriting
+ * set in the face the board sets it in (wordFace in src/video/design/sketch/captionLayout.ts): a word the handwriting
  * cannot draw whole, such as "₹5000", is measured in the label font, as it is drawn.
  *
  * A word with a character no caption face draws, such as "⟶" or "√", is not measured: the machine draws it in a font
@@ -12,7 +12,7 @@
 import {parseNarration, splitWords} from '../src/core/narration';
 import {captionWords} from '../src/core/resolve';
 import {undrawnInCaptions} from '../src/core/validate';
-import {captionText, wordFace} from '../src/video/design/sketch/captions';
+import {captionText, wordFace} from '../src/video/design/sketch/captionLayout';
 import {applyTemplate} from '../src/video/theme';
 
 /** A face and the words written in it, sorted. Keyed by the face's metrics: devanagari, telugu, shantell, latin. */

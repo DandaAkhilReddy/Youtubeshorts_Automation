@@ -44,7 +44,7 @@ const SCRIPTS = [
   ['telugu', 'anek-telugu', 'telugu', 600, 'Anek Telugu 600: Telugu words of burned-in captions'],
 ];
 // Faces burned-in captions write narration in, each in the subsets it is loaded for: [package, subsets, weight].
-// Anek Latin writes whatever the handwriting cannot draw (src/video/design/sketch/captions.ts), so a character it
+// Anek Latin writes whatever the handwriting cannot draw (src/video/design/sketch/captionLayout.ts), so a character it
 // lacks is drawn by a font of the machine in every design. The other weights of these faces draw the same characters.
 const CAPTION_FACES = [
   ['anek-latin', ['latin', 'latin-ext'], 700],
