@@ -119,6 +119,20 @@ describe('the recorder switch, set by the owner', () => {
     expect(fs.readFileSync(path.join(project.root, 'content', 'recorder.json'), 'utf8')).toContain('"cloud"');
   });
 
+  it('does not go back to the cloud while Record day works in this copy', async () => {
+    const lock = path.join(project.root, '.cache', 'office', 'record.lock');
+    fs.mkdirSync(path.dirname(lock), {recursive: true});
+    fs.writeFileSync(lock, 'process 1');
+    const asked: string[] = [];
+    const change = () => setRecorder({run: project.run(), branch: 'work', mode: 'cloud', confirm: async (question) => (asked.push(question), 'yes'), log: () => {}});
+    await expect(change()).rejects.toThrow(/Record day is still working in this copy.*del ".*record\.lock"/s);
+    expect(asked).toEqual([]);
+    expect(onOrigin()).toContain('"computer"');
+    fs.rmSync(lock);
+    expect(await change()).toBe(true);
+    expect(onOrigin()).toContain('"cloud"');
+  });
+
   it('changes nothing while git has no name for the commit, as on a computer where git was only just installed', async () => {
     recorderOnOrigin('cloud');
     const empty = path.join(path.dirname(project.root), 'no-git-settings');

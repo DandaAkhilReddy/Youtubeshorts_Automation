@@ -125,6 +125,12 @@ export function loadRecorder(file: string = path.join(PATHS.root, RECORDER_FILE)
   return fs.existsSync(file) ? parseRecorder(fs.readFileSync(file, 'utf8')) : 'cloud';
 }
 
+/** There while Record day works in this copy: one at a time, and the switch is not turned back to the cloud meanwhile. */
+export const recordLockFile = (): string => path.join(PATHS.root, '.cache', 'office', 'record.lock');
+
+/** How the owner clears a lock that a closed window left behind, in Command Prompt. */
+export const clearLockHint = (): string => `If no window is recording (one was closed halfway), type this in Command Prompt and start again:  del "${recordLockFile()}"`;
+
 /* ------------------------------------------------------------- shared folders */
 
 /**

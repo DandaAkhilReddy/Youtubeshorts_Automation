@@ -68,7 +68,7 @@ if (-not (Test-Path (Join-Path $env:USERPROFILE ".claude\.credentials.json"))) {
 
 Write-Step "The office's copy of the channel: $channel"
 New-Item -ItemType Directory -Force -Path $OfficeRoot | Out-Null
-if (Test-Path -LiteralPath (Join-Path $channel ".git")) { Write-Host "$channel is there already." }
+if (Test-ChannelCopy $channel) { Write-Host "$channel is there already." }
 else { New-ChannelClone (Get-RepoUrl $RepoUrl) $settings.branch $channel }
 Push-Location $channel
 try {

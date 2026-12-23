@@ -18,12 +18,14 @@ Everything you type goes into Command Prompt.
    powershell -ExecutionPolicy Bypass -File office\setup-windows.ps1 -Role Owner
    ```
 
+   If the last line answers that `setup-windows.ps1` does not exist, `git pull` did not bring the newest version: stop and paste what `git pull` printed to Claude.
+
    It first lists what is installed and what is missing, and it asks before every change: type `y` and press Enter for yes. What to answer:
 
    - **The name for the office account:** letters and digits, no spaces, or just Enter.
    - **In the administrator window** it opens (Windows asks for your OK): yes to the missing programs and to the new account, whose password you choose there. Yes to **no bypass mode**, which keeps the office's helpers asking, and to the **guard** file, which keeps other accounts out of your programs. Yes to the **stronger rules** if the office will use your own Claude account (they apply to your own Claude Code on this PC too).
    - **Back in the first window:** yes to making `C:\DrPunch` read-only for other accounts. It then makes your own working copy, the **studio**, in `%USERPROFILE%\DrPunch\studio`, asks for the name and e-mail address to show on GitHub, opens Notepad for your ElevenLabs key and asks where the finished videos go.
-2. Press Win+L and sign in to the new account. It shows as **Dr. Punch office**, and its first sign-in takes a few minutes. On its desktop, double-click **Dr Punch - set up the office**. What to answer:
+2. Press Win+L and sign in to the new account. It shows as **Dr. Punch office**, and its first sign-in takes a few minutes. (Not listed? Choose **Other user** and type `.\` and the name you gave it, such as `.\office`, then its password.) On its desktop, double-click **Dr Punch - set up the office**. What to answer:
 
    - **Use the ffmpeg that is there, install Claude Code:** yes to both.
    - **Sign in to Claude:** yes. A browser opens: sign in to Claude and to nothing else, and say no to everything else that browser or Windows offers. When setup says so, sign out of Claude in that browser and close it.
@@ -49,6 +51,15 @@ Add ` -CheckOnly` to the last line to see what is missing without changing anyth
 - From your phone: type `/remote-control` in Dr. Punch's window, then open claude.ai/code (needs a paid Claude plan).
 - **Who records today:** the claude.ai routine. The office checks its work, researches ahead and helps you upload. To have the office make the days instead, first turn that routine off (and if today's run has started, let it finish), then, in your own account, run `cd /d "%USERPROFILE%\DrPunch\studio"` and `powershell -ExecutionPolicy Bypass -File office\windows\Set-Recorder.ps1 computer` in Command Prompt. The first time, GitHub's sign-in window opens (it can be behind the one you type in). Never both, or a day is paid for twice.
 
+## If Record day stops
+
+Read its last lines: they say what to do. Nothing is paid twice, and what was recorded is kept.
+
+- **A recording failed or came out too long:** tell Dr. Punch what it said. When the team has handed the day off again, run Record day again: it takes the corrected version by itself and pays only for new words.
+- **You closed its window halfway:** run it again. If it says another Record day is running, paste the `del` line it shows into Command Prompt first.
+- **"Not pushed":** the videos are made. Run it again later; it offers to push first.
+- **"Changed the same lines":** open Claude Code in the folder it names and paste those lines there.
+
 ## What it asks you (cards under "Ask me")
 
 | Card | What you do |
@@ -72,6 +83,7 @@ An answer is a decision, not a permission: a command that needs your OK still as
 - None of this has been run on a Windows PC yet. Do the free checks in `office\README.md` (step 4) before the first real day.
 - Nothing uploads or posts these videos for you, even after you approve: you upload every one by hand. (The GitHub publish job posts only the weekly 59-second Shorts.)
 - A copy of the repository under `C:\DrPunch` can be read, changed and replaced by every account on the PC, the office's too. Keep no `.env` file there, let setup make `C:\DrPunch` read-only for the other accounts, and after setup work in the studio copy and start setup from it.
+- If your Claude account is a Team or Enterprise one, its organization's rules can replace the ones setup writes on this PC. The first free check in `office\README.md` (step 4) shows which rules count.
 - While this PC records, take the ElevenLabs secret out of the cloud environment on claude.ai, so that nothing in the cloud can spend; put it back before the cloud records again.
 - When Freefall looks, a picture of your whole screen goes to Claude: close mail, your password manager and banking first.
 - The helpers use your Claude plan; a sleeping helper uses nothing.

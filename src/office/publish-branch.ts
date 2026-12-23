@@ -5,28 +5,74 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {PATHS} from '../pipeline/paths';
-import {RECORDER_FILE, loadRecorder, type Recorder} from './project';
+import {LEDGER_FILES, appendManualPosts, appendTakeRows, rowsBeyond} from './ledger';
+import {RECORDER_FILE, clearLockHint, loadRecorder, recordLockFile, type Recorder} from './project';
 import {git, gitOut, type Runner} from './run';
 
 export const currentBranch = (run: Runner): Promise<string> => gitOut(run, PATHS.root, ['rev-parse', '--abbrev-ref', 'HEAD']);
 
-/** Bring origin's commits into this checkout of `branch`, keeping commits of its own that are not pushed yet. */
+/**
+ * Bring origin's commits into this checkout of `branch`, keeping commits of its own that are not pushed yet. Rows that
+ * both sides added to the ledger files are no conflict: origin's come first, then this checkout's own.
+ */
 export async function updateFromOrigin(run: Runner, branch: string): Promise<void> {
   const current = await currentBranch(run);
   if (current !== branch) throw new Error(`This checkout is on "${current}", not "${branch}".`);
   await gitOut(run, PATHS.root, ['fetch', 'origin', branch]);
   const [ahead, behind] = (await gitOut(run, PATHS.root, ['rev-list', '--left-right', '--count', `HEAD...origin/${branch}`])).split(/\s+/).map(Number);
   if (!behind) return;
-  if (!ahead) {
-    await gitOut(run, PATHS.root, ['merge', '--ff-only', `origin/${branch}`]);
-    return;
+
+  const base = await gitOut(run, PATHS.root, ['merge-base', 'HEAD', `origin/${branch}`]);
+  const before: Record<string, string | null> = {};
+  for (const file of LEDGER_FILES) {
+    const shown = await git(run, PATHS.root, ['show', `${base}:${file}`]);
+    before[file] = shown.code === 0 ? shown.stdout : null;
   }
-  const rebased = await git(run, PATHS.root, ['rebase', '--autostash', `origin/${branch}`]);
-  if (rebased.code !== 0) {
-    await git(run, PATHS.root, ['rebase', '--abort']);
-    throw new Error(`This checkout and origin/${branch} changed the same lines: ${rebased.stderr.trim()}`);
+  const rows = rowsBeyond(before);
+  const addRows = (): void => {
+    if (rows === null) return;
+    appendManualPosts(rows.posts);
+    appendTakeRows(rows.takes);
+  };
+  // Rows not committed yet would stop the update: they are added again below.
+  const dirty = rows === null ? [] : await dirtyLedgers(run);
+  if (dirty.length > 0) await gitOut(run, PATHS.root, ['checkout', '--quiet', 'HEAD', '--', ...dirty]);
+  try {
+    if (!ahead) {
+      const merged = await git(run, PATHS.root, ['merge', '--ff-only', `origin/${branch}`]);
+      if (merged.code !== 0) throw new Error(sameLines(branch, merged.stderr));
+      return;
+    }
+    let rebased = await git(run, PATHS.root, ['rebase', '--autostash', `origin/${branch}`]);
+    for (let step = 0; rebased.code !== 0 && step <= ahead; step++) {
+      const conflicts = (await gitOut(run, PATHS.root, ['diff', '--name-only', '--diff-filter=U'])).split('\n').filter(Boolean);
+      if (rows === null || conflicts.length === 0 || conflicts.some((file) => !(LEDGER_FILES as readonly string[]).includes(file))) break;
+      // In a rebase "ours" is the branch being built on: origin's version, with the rows added so far.
+      await gitOut(run, PATHS.root, ['checkout', '--ours', '--', ...conflicts]);
+      addRows();
+      await gitOut(run, PATHS.root, ['add', '--', ...conflicts]);
+      rebased = await git(run, PATHS.root, ['-c', 'core.editor=:', 'rebase', '--continue']);
+    }
+    if (rebased.code !== 0) {
+      await git(run, PATHS.root, ['rebase', '--abort']);
+      throw new Error(sameLines(branch, rebased.stderr));
+    }
+  } finally {
+    if (dirty.length > 0) addRows();
   }
 }
+
+const dirtyLedgers = async (run: Runner): Promise<string[]> => {
+  const dirty: string[] = [];
+  for (const file of LEDGER_FILES) {
+    if ((await git(run, PATHS.root, ['cat-file', '-e', `HEAD:${file}`])).code !== 0) continue;
+    if ((await git(run, PATHS.root, ['diff', '--quiet', 'HEAD', '--', file])).code !== 0) dirty.push(file);
+  }
+  return dirty;
+};
+
+const sameLines = (branch: string, why: string): string =>
+  `This copy and ${branch} on GitHub changed the same lines, and nothing was lost: ${why.trim()}\nTo sort it out, open Claude Code in this folder (${PATHS.root}) and paste these lines.`;
 
 /**
  * Whether git has a name and an e-mail address for a commit made in this checkout, from its settings alone. Without
@@ -84,11 +130,17 @@ export async function commitAndPush(options: {
   let pushed = await git(run, PATHS.root, ['push', 'origin', branch]);
   if (pushed.code !== 0) {
     log('The push was refused: taking the new commits of the branch first.');
-    await updateFromOrigin(run, branch);
+    try {
+      await updateFromOrigin(run, branch);
+    } catch (error) {
+      // Said and survived, like any push that fails: the videos are made, and the rest of the day still is.
+      log(`Not pushed: ${(error as Error).message}`);
+      return false;
+    }
     pushed = await git(run, PATHS.root, ['push', 'origin', branch]);
   }
   if (pushed.code !== 0) {
-    log(`Could not push: ${pushed.stderr.trim()}. The commit is here; run "git push origin ${branch}" yourself.`);
+    log(`Could not push: ${pushed.stderr.trim()}. The commit is kept here, and the next run offers to push it.`);
     return false;
   }
   return true;
@@ -117,6 +169,10 @@ export async function setRecorder(options: {
   log: (line: string) => void;
 }): Promise<boolean> {
   const {run, branch, mode, log} = options;
+  // The cloud would record what Record day has not pushed yet, and it would be paid for twice.
+  if (mode === 'cloud' && fs.existsSync(recordLockFile())) {
+    throw new Error(`The switch was not changed: Record day is still working in this copy. Let it finish first. ${clearLockHint()}`);
+  }
   // Before the file is written: a switch that could not be committed would be left as a change of this copy's own.
   if (!(await hasCommitIdentity(run))) throw new Error(`The switch was not changed: ${NO_COMMIT_IDENTITY}`);
   await updateFromOrigin(run, branch);

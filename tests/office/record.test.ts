@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
@@ -47,6 +48,32 @@ function record(answers: string[], options: Partial<RecordOptions> = {}, fake: F
 }
 
 const commands = (name: string): string[][] => project.calls.filter((args) => args[0] === name);
+const shortFile = (topic: string): string => path.join(project.root, 'content', 'shorts3', `${topic}.json`);
+
+/** The office changes the first words of a video and hands the day off again. */
+async function handOffChanged(topic: string, language: 'en' | 'te', words: string): Promise<void> {
+  const before = fs.readFileSync(shortFile(topic));
+  const story = JSON.parse(before.toString('utf8')) as {scenes: Array<{narration: Record<string, string>}>};
+  story.scenes[0]!.narration[language] += words;
+  fs.writeFileSync(shortFile(topic), `${JSON.stringify(story, null, 2)}\n`);
+  await handOffDay();
+  // The office has a clone of its own: Record day's stays as it was.
+  fs.writeFileSync(shortFile(topic), before);
+}
+
+/** Another session adds a row to the ledger and pushes it, from a clone of its own. */
+function pushRowFromElsewhere(topicId: string): void {
+  const other = fs.mkdtempSync(path.join(path.dirname(project.root), 'other-'));
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=Other', '-c', 'user.email=other@localhost', '-c', 'commit.gpgsign=false', ...args], {cwd: other, stdio: 'pipe'});
+  git('clone', '-q', project.origin, '.');
+  const file = path.join(other, 'content', 'manual-posts.json');
+  const data = JSON.parse(fs.readFileSync(file, 'utf8')) as {posts: unknown[]};
+  data.posts.push({date: '2026-12-24', topicId, language: 'en', episode: 9, title: 'From elsewhere', format: 'short3', spokenSha256: 'f'.repeat(64)});
+  fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
+  git('commit', '-q', '-am', `a row of ${topicId}`);
+  git('push', '-q');
+}
+
 const originPosts = (): number => (JSON.parse(project.git('show', 'origin/work:content/manual-posts.json')) as {posts: unknown[]}).posts.length;
 const deliveryFolders = (): string[] => fs.readdirSync(project.delivery).sort();
 
@@ -127,11 +154,7 @@ describe('record day', () => {
   });
 
   it('measures new words of days 1 to 5 and says which tests then need a change', async () => {
-    const file = path.join(project.root, 'content', 'shorts3', 'mcp-json-rpc.json');
-    const story = JSON.parse(fs.readFileSync(file, 'utf8')) as {scenes: Array<{narration: {en: string}}>};
-    story.scenes[0]!.narration.en += ' Look.';
-    fs.writeFileSync(file, `${JSON.stringify(story, null, 2)}\n`);
-    await handOffDay();
+    await handOffChanged('mcp-json-rpc', 'en', ' Look.');
     const takes = () => (JSON.parse(fs.readFileSync(path.join(project.root, 'tests', 'fixtures', 'measured', 'short3-takes.json'), 'utf8')) as {takes: Array<{topic: string; language: string; frames: number}>}).takes;
     const before = takes().length;
     const outcome = await record(['RECORD', 'y', 'y']).result;
@@ -231,6 +254,125 @@ describe('record day', () => {
     expect(commands('produce')).toHaveLength(2);
     expect(fs.readdirSync(path.join(project.delivery, '_voice-takes'))).toEqual(['takes-day-02-en.tar.gz']);
     expect(loadManualPosts()).toEqual([]);
+  });
+
+  it('takes a corrected handoff after a recording that failed, and pays only for what is new', async () => {
+    await handOffChanged('mcp-transports', 'en', ' Look.');
+    const fail = (args: readonly string[]) => args[0] === 'produce' && args[1] === 'mcp-transports';
+    await expect(record(['RECORD'], {}, {fail}).result).rejects.toThrow(/stopped/);
+    expect(project.git('status', '--porcelain')).toBe('');
+    await handOffChanged('mcp-transports', 'en', ' See.');
+    project.calls.length = 0;
+    const outcome = await record(['RECORD', 'y', 'y']).result;
+    expect(outcome.status).toBe('done');
+    expect(outcome.plan!.videos.filter((video) => video.language === 'en').map((video) => video.action).sort()).toEqual(['record', 'record', 'reuse']);
+    expect(fs.readFileSync(shortFile('mcp-transports'), 'utf8')).toContain(' See.');
+  });
+
+  it('puts back what a run closed halfway left, and refuses a change it did not make', async () => {
+    await handOffChanged('mcp-transports', 'en', ' Look.');
+    const committed = fs.readFileSync(shortFile('mcp-transports'));
+    let left = Buffer.alloc(0);
+    const watch = (args: readonly string[]) => {
+      if (args[0] === 'validate') left = fs.readFileSync(shortFile('mcp-transports'));
+      return false;
+    };
+    await record([], {dryRun: true}, {fail: watch}).result;
+    expect(left.equals(committed)).toBe(false);
+    // The window was closed: the copied file is still there when the next handoff arrives.
+    await handOffChanged('mcp-transports', 'en', ' See.');
+    fs.writeFileSync(shortFile('mcp-transports'), left);
+    project.git('add', '-A');
+    expect((await record([], {dryRun: true}).result).status).toBe('dry-run');
+    expect(project.git('status', '--porcelain')).toBe('');
+    fs.appendFileSync(shortFile('mcp-transports'), ' ');
+    await expect(record([], {dryRun: true}).result).rejects.toThrow(/changes of its own.*stash push --include-untracked -- "content\/shorts3\/mcp-transports\.json"/s);
+  });
+
+  it('takes a corrected Telugu handoff after English was delivered and pushed', async () => {
+    await handOffChanged('mcp-transports', 'te', ' Look.');
+    const fail = (args: readonly string[]) => args[0] === 'produce' && args[1] === 'mcp-transports' && args.includes('te');
+    await expect(record(['RECORD', 'y'], {}, {fail}).result).rejects.toThrow(/stopped/);
+    expect(originPosts()).toBe(3);
+    expect(project.git('status', '--porcelain')).toBe('');
+    // Made from the office's copy, which is on the commit from before the English push.
+    const base = project.git('rev-parse', 'HEAD~1').trim();
+    await handOffChanged('mcp-transports', 'te', ' See.');
+    const manifest = path.join(project.publicDir, 'outbox', 'day-02', 'manifest.json');
+    fs.writeFileSync(manifest, JSON.stringify({...(JSON.parse(fs.readFileSync(manifest, 'utf8')) as object), baseCommit: base}));
+    const outcome = await record([String(DAY), 'RECORD', 'y', 'y']).result;
+    expect(outcome.status).toBe('done');
+    expect(outcome.plan!.videos.filter((video) => video.language === 'en').every((video) => video.action === 'reuse')).toBe(true);
+    expect(originPosts()).toBe(6);
+  });
+
+  it('keeps the rows of both sides when another session pushes to the ledger while it records', async () => {
+    await handOffDay();
+    let pushed = 0;
+    const elsewhere = (args: readonly string[]) => {
+      if (args[0] === 'lesson') pushRowFromElsewhere(`elsewhere-${++pushed}`);
+      return false;
+    };
+    const outcome = await record(['RECORD', 'y', 'y'], {}, {fail: elsewhere}).result;
+    expect(pushed).toBe(2);
+    expect(outcome).toMatchObject({status: 'done', pushed: true});
+    expect(originPosts()).toBe(8);
+    expect(project.git('status', '--porcelain')).toBe('');
+  });
+
+  it('pushes records that were left, committed or not, after another session added rows', async () => {
+    await handOffDay();
+    // The owner says no to both pushes: the rows wait in this copy.
+    const outcome = await record(['RECORD', 'n', 'n']).result;
+    expect(outcome.pushed).toBe(false);
+    pushRowFromElsewhere('elsewhere-1');
+    const again = record(['y', 'no']);
+    expect((await again.result).status).toBe('cancelled');
+    expect(originPosts()).toBe(7);
+    // The same for a commit that was made and not pushed.
+    const ledger = JSON.parse(fs.readFileSync(PATHS.manualPosts, 'utf8')) as {posts: Array<{date: string}>};
+    ledger.posts.push({...ledger.posts[0]!, date: '2027-01-05'});
+    fs.writeFileSync(PATHS.manualPosts, `${JSON.stringify(ledger, null, 2)}\n`);
+    project.git('commit', '-q', '-am', 'a commit whose push failed');
+    pushRowFromElsewhere('elsewhere-2');
+    expect((await record(['y', 'no']).result).status).toBe('cancelled');
+    expect(originPosts()).toBe(9);
+  });
+
+  it('goes on with the day when the branch and this copy changed the same lines', async () => {
+    await handOffChanged('mcp-transports', 'en', ' Look.');
+    let done = false;
+    const elsewhere = (args: readonly string[]) => {
+      if (args[0] === 'lesson' && !done) {
+        done = true;
+        const other = path.join(path.dirname(project.root), 'editor');
+        execFileSync('git', ['clone', '-q', project.origin, other], {stdio: 'pipe'});
+        const file = path.join(other, 'content', 'shorts3', 'mcp-transports.json');
+        const story = JSON.parse(fs.readFileSync(file, 'utf8')) as {scenes: Array<{narration: {en: string}}>};
+        story.scenes[0]!.narration.en += ' Other.';
+        fs.writeFileSync(file, `${JSON.stringify(story, null, 2)}\n`);
+        execFileSync('git', ['-c', 'user.name=Other', '-c', 'user.email=other@localhost', '-c', 'commit.gpgsign=false', 'commit', '-q', '-am', 'an edit'], {cwd: other, stdio: 'pipe'});
+        execFileSync('git', ['push', '-q'], {cwd: other, stdio: 'pipe'});
+      }
+      return false;
+    };
+    const outcome = await record(['RECORD', 'y', 'y'], {}, {fail: elsewhere}).result;
+    expect(outcome).toMatchObject({status: 'done', pushed: false});
+    expect(deliveryFolders()).toHaveLength(3);
+    expect(log.join('\n')).toMatch(/Not pushed: This copy and work on GitHub changed the same lines, and nothing was lost/);
+    expect(project.git('rev-parse', '--abbrev-ref', 'HEAD').trim()).toBe('work');
+  });
+
+  it('says in recorded.json and next when the long video was not made', async () => {
+    await handOffDay();
+    const fail = (args: readonly string[]) => args[0] === 'lesson' && args.includes('te');
+    await record(['RECORD', 'y', 'y'], {}, {fail}).result;
+    const text = () => formatStatus(officeStatus({now: NOW, publicDir: project.publicDir, day: DAY}));
+    expect(text()).toContain('long video: The long video (en)');
+    expect(text()).toContain('long video: NOT MADE');
+    await record([String(DAY), 'GO']).result;
+    expect(text()).toContain('long video: The long video (te)');
+    expect(text()).not.toContain('NOT MADE');
   });
 
   /** The checkout as a computer has it where git was installed and never told a name: no setting of git's gives one. */

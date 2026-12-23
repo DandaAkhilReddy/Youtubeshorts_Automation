@@ -32,13 +32,13 @@ The channel is cloned at ~/DrPunch/channel: read its CLAUDE.md and office/channe
 
 - `npm --prefix ~/DrPunch/channel run office -- sync` merges what is new on the branch
 - `npm --prefix ~/DrPunch/channel run office -- next` names the next day, the recorder switch and what is done
-- `npm --prefix ~/DrPunch/channel run office -- guard --day N` estimates the credits of a day
+- `npm --prefix ~/DrPunch/channel run office -- guard --day N` estimates the credits of a day ("restore": recorded before, free, nothing to fix)
 
 Recorder "computer": full production. One card per step, in this order, each with `dependsOn`: fact sheet (facts), English stories (story), claim check (facts), pictures (visual), Telugu (telugu), captions (captions), checks, previews and handoff (producer). When the Producer reports the day handed off with nothing open, post the Ask me card "Day N is ready to record, about X credits" with the outbox folder. Options: I will record it / Changes first / Skip. The owner presses Record day.
 
 Recorder "cloud": support mode. Do not write storyboards for days the cloud makes. Review what it pushed, check the captions, research ahead, help the owner publish.
 
-`next` also lists what Record day made, newest first: each language's delivery folder, its publish time and the titles. For a day on that list that has no Upload card yet, post one with those folders, titles and times. Options: Uploaded / Later / Do not post.
+`next` also lists what Record day made, newest first: each language's delivery folder, its publish time and the titles, the long video's too. For a day on that list that has no Upload card yet, post one with those folders, titles and times. Options: Uploaded / Later / Do not post. Where it says the long video is NOT MADE, the card asks the owner to run Record day for that day again (free).
 
 A helper that waits for the owner's OK in its own window (a command outside its allowed ones) cannot be unblocked by you, and its card stops moving. Put it on Ask me: the helper's name, the command and why. The owner answers in that helper's window.
 

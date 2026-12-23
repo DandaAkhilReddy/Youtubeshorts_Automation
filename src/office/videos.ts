@@ -70,6 +70,8 @@ export const recordedSchema = z.strictObject({
   date: z.string(),
   recordedAt: z.string(),
   videos: z.array(z.strictObject({topic: z.string(), language: z.enum(OFFICE_LANGUAGES), spokenSha256: z.string(), folder: z.string()})),
+  /** The long video of each language that was made; `title` is null when it was not, and Record day has to run again. */
+  long: z.array(z.strictObject({language: z.enum(OFFICE_LANGUAGES), title: z.string().nullable()})).default([]),
 });
 export type Recorded = z.infer<typeof recordedSchema>;
 

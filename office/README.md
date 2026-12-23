@@ -67,15 +67,17 @@ git pull
 powershell -ExecutionPolicy Bypass -File office\setup-windows.ps1 -Role Owner
 ```
 
+If the last line answers that `setup-windows.ps1` does not exist, `git pull` did not bring the newest version: read what it printed before going on.
+
 It opens one administrator window for what the whole PC needs: the missing programs, the office account, its setup shortcut, the rules of step 2 and a small guard file `C:\node_modules` that only administrators can change (Node loads a package it finds nowhere else from a folder of that name, and Windows lets every account make that folder). Then it offers Freefall, makes your **studio copy** in `%USERPROFILE%\DrPunch\studio` with its packages, asks once for the name and e-mail address your commits show on GitHub (the repository is public; GitHub's Settings, Emails gives an address that hides yours), opens Notepad for your ElevenLabs key (only that line), asks where videos go, and makes the publish desk (with Freefall, if installed) and two shortcuts. To change the key later: `notepad "%USERPROFILE%\DrPunch\studio\.env"`
 
-Work in the studio copy from then on, and start setup from it too. A copy outside your user folder, such as the one under `C:\DrPunch`, can be changed or replaced by every account on the PC: setup offers to make `C:\DrPunch` read-only for the others, and nothing with a key belongs there.
+Work in the studio copy from then on, and start setup from it too. A copy outside your user folder, such as the one under `C:\DrPunch`, can be changed or replaced by every account on the PC: setup offers to make `C:\DrPunch` read-only for the others (each time until it is, also when it runs from the studio), and nothing with a key belongs there.
 
 **Freefall** (optional) is version 0.3.0 from <https://github.com/walidboulanouar/freefall/releases>, installed only if `certutil -hashfile Freefall-windows-x64.msi SHA256`, typed in the folder it was downloaded to, prints `3d8e58fe9de50db96f83176f8855cac56ed002b3a0c885660820832f03c96da9`; setup checks that. The installer is not signed, so Windows warns; if Smart App Control blocks it, leave that on and skip Freefall (the publish desk then reads a screenshot you paste).
 
-**2. Lock out bypass mode** (recommended; affects every account on the PC). Setup offers it in its administrator window, and after it the stronger rules of "Two accounts". By hand, in an administrator Command Prompt in the repository: `powershell -ExecutionPolicy Bypass -File office\windows\Setup-Owner.ps1 -InstallManagedSettings` (add ` -InstallOfficeLocks` for the stronger rules). The office app marks Claude Code's bypass warning as accepted, and these rules in `C:\Program Files\ClaudeCode` are the ones the office account cannot change.
+**2. Lock out bypass mode** (recommended; affects every account on the PC). Setup offers it in its administrator window, and after it the stronger rules of "Two accounts". By hand, in an administrator Command Prompt in the repository: `powershell -ExecutionPolicy Bypass -File office\windows\Setup-Owner.ps1 -InstallManagedSettings` (add ` -InstallOfficeLocks` for the stronger rules). The office app marks Claude Code's bypass warning as accepted, and these rules in `C:\Program Files\ClaudeCode` are the ones the office account cannot change. Claude Code takes its rules from the first place that has some: an organization's rules, sent by claude.ai to a Team or Enterprise account or set through Windows, replace these files. Setup sees the ones in Windows and says so; the first free check below shows both.
 
-**3. The office account:** a standard **local** account (not an administrator, no Microsoft account, so no OneDrive), which setup creates for you; it shows as "Dr. Punch office" on the sign-in screen. Press Win+L, sign in to it (the first sign-in takes a few minutes) and double-click **Dr Punch - set up the office** on its desktop. Without that shortcut (an account you made yourself), in Command Prompt there, with your repository's address (`https://github.com/...`) in place of `CLONE-ADDRESS`:
+**3. The office account:** a standard **local** account (not an administrator, no Microsoft account, so no OneDrive), which setup creates for you; it shows as "Dr. Punch office" on the sign-in screen. Press Win+L and sign in to it (if it is not listed, choose "Other user" and type `.\` and its name, such as `.\office`; the first sign-in takes a few minutes) and double-click **Dr Punch - set up the office** on its desktop. Without that shortcut (an account you made yourself), in Command Prompt there, with your repository's address (`https://github.com/...`) in place of `CLONE-ADDRESS`:
 
 ```bat
 git clone -c core.autocrlf=false -b claude/confident-cori-lhocjj CLONE-ADDRESS "%USERPROFILE%\DrPunch\channel"
@@ -88,6 +90,7 @@ It installs Claude Code there and asks you to sign in. The sign-in opens a brows
 
 **4. Free checks** before the first real day:
 
+- Office, in Command Prompt: type `claude`, then `/status`. With the no-bypass rule written, the line "Setting sources" has to name `Enterprise managed settings` with `(file)`, `(drop-ins)` or `(file + drop-ins)`. `(remote)` or `(HKLM)` means that an organization's rules count instead of the ones setup wrote: then use a Claude account of its own for the office. Leave with `/exit`.
 - Office: the app opens straight into the office with the team asleep; no terminal says "bypass permissions on", and the boss's card says Dr. Punch, with his monkey face. (The small logo in the top left corner of the app's window and a few of its break-room jokes are the app's own, and still show or name its own boss character.) If Dr. Punch's window shows Claude Code's first-start questions, answer them there. Ask Dr. Punch to run `git push` (it is denied). The schedules may say they fired a moment ago although nothing ran: the seed marks them so that nothing runs at the first launch.
 - Office, in Command Prompt: `cd /d "%USERPROFILE%\DrPunch\channel"`, then `npm run yts -- validate --format short3`, then one free preview such as `npm run yts -- produce what-is-mcp --format short3 --silent -l en`.
 - Your account, in the studio copy (`cd /d "%USERPROFILE%\DrPunch\studio"`): `powershell -ExecutionPolicy Bypass -File office\windows\Record-Day.ps1 -Day 1 -DryRun` refuses while the recorder is `cloud`.
@@ -102,6 +105,8 @@ It installs Claude Code there and asks you to sign in. The sign-in opens a brows
 The switch, and later each day's records, are pushed to GitHub from the studio copy. The first push opens GitHub's sign-in window, which can be behind the one you are typing in: sign in with the account that owns the repository.
 
 While it says `computer`, a cloud session records no new 3-minute take: `produce` reads the branch's `content/recorder.json` right before each one. Record day also refuses to pay twice: identical narration reuses the recorded take, and a day made before needs its number typed. It gives every video a record dated the day it is for, also when the words were recorded before, so the ledger, which is all the cloud sees, shows the day as made. Switch back to `cloud` only when Record day has finished and pushed.
+
+If Record day stops, `office\OFFICE.md` says what to do. Run again, it puts back the files that a failed or closed run left, takes a corrected handoff, and keeps the rows of both sides when another session added to the records meanwhile. The switch does not go back to `cloud` while it works.
 
 ## Commands
 

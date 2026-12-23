@@ -37,6 +37,8 @@ export type RecordedDay = {
     publishAt: string;
     /** `title` is the YouTube title in this checkout's storyboard, or null when it cannot be read. */
     videos: Array<{topic: string; title: string | null}>;
+    /** The long video's title, or null when it was not made. */
+    long: string | null;
   }>;
 };
 
@@ -97,7 +99,7 @@ function recordedDay(series: SeriesDay, recorded: Recorded, config: Config): Rec
   const languages = OFFICE_LANGUAGES.flatMap((language) => {
     const videos = recorded.videos.filter((video) => video.language === language);
     if (videos.length === 0) return [];
-    return [{language, folder: videos[0]!.folder, publishAt: publishTime(config, language), videos: videos.map((video) => ({topic: video.topic, title: titleOf(video.topic, language)}))}];
+    return [{language, folder: videos[0]!.folder, publishAt: publishTime(config, language), videos: videos.map((video) => ({topic: video.topic, title: titleOf(video.topic, language)})), long: recorded.long.find((video) => video.language === language)?.title ?? null}];
   });
   return {day: series.day, date: series.date, title: series.title, recordedAt: recorded.recordedAt, languages};
 }
@@ -149,6 +151,7 @@ const recordedLines = (made: RecordedDay): string[] => [
   ...made.languages.flatMap((part) => [
     `    ${LANGUAGE_NAMES[part.language]}, publish at ${part.publishAt}: ${part.folder}`,
     ...part.videos.map((video) => `      ${video.topic}${video.title === null ? '' : `: ${video.title}`}`),
+    `      long video: ${part.long ?? 'NOT MADE. Making it is free: the owner runs Record day for this day again'}`,
   ]),
 ];
 

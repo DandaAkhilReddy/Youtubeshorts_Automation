@@ -3,7 +3,7 @@ import path from 'node:path';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 import {LISTED_POSTS_TOPIC, appendManualPosts, pinnedTestsNote} from '../../src/office/ledger';
 import {nextDay, officeStatus, formatStatus} from '../../src/office/next';
-import {parseCredits, planRecording} from '../../src/office/guard';
+import {formatPlan, parseCredits, planRecording} from '../../src/office/guard';
 import {allowedRepoFile, copyPreviews, readInside, readOutbox} from '../../src/office/outbox';
 import {handOff} from '../../src/office/handoff';
 import {dayDate, dayOn, loadOfficeSettings, loadRecorder, outboxDir, seriesDay, todayIn} from '../../src/office/project';
@@ -37,7 +37,7 @@ describe('the series calendar', () => {
     expect(videoDone([post('mcp-json-rpc', 'en', '2026-12-23')], 'mcp-json-rpc', 'en', '2026-12-24', null)).toBe(false);
     expect(videoDone([post('mcp-json-rpc', 'en', '2026-12-24')], 'mcp-json-rpc', 'en', '2026-12-24', null)).toBe(true);
     expect(videoDone([post('mcp-json-rpc', 'en', '2026-12-26')], 'mcp-json-rpc', 'en', '2026-12-24', null)).toBe(true);
-    expect(videoDone(earlier, 'mcp-json-rpc', 'en', '2026-12-24', {day: DAY, date: '2026-12-24', recordedAt: '', videos: [{topic: 'mcp-json-rpc', language: 'en', spokenSha256: '', folder: ''}]})).toBe(true);
+    expect(videoDone(earlier, 'mcp-json-rpc', 'en', '2026-12-24', {day: DAY, date: '2026-12-24', recordedAt: '', videos: [{topic: 'mcp-json-rpc', language: 'en', spokenSha256: '', folder: ''}], long: []})).toBe(true);
   });
 
   it('does not count a day handed over before its own date, and still asks for its number before recording other words', () => {
@@ -172,6 +172,21 @@ describe('the outbox', () => {
     fs.rmSync(file);
     fs.symlinkSync(elsewhere, file);
     expect(() => readOutbox(project.publicDir, series())).toThrow(/not a plain file/);
+  });
+});
+
+describe('the guard in the office, which never has a take', () => {
+  it('says that Record day restores words recorded before, and blocks nothing', () => {
+    const settings = loadOfficeSettings();
+    const series = seriesDay(DAY, settings);
+    const plan = (options: {takesRestored?: boolean} = {}) => planRecording({day: series, languages: ['en'], settings, config: loadConfig(), posts: loadManualPosts(), deliveryRoot: null, ...options});
+    appendManualPosts(plan().videos.map((video) => ({...post(video.topic, 'en', '2026-12-20'), spokenSha256: video.words!.spokenSha256})));
+    expect(plan().videos.map((video) => video.action)).toEqual(['restore', 'restore', 'restore']);
+    expect(plan().credits).toBe(0);
+    expect(formatPlan(plan())).toContain('Record day restores the take from the takes folder, free');
+    expect(formatPlan(plan())).not.toContain('blocked');
+    // Record day looked through the takes folder first: there it stays a reason to stop.
+    expect(plan({takesRestored: true}).videos.map((video) => video.action)).toEqual(['blocked', 'blocked', 'blocked']);
   });
 });
 

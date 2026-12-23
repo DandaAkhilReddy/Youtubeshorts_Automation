@@ -155,14 +155,44 @@ function Get-OfficeSettings {
   return (Get-Content (Join-Path $PSScriptRoot "..\office.json") -Raw -Encoding UTF8 | ConvertFrom-Json)
 }
 
-# A clone of the channel's branch with unchanged line endings (the guide and the tests need LF).
+# True when a folder holds a whole copy of the channel: git knows its newest commit, and the first and the last file it
+# writes are there. A download that was cut off (a window closed, a PC that lost power) is not a copy.
+function Test-ChannelCopy([string]$Path) {
+  if (-not (Test-Path -LiteralPath (Join-Path $Path ".git"))) { return $false }
+  foreach ($file in @("package.json", "vitest.config.ts")) {
+    if (-not (Test-Path -LiteralPath (Join-Path $Path $file))) { return $false }
+  }
+  return (Test-Quiet { git -c "safe.directory=*" -C $Path rev-parse --verify --quiet HEAD })
+}
+
+# A clone of the channel's branch with unchanged line endings (the guide and the tests need LF). It is downloaded into a
+# folder beside the wanted one, which gets its name when it is whole: a download that was cut off is thrown away and
+# done again by running setup again.
 function New-ChannelClone([string]$Url, [string]$Branch, [string]$Path) {
-  if (Test-Path -LiteralPath (Join-Path $Path ".git")) {
+  if (Test-ChannelCopy $Path) {
     Write-Host "$Path is there already."
     return
   }
+  if (Test-Path -LiteralPath $Path) {
+    if (@(Get-ChildItem -LiteralPath $Path -Force).Count -eq 0) { Remove-Item -LiteralPath $Path -Force }
+    elseif (Test-Path -LiteralPath (Join-Path $Path ".env")) {
+      throw "$Path is there but is not a whole copy of the channel, and it holds a .env file with your settings. Rename that folder in Explorer (to studio-old, for example), run setup again, and copy the .env file into the new folder."
+    } else {
+      throw "$Path is there but is not a whole copy of the channel (a download that was cut off). Type this in Command Prompt, then run setup again:  rmdir /s /q `"$Path`""
+    }
+  }
   if (-not $Url) { throw "The clone address of the channel repository is needed: run again with -RepoUrl and the address after it (https://github.com/...)." }
-  Invoke-Checked "git" @("clone", "-c", "core.autocrlf=false", "-b", $Branch, $Url, $Path)
+  $new = "$Path.new"
+  if (Test-Path -LiteralPath $new) { Remove-Item -LiteralPath $new -Recurse -Force }
+  Invoke-Checked "git" @("clone", "-c", "core.autocrlf=false", "-b", $Branch, $Url, $new)
+  # A virus scanner can hold the new files for a moment.
+  for ($attempt = 1; ; $attempt++) {
+    try { [IO.Directory]::Move($new, $Path); return }
+    catch {
+      if ($attempt -ge 10) { throw "The download is whole but could not be renamed to ${Path}: $($_.Exception.Message) Run setup again." }
+      Start-Sleep -Seconds 3
+    }
+  }
 }
 
 # The channel's packages and the browser that draws the frames. The packages are installed again only when
@@ -299,4 +329,81 @@ function Test-OfficeAppRunning {
   $running = Get-CimInstance Win32_Process -Filter "Name = 'electron.exe'" -ErrorAction SilentlyContinue |
     Where-Object { $_.ExecutablePath -and ([string]$_.ExecutablePath).StartsWith($app, [StringComparison]::OrdinalIgnoreCase) }
   return [bool]$running
+}
+
+# ---------------------------------------------------------------- folders other accounts can change
+
+$script:icaclsExe = Join-Path $env:SystemRoot "System32\icacls.exe"
+# The rights that change a folder or what is in it: write, append, delete, change permissions, take ownership.
+$script:changeRights = 0x500D0046
+
+function Get-MySid {
+  return [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+}
+
+# True when accounts other than yours and the administrators can change what is in a folder: the usual state of a
+# folder made directly under C:\.
+function Test-OthersCanWrite([string]$Folder) {
+  try {
+    $rules = (Get-Acl -LiteralPath $Folder).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])
+  } catch {
+    return $false
+  }
+  $everyone = @("S-1-1-0", "S-1-5-11", "S-1-5-32-545", "S-1-5-4")   # Everyone, Authenticated Users, Users, Interactive
+  foreach ($rule in $rules) {
+    if ([string]$rule.AccessControlType -ne "Allow") { continue }
+    if ($everyone -notcontains $rule.IdentityReference.Value) { continue }
+    if (([int]$rule.FileSystemRights -band $changeRights) -ne 0) { return $true }
+  }
+  return $false
+}
+
+function Test-DrivePath([string]$Path) { return ($Path -match "^[A-Za-z]:\\.") }
+
+# A folder and the folders above it, from the one directly under the drive down: for C:\DrPunch\Youtubeshorts_Automation
+# that is C:\DrPunch, then the folder itself. Whoever can change or rename one of them can put another folder in its
+# place. Nothing for a folder that is not on a drive of its own letter.
+function Get-FolderChain([string]$Folder) {
+  $chain = @()
+  $folder = $Folder.TrimEnd("\")
+  if (-not (Test-DrivePath $folder)) { return $chain }
+  while ($folder -and $folder.Length -gt 3) {
+    $chain = @($folder) + $chain
+    $folder = [string](Split-Path -Parent $folder)
+  }
+  return $chain
+}
+
+# Which of them other accounts can change. Nothing for a folder in a user's own folder, which they cannot reach.
+function Get-OpenFolders([string]$Folder) {
+  if (Test-InUserFolder $Folder) { return @() }
+  return @(Get-FolderChain $Folder | Where-Object { Test-OthersCanWrite $_ })
+}
+
+function Test-OwnedByMe([string]$Folder) {
+  try { return ([string](Get-Acl -LiteralPath $Folder).GetOwner([Security.Principal.SecurityIdentifier]).Value -eq (Get-MySid)) }
+  catch { return $false }
+}
+
+# You, the administrators and Windows itself: everything. The other accounts (Users): reading only. The same goes for
+# what is in the folder.
+function Set-ReadOnlyForOthers([string]$Folder) {
+  $rights = @(("*{0}:(OI)(CI)F" -f (Get-MySid)), "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-545:(OI)(CI)RX")
+  $previous = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try { & $icaclsExe $Folder "/inheritance:r" "/grant:r" @rights "/Q" | Out-Host }
+  finally { $ErrorActionPreference = $previous }
+}
+
+# Which of the open folders may be made read-only for the others: the wanted one, and one above it only when it is yours
+# (you made it), never one such as D:\Shared.
+function Get-ClosableFolders([string]$Folder, [string[]]$Open) {
+  return @($Open | Where-Object { $_ -eq $Folder.TrimEnd("\") -or (Test-OwnedByMe $_) })
+}
+
+# From the top down: closing one closes what is in it.
+function Close-Folders([string[]]$Folders) {
+  foreach ($each in $Folders) {
+    if (Test-OthersCanWrite $each) { Set-ReadOnlyForOthers $each }
+  }
 }

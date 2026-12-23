@@ -10,7 +10,8 @@
  *   5. per language: records and renders the three Shorts (`produce --cached` when the take is there), makes the long
  *      video, delivers the folder, keeps the takes, appends the records (dated the day they are for) and pushes them
  *
- * Until the first recording starts, the copied files are put back, so a refusal or a dry run changes nothing.
+ * Until a language is delivered, the copied files are put back, so a refusal, a dry run or a recording that failed leaves
+ * nothing behind (the paid takes are kept); what a window closed halfway left is put back by the next run.
  * Everything is run through `yts`, the CLI CLAUDE.md documents; nothing retries a paid step by itself.
  */
 import crypto from 'node:crypto';
@@ -21,9 +22,9 @@ import {PATHS, outputPaths} from '../pipeline/paths';
 import {lessonEpisode, loadLessons, loadManualPosts, type ManualPost} from '../pipeline/topics';
 import {copyLessonAside, deliverLanguage, deliveryFolderName, lessonOutputDir, publishDeskNote, type Delivered} from './delivery';
 import {formatPlan, parseCredits, planRecording, type RecordPlan, type VideoPlan} from './guard';
-import {MEASURED_DAYS, TAKES_FIXTURE, appendManualPosts, appendTakeRows, measuredVoices, pinnedTestsNote, takeRow, type TakeRow} from './ledger';
+import {LEDGER_FILES, MEASURED_DAYS, appendManualPosts, appendTakeRows, measuredVoices, pinnedTestsNote, takeRow, type TakeRow} from './ledger';
 import {captionsFileName, readOutbox, type Outbox} from './outbox';
-import {LANGUAGE_NAMES, RECORDER_FILE, dayFolderName, inboxDir, loadOfficeSettings, parseRecorder, seriesDay, type OfficeLanguage, type SeriesDay} from './project';
+import {LANGUAGE_NAMES, RECORDER_FILE, clearLockHint, dayFolderName, inboxDir, loadOfficeSettings, parseRecorder, recordLockFile, seriesDay, type OfficeLanguage, type SeriesDay} from './project';
 import {NO_COMMIT_IDENTITY, commitAndPush, hasCommitIdentity, updateFromOrigin} from './publish-branch';
 import {git, gitOut, yts, type Runner} from './run';
 import {archiveTakes, restoreTakes} from './takes';
@@ -54,23 +55,37 @@ export type RecordResult = {
   warnings: string[];
 };
 
-const LEDGER_FILES = ['content/manual-posts.json', TAKES_FIXTURE];
+const isLedger = (file: string): boolean => (LEDGER_FILES as readonly string[]).includes(file);
 const yes = (answer: string): boolean => /^y(es)?$/i.test(answer.trim());
 
 /** One Record day at a time, in one clone. */
 function takeLock(): () => void {
-  const file = path.join(PATHS.root, '.cache', 'office', 'record.lock');
+  const file = recordLockFile();
   fs.mkdirSync(path.dirname(file), {recursive: true});
   try {
     fs.writeFileSync(file, `process ${process.pid}, ${new Date().toISOString()}\n`, {flag: 'wx'});
   } catch {
-    throw new Error(`Another Record day is running, or one was stopped halfway: ${file}. Delete it only when no other window is recording.`);
+    throw new Error(`Another Record day is running, or one was stopped halfway. ${clearLockHint()}`);
   }
   return () => fs.rmSync(file, {force: true});
 }
 
 /** The git blob id of a file's bytes, as `git rev-parse HEAD:<path>` names a committed file. */
 const blobId = (bytes: Buffer): string => crypto.createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
+
+/**
+ * Which versions of the office's files Record day has put into this checkout, by blob id. It knows from them what is its
+ * own: a file left behind by a run that was stopped, or a version of the office's that an earlier run pushed.
+ */
+const handedFile = (): string => path.join(PATHS.root, '.cache', 'office', 'handed-files.json');
+
+function loadHanded(): Record<string, string[]> {
+  try {
+    return JSON.parse(fs.readFileSync(handedFile(), 'utf8')) as Record<string, string[]>;
+  } catch {
+    return {};
+  }
+}
 
 /** Refuses a handoff file that someone else changed on the branch since the office made its copy. */
 async function refuseChangedUpstream(run: Runner, outbox: Outbox): Promise<void> {
@@ -79,10 +94,11 @@ async function refuseChangedUpstream(run: Runner, outbox: Outbox): Promise<void>
     throw new Error(`The handoff was made from commit ${base.slice(0, 7)}, which this clone does not have. Hand the day off again after npm run office -- sync.`);
   }
   const changed: string[] = [];
+  const handed = loadHanded();
   for (const file of outbox.files) {
     if ((await git(run, PATHS.root, ['diff', '--quiet', base, 'HEAD', '--', file.path])).code === 0) continue;
     const head = await git(run, PATHS.root, ['rev-parse', '--verify', '--quiet', `HEAD:${file.path}`]);
-    if (head.code === 0 && head.stdout.trim() === blobId(file.bytes)) continue;
+    if (head.code === 0 && (head.stdout.trim() === blobId(file.bytes) || handed[file.path]?.includes(head.stdout.trim()))) continue;
     changed.push(file.path);
   }
   if (changed.length > 0) {
@@ -90,29 +106,44 @@ async function refuseChangedUpstream(run: Runner, outbox: Outbox): Promise<void>
   }
 }
 
-/** Refuses local changes other than an earlier run's copy of this handoff; offers to push records it did not push. */
-async function checkClone(run: Runner, branch: string, outbox: Outbox, options: RecordOptions): Promise<void> {
+/**
+ * What earlier runs left in this checkout. Files that Record day copied in are put back as the branch has them, unless
+ * records wait beside them: then they are of a delivered day and are committed with those. Any other change is refused.
+ */
+async function settleClone(run: Runner): Promise<{records: string[]; handed: string[]}> {
   const status = await gitOut(run, PATHS.root, ['status', '--porcelain', '--untracked-files=all', '--', 'content', 'public/photos', 'tests/fixtures/measured']);
   const changed = status === '' ? [] : status.split('\n').map((line) => line.replace(/^\s*\S{1,2}\s+/, '').replace(/^.* -> /, ''));
-  const ours = new Map(outbox.files.map((file) => [file.path, file.bytes]));
-  const records = changed.filter((file) => LEDGER_FILES.includes(file));
-  const others = changed.filter((file) => {
-    if (LEDGER_FILES.includes(file)) return false;
-    const bytes = ours.get(file);
+  const known = loadHanded();
+  const records = changed.filter(isLedger);
+  const handed = changed.filter((file) => {
     const full = path.join(PATHS.root, file);
-    return bytes === undefined || !fs.existsSync(full) || !fs.readFileSync(full).equals(bytes);
+    return known[file] !== undefined && fs.existsSync(full) && known[file].includes(blobId(fs.readFileSync(full)));
   });
-  if (others.length > 0) throw new Error(`This clone has changes of its own:\n${others.map((file) => `  ${file}`).join('\n')}\nCommit or remove them first. Nothing was recorded.`);
-  if (records.length > 0 && !options.dryRun) {
-    options.log('Records of an earlier run are not pushed yet:');
-    const pushed = await commitAndPush({run, branch, files: [...records, ...changed.filter((file) => ours.has(file))], message: 'Record day: records of an earlier run', confirm: options.confirm, log: options.log});
-    if (!pushed) throw new Error('Push the records of the earlier run before recording anything else.');
+  const others = changed.filter((file) => !isLedger(file) && !handed.includes(file));
+  if (others.length > 0) {
+    throw new Error(
+      `This clone has changes of its own:\n${others.map((file) => `  ${file}`).join('\n')}\nNothing was recorded. If you do not need them, put them aside with this line in Command Prompt (git keeps them), then run Record day again:\n  git -C "${PATHS.root}" stash push --include-untracked -- ${others.map((file) => `"${file}"`).join(' ')}`,
+    );
   }
+  if (records.length > 0) return {records, handed};
+  for (const file of handed) {
+    if ((await git(run, PATHS.root, ['cat-file', '-e', `HEAD:${file}`])).code === 0) await gitOut(run, PATHS.root, ['checkout', '--quiet', 'HEAD', '--', file]);
+    else {
+      await gitOut(run, PATHS.root, ['rm', '--quiet', '--cached', '--force', '--ignore-unmatch', '--', file]);
+      fs.rmSync(path.join(PATHS.root, file), {force: true});
+    }
+  }
+  return {records, handed: []};
 }
 
 /** Put the handoff's files into the clone. Returns how to put back what was there. */
 function writeFiles(outbox: Outbox): () => void {
   const before = new Map<string, Buffer | null>();
+  // Noted before the first file is written, so that a run stopped in the middle is known too.
+  const handed = loadHanded();
+  for (const file of outbox.files) handed[file.path] = [...new Set([...(handed[file.path] ?? []), blobId(file.bytes)])];
+  fs.mkdirSync(path.dirname(handedFile()), {recursive: true});
+  fs.writeFileSync(handedFile(), `${JSON.stringify(handed, null, 2)}\n`);
   for (const file of outbox.files) {
     const target = path.join(PATHS.root, ...file.path.split('/'));
     before.set(target, fs.existsSync(target) ? fs.readFileSync(target) : null);
@@ -159,11 +190,11 @@ async function renderLesson(run: Runner, day: SeriesDay, language: OfficeLanguag
   return copyLessonAside(day, language);
 }
 
-function writeRecorded(options: RecordOptions, day: SeriesDay, videos: readonly VideoPlan[], folder: string): void {
+function writeRecorded(options: RecordOptions, day: SeriesDay, language: OfficeLanguage, videos: readonly VideoPlan[], folder: string, long: string | null): void {
   const before = readRecorded(options.publicDir, day.day);
   const made = videos.map((video) => ({topic: video.topic, language: video.language, spokenSha256: video.words!.spokenSha256, folder}));
   const kept = (before?.videos ?? []).filter((old) => !made.some((video) => video.topic === old.topic && video.language === old.language));
-  const recorded: Recorded = {day: day.day, date: day.date, recordedAt: options.now().toISOString(), videos: [...kept, ...made]};
+  const recorded: Recorded = {day: day.day, date: day.date, recordedAt: options.now().toISOString(), videos: [...kept, ...made], long: [...(before?.long ?? []).filter((old) => old.language !== language), {language, title: long}]};
   const dir = inboxDir(options.publicDir, day.day);
   fs.mkdirSync(dir, {recursive: true});
   fs.writeFileSync(path.join(dir, RECORDED_FILE), `${JSON.stringify(recorded, null, 2)}\n`);
@@ -183,24 +214,30 @@ export async function recordDay(options: RecordOptions): Promise<RecordResult> {
   if (!options.dryRun && options.deliveryRoot === null) throw new Error('Where should the videos go? Pass --delivery and the folder (Setup-Owner.ps1 asks for it).');
   const nothing = (status: RecordResult['status'], plan: RecordPlan | null): RecordResult => ({status, plan, delivered: [], pushed: false, warnings});
 
-  await updateFromOrigin(run, branch);
-  const shown = await git(run, PATHS.root, ['show', `origin/${branch}:${RECORDER_FILE}`]);
-  if (shown.code !== 0 || parseRecorder(shown.stdout) !== 'computer') {
-    throw new Error(`The recorder switch on ${branch} is "cloud": the cloud routine records the days. Nothing was recorded. To record here instead, turn the routine off in claude.ai, then run Set-Recorder.ps1 computer.`);
-  }
-  // Asked before anything is paid for: the records of a day are committed and pushed, and that needs a name.
-  if (!(await hasCommitIdentity(run))) {
-    if (!options.dryRun) throw new Error(`Nothing was recorded: ${NO_COMMIT_IDENTITY}`);
-    warn(NO_COMMIT_IDENTITY);
-  }
-
   const release = takeLock();
   try {
+    const left = await settleClone(run);
+    await updateFromOrigin(run, branch);
+    const shown = await git(run, PATHS.root, ['show', `origin/${branch}:${RECORDER_FILE}`]);
+    if (shown.code !== 0 || parseRecorder(shown.stdout) !== 'computer') {
+      throw new Error(`The recorder switch on ${branch} is "cloud": the cloud routine records the days. Nothing was recorded. To record here instead, turn the routine off in claude.ai, then run Set-Recorder.ps1 computer.`);
+    }
+    // Asked before anything is paid for: the records of a day are committed and pushed, and that needs a name.
+    if (!(await hasCommitIdentity(run))) {
+      if (!options.dryRun) throw new Error(`Nothing was recorded: ${NO_COMMIT_IDENTITY}`);
+      warn(NO_COMMIT_IDENTITY);
+    }
+
     const outbox = readOutbox(options.publicDir, day);
-    await checkClone(run, branch, outbox, options);
+    const unpushed = Number(await gitOut(run, PATHS.root, ['rev-list', '--count', `origin/${branch}..HEAD`]));
+    if ((left.records.length > 0 || unpushed > 0) && !options.dryRun) {
+      log('Records of an earlier run are not pushed yet:');
+      const sent = await commitAndPush({run, branch, files: [...left.records, ...left.handed], message: 'Record day: records of an earlier run', confirm: options.confirm, log});
+      if (!sent) throw new Error('Push the records of the earlier run before recording anything else.');
+    }
     await refuseChangedUpstream(run, outbox);
     const undo = writeFiles(outbox);
-    let recording = false;
+    const delivered: Delivered[] = [];
     try {
       if (options.deliveryRoot !== null) {
         const restored = await restoreTakes(path.join(options.deliveryRoot, settings.takesFolder), PATHS.ttsCache, run, warn);
@@ -211,7 +248,7 @@ export async function recordDay(options: RecordOptions): Promise<RecordResult> {
       }
 
       let languages = options.languages ?? settings.languages;
-      const planFor = (): RecordPlan => planRecording({day, languages, settings, config, posts: loadManualPosts(), deliveryRoot: options.deliveryRoot});
+      const planFor = (): RecordPlan => planRecording({day, languages, settings, config, posts: loadManualPosts(), deliveryRoot: options.deliveryRoot, takesRestored: options.deliveryRoot !== null});
       let plan = planFor();
       log(formatPlan(plan));
       const blocked = plan.videos.filter((video) => video.action === 'blocked');
@@ -257,12 +294,10 @@ export async function recordDay(options: RecordOptions): Promise<RecordResult> {
       const storyboards = day.topics.map((topic) => ({topic, storyboard: readShort3(topic)!, episode: lessonEpisode(lessons, topic)}));
       const delivery = options.deliveryRoot!;
       const takesDir = path.join(delivery, settings.takesFolder);
-      const delivered: Delivered[] = [];
       let pushed = true;
       for (const language of languages) {
         const videos = plan.videos.filter((video) => video.language === language);
         const frames = new Map<string, number>();
-        recording = true;
         try {
           for (const video of videos) frames.set(video.topic, (await renderShort(run, video, log)).frames);
         } finally {
@@ -297,14 +332,14 @@ export async function recordDay(options: RecordOptions): Promise<RecordResult> {
         }
         const pinned = pinnedTestsNote(day.day, addedPosts, addedTakes);
         if (pinned !== null) warn(pinned);
-        writeRecorded(options, day, videos, folder);
+        writeRecorded(options, day, language, videos, folder, delivered.find((video) => video.language === language && video.kind === 'long')?.title ?? null);
         pushed = (await commitAndPush({run, branch, files: [...outbox.files.map((file) => file.path), ...LEDGER_FILES], message: `Record day ${day.day} (${LANGUAGE_NAMES[language]}): ${day.title}`, confirm: options.confirm, log})) && pushed;
         if (options.publishDesk !== null && fs.existsSync(options.publishDesk)) fs.writeFileSync(path.join(options.publishDesk, 'today.md'), publishDeskNote(day, delivered));
       }
       log(`\nDay ${day.day} is delivered. Upload each video by hand in YouTube Studio; check each one with the publish desk before you click Publish.`);
       return {status: 'done', plan, delivered, pushed, warnings};
     } finally {
-      if (!recording) undo();
+      if (delivered.length === 0) undo();
     }
   } finally {
     release();

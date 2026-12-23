@@ -93,6 +93,35 @@ export function measuredVoices(file: string = path.join(PATHS.root, TAKES_FIXTUR
   return fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as {voices: Partial<Record<OfficeLanguage, MeasuredVoice>>}).voices : {};
 }
 
+/** The ledger files Record day appends to, from the repository's root. */
+export const LEDGER_FILES = ['content/manual-posts.json', TAKES_FIXTURE] as const;
+
+export type LedgerRows = {posts: ManualPost[]; takes: TakeRow[]};
+
+/**
+ * The rows this checkout's ledger files have beyond `base` (their text in an earlier commit), so that they can be added
+ * again on top of a newer version: two sessions that each append a row conflict in git, and mean no conflict. Null when
+ * a file was changed in any other way than by adding rows.
+ */
+export function rowsBeyond(base: Readonly<Record<string, string | null>>): LedgerRows | null {
+  const beyond = <T>(file: string, key: 'posts' | 'takes'): T[] | null => {
+    const full = path.join(PATHS.root, file);
+    if (!fs.existsSync(full)) return base[file] == null ? [] : null;
+    const rowsOf = (text: string): T[] => (JSON.parse(text) as Record<string, T[]>)[key] ?? [];
+    const own = rowsOf(fs.readFileSync(full, 'utf8'));
+    const before = base[file] == null ? [] : rowsOf(base[file]);
+    if (before.some((row, index) => JSON.stringify(row) !== JSON.stringify(own[index]))) return null;
+    return own.slice(before.length);
+  };
+  try {
+    const posts = beyond<ManualPost>(LEDGER_FILES[0], 'posts');
+    const takes = beyond<TakeRow>(LEDGER_FILES[1], 'takes');
+    return posts === null || takes === null ? null : {posts, takes};
+  } catch {
+    return null; // Not JSON any more: nothing this can put right.
+  }
+}
+
 /** Append the take rows not there yet. */
 export function appendTakeRows(rows: readonly TakeRow[], file: string = path.join(PATHS.root, TAKES_FIXTURE)): TakeRow[] {
   if (rows.length === 0 || !fs.existsSync(file)) return [];

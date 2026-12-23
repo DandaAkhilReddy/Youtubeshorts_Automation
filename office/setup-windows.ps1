@@ -89,9 +89,6 @@ $officeNote = "Dr. Punch office: standard, no keys"   # how setup knows the acco
 # A name Windows takes for a local account and that is safe on a command line.
 $officeNameRule = "^[A-Za-z][A-Za-z0-9_-]{0,19}$"
 $powershellExe = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
-$icaclsExe = Join-Path $env:SystemRoot "System32\icacls.exe"
-# The rights that change a folder or what is in it: write, append, delete, change permissions, take ownership.
-$changeRights = 0x500D0046
 
 $script:LeftToDo = New-Object System.Collections.Generic.List[string]
 $script:WingetPath = $null
@@ -302,8 +299,19 @@ function Test-AdminMember {
   return ($groups -match "S-1-5-32-544")
 }
 
-# True when one of the Claude Code settings files that only administrators can change has a line of this shape.
+# Claude Code rules that the PC's organization sets through Windows (group policy), or "". Where there are any, Claude
+# Code reads the files in Program Files no more: it takes its rules from the first place that has some
+# (code.claude.com/docs/en/managed-settings, "How Claude Code combines managed sources").
+function Get-ClaudePolicy {
+  $entry = Get-ItemProperty -Path "HKLM:\SOFTWARE\Policies\ClaudeCode" -Name Settings -ErrorAction SilentlyContinue
+  if (-not $entry) { return "" }
+  return ([string]$entry.Settings).Trim()
+}
+
+# True when the Claude Code rules of this PC, which only administrators can change, have a line of this shape.
 function Test-ManagedRule([string]$Pattern) {
+  $policy = Get-ClaudePolicy
+  if ($policy) { return ($policy -match $Pattern) }
   $files = @((Join-Path $managedDir "managed-settings.json"))
   $more = Join-Path $managedDir "managed-settings.d"
   if (Test-Path -LiteralPath $more) { $files += @(Get-ChildItem -Path $more -Filter "*.json" -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }) }
@@ -347,10 +355,16 @@ function Get-LauncherText([string]$Url, [string]$Branch, [string]$Account) {
     'if exist "%USERPROFILE%\DrPunch\studio" goto notoffice',
     $named,
     'if exist "%CHANNEL%\office\setup-windows.ps1" goto setup',
+    'rem A download that was cut off is thrown away. An empty folder too; one with something in it is not touched.',
+    'if exist "%CHANNEL%.new" rmdir /s /q "%CHANNEL%.new"',
+    'if exist "%CHANNEL%" rmdir "%CHANNEL%" 2>nul',
+    'if exist "%CHANNEL%" goto halfway',
     'where git >nul 2>nul',
     'if errorlevel 1 goto nogit',
     'echo Getting the channel from GitHub ...',
-    ('git clone -c core.autocrlf=false -b "{0}" "{1}" "%CHANNEL%"' -f $Branch, $Url),
+    ('git clone -c core.autocrlf=false -b "{0}" "{1}" "%CHANNEL%.new"' -f $Branch, $Url),
+    'if errorlevel 1 goto failed',
+    'move "%CHANNEL%.new" "%CHANNEL%" >nul',
     'if errorlevel 1 goto failed',
     ':setup',
     'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%CHANNEL%\office\setup-windows.ps1" -Role Office',
@@ -364,8 +378,12 @@ function Get-LauncherText([string]$Url, [string]$Branch, [string]$Account) {
     'echo and let its administrator window install Git for all accounts.',
     'goto end',
     ':failed',
-    'echo The download did not work. Check the internet connection, or whether the folder is there already:',
-    'echo   %CHANNEL%',
+    'echo The download did not work. Check the internet connection, then start this again.',
+    'goto end',
+    ':halfway',
+    'echo The channel folder is there but is not whole: an earlier download was cut off.',
+    'echo Open Command Prompt, type this line, press Enter, and start this again:',
+    'echo   rmdir /s /q "%CHANNEL%"',
     ':end',
     'echo.',
     'pause'
@@ -680,26 +698,39 @@ function Read-NewPassword([string]$Name) {
   return $null
 }
 
+# An office account that is there: a standard user, and marked so that setup knows it again the next time.
+function Confirm-OfficeAccount($Account) {
+  Write-Ok "the account '$($Account.Name)' is there"
+  # An account that setup made is a standard user: in the Users group, or it could not sign in.
+  if ($Account.Description -eq $officeNote -and -not $CheckOnly) { try { Add-LocalGroupMember -SID "S-1-5-32-545" -Member $Account.Name -ErrorAction Stop } catch { } }
+  try {
+    if (Get-LocalGroupMember -SID "S-1-5-32-544" -ErrorAction Stop | Where-Object { $_.SID.Value -eq $Account.SID.Value }) {
+      Add-Todo "'$($Account.Name)' is an administrator: make it a standard user in Settings, Accounts, Other users"
+      return
+    }
+  } catch {
+    Write-Note "check in Settings, Accounts, Other users that '$($Account.Name)' is a standard user (its own setup refuses an administrator)"
+  }
+  if ($Account.Description -eq $officeNote) { return }
+  if (Ask "Is '$($Account.Name)' an account for the office alone? Setup then marks it (its description becomes '$officeNote'), to know it again next time.") {
+    Set-LocalUser -Name $Account.Name -Description $officeNote -ErrorAction Stop
+    Write-Ok "'$($Account.Name)' is marked as the office account"
+  } elseif (-not $CheckOnly) {
+    Add-Todo "'$($Account.Name)' is not marked as the office account: run setup again and give another name, or say yes"
+  }
+}
+
 function New-OfficeAccount {
   Write-Step "The office account"
   $account = Find-OfficeAccount ""
   if (-not $account -and $OfficeUser) { $account = Find-OfficeAccount $OfficeUser }
-  if ($account) {
-    Write-Ok "the account '$($account.Name)' is there"
-    # An account that setup made is a standard user: in the Users group, or it could not sign in.
-    if ($account.Description -eq $officeNote -and -not $CheckOnly) { try { Add-LocalGroupMember -SID "S-1-5-32-545" -Member $account.Name -ErrorAction Stop } catch { } }
-    try {
-      if (Get-LocalGroupMember -SID "S-1-5-32-544" -ErrorAction Stop | Where-Object { $_.SID.Value -eq $account.SID.Value }) { Add-Todo "'$($account.Name)' is an administrator: make it a standard user in Settings, Accounts, Other users" }
-    } catch {
-      Write-Note "check in Settings, Accounts, Other users that '$($account.Name)' is a standard user (its own setup refuses an administrator)"
-    }
-    return
-  }
+  if ($account) { Confirm-OfficeAccount $account; return }
   if ($CheckOnly) { Add-Todo "create the office account"; return }
   $name = $OfficeUser
   if (-not $name) { $name = Read-OfficeName }
   if ($name -notmatch $officeNameRule) { Add-Todo "create the office account: '$name' is not a usable name (start with a letter, then only letters, digits, - or _, no spaces, 20 at most). Run setup again."; return }
-  if (Get-LocalUser -Name $name -ErrorAction SilentlyContinue) { Write-Ok "the account '$name' is there"; return }
+  $account = Find-OfficeAccount $name
+  if ($account) { Confirm-OfficeAccount $account; return }
   if (-not (Ask "Create a standard (not administrator) Windows account '$name' for the office? It shows as '$officeFullName' on the sign-in screen.")) {
     Add-Todo "create a standard local Windows account for the office"
     return
@@ -745,21 +776,29 @@ function Set-OfficeLauncher {
 
 function Set-NoBypassPolicy {
   Write-Step "Recommended: no bypass mode for any account on this PC"
-  if (Test-NoBypassPolicy) { Write-Ok "the rule is on ($managedDir)" }
+  if (Get-ClaudePolicy) {
+    # The files would be written and never read: say so rather than show them as on.
+    Write-Note "This PC's organization sets Claude Code's rules through Windows, and Claude Code then does not read the"
+    Write-Note "rules that setup can write. Nothing was changed here."
+    if (Test-NoBypassPolicy) { Write-Ok "the organization's rules switch bypass mode off too" }
+    else { Write-Note "They leave bypass mode possible: in the office only its own settings switch it off. Use a Claude account of its own there" }
+    return
+  }
+  if (Test-NoBypassPolicy) { Write-Ok "the rule is written ($managedDir)" }
   elseif ($CheckOnly) { Add-Todo "recommended: the no-bypass rule"; return }
   else {
     Write-Note "The office app marks Claude Code's bypass warning as accepted. This rule, which the office account cannot"
     Write-Note "change, keeps its helpers asking. Claude Code on this PC, yours too, could then not switch all prompts off."
     if (Ask "Turn it on?") {
       & (Join-Path $windows "Setup-Owner.ps1") -InstallManagedSettings
-      Show-Check (Test-NoBypassPolicy) "the rule is on" "the no-bypass rule was not written"
+      Show-Check (Test-NoBypassPolicy) "the rule is written" "the no-bypass rule was not written"
     } else {
       Write-Note "skipped; only the office account's own settings switch bypass mode off there"
     }
   }
   # The stronger rules go beside the first one, and are a choice: they bind your own Claude Code on this PC too.
   if (-not (Test-NoBypassPolicy)) { return }
-  if (Test-OfficeLocks) { Write-Ok "the stronger rules are on too: no claude.ai connectors, auto mode or cloud tasks for Claude Code on this PC"; return }
+  if (Test-OfficeLocks) { Write-Ok "the stronger rules are written too: no claude.ai connectors, auto mode or cloud tasks for Claude Code on this PC"; return }
   if ($CheckOnly) { Write-Note "the stronger rules for Claude Code are off (a choice: office\README.md, 'Two accounts')"; return }
   Write-Note "A choice, only for when the office is signed in to Claude with YOUR OWN Claude account: its sign-in then"
   Write-Note "reaches your claude.ai connectors (mail, drive, calendar), cloud sessions and scheduled tasks. The office's"
@@ -768,7 +807,7 @@ function Set-NoBypassPolicy {
   Write-Note "Code in EVERY account of this PC, your own too. Say no when the office gets a Claude account of its own."
   if (Ask "Turn the stronger rules on as well?") {
     & (Join-Path $windows "Setup-Owner.ps1") -InstallOfficeLocks
-    Show-Check (Test-OfficeLocks) "the stronger rules are on" "the stronger rules were not written"
+    Show-Check (Test-OfficeLocks) "the stronger rules are written" "the stronger rules were not written"
   } else {
     Write-Note "left off; the office account's own settings still switch all of that off there"
   }
@@ -860,29 +899,6 @@ function Invoke-Admin {
 
 # ---------------------------------------------------------------- your own account
 
-function Get-MySid {
-  return [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-}
-
-# True when accounts other than yours and the administrators can change what is in a folder: the usual state of a
-# folder made directly under C:\.
-function Test-OthersCanWrite([string]$Folder) {
-  try {
-    $rules = (Get-Acl -LiteralPath $Folder).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])
-  } catch {
-    return $false
-  }
-  $everyone = @("S-1-1-0", "S-1-5-11", "S-1-5-32-545", "S-1-5-4")   # Everyone, Authenticated Users, Users, Interactive
-  foreach ($rule in $rules) {
-    if ([string]$rule.AccessControlType -ne "Allow") { continue }
-    if ($everyone -notcontains $rule.IdentityReference.Value) { continue }
-    if (([int]$rule.FileSystemRights -band $changeRights) -ne 0) { return $true }
-  }
-  return $false
-}
-
-function Test-DrivePath([string]$Path) { return ($Path -match "^[A-Za-z]:\\.") }
-
 # Folders on PATH, outside your user folder, that other accounts can change, or can create because they are missing:
 # a program put there could run as you.
 function Get-OpenPathFolders {
@@ -903,56 +919,33 @@ function Get-OpenPathFolders {
   return $open
 }
 
-# This copy of the repository and the folders above it, from the one directly under the drive down: for
-# C:\DrPunch\Youtubeshorts_Automation that is C:\DrPunch, then the copy itself. Whoever can change or rename one of
-# them can put another copy in its place. Nothing for a copy that is not on a drive of its own letter.
-function Get-CopyChain {
-  $chain = @()
-  $folder = $repoRoot.TrimEnd("\")
-  if (-not (Test-DrivePath $folder)) { return $chain }
-  while ($folder -and $folder.Length -gt 3) {
-    $chain = @($folder) + $chain
-    $folder = [string](Split-Path -Parent $folder)
+# The copies of the repository outside your user folder: the one setup runs from, and any under C:\DrPunch, so that one
+# made earlier is not forgotten once setup runs from the studio copy.
+function Get-SharedCopies {
+  $copies = @($repoRoot.TrimEnd("\"))
+  $root = Join-Path "$env:SystemDrive\" "DrPunch"
+  foreach ($folder in @($root) + @(Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })) {
+    if ((Test-Path -LiteralPath (Join-Path $folder "content\lessons.json") -ErrorAction SilentlyContinue) -and ($copies -notcontains $folder)) { $copies += $folder }
   }
-  return $chain
+  return @($copies | Where-Object { -not (Test-InUserFolder $_) })
 }
 
-function Test-OwnedByMe([string]$Folder) {
-  try { return ([string](Get-Acl -LiteralPath $Folder).GetOwner([Security.Principal.SecurityIdentifier]).Value -eq (Get-MySid)) }
-  catch { return $false }
-}
-
-# You, the administrators and Windows itself: everything. The other accounts (Users): reading only. The same goes for
-# what is in the folder.
-function Set-ReadOnlyForOthers([string]$Folder) {
-  $rights = @(("*{0}:(OI)(CI)F" -f (Get-MySid)), "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-545:(OI)(CI)RX")
-  $previous = $ErrorActionPreference
-  $ErrorActionPreference = "Continue"
-  try { & $icaclsExe $Folder "/inheritance:r" "/grant:r" @rights "/Q" | Out-Host }
-  finally { $ErrorActionPreference = $previous }
-}
-
-# This copy of the repository, when it is outside your user folder: the office account must not be able to change
-# scripts that you run, nor to rename a folder above them and put its own there. You keep full control; other accounts
-# can still read. A folder above the copy is changed only when it is yours (you made it), never one such as D:\Shared.
-function Protect-Copy {
-  if (Test-InUserFolder $repoRoot) { return }
-  $open = @(Get-CopyChain | Where-Object { Test-OthersCanWrite $_ })
+# Such a copy: the office account must not be able to change scripts that you run, nor to rename a folder above them and
+# put its own there. You keep full control; other accounts can still read.
+function Protect-Copy([string]$Copy) {
+  $open = @(Get-OpenFolders $Copy)
   if ($open.Count -eq 0) { return }
-  Write-Step "This copy of the repository"
-  Write-Note "$repoRoot is outside your user folder, and other accounts on this PC, the office account too,"
-  Write-Note ("can change or rename " + ($open -join " and ") + ". Whatever you run from this copy later could then be theirs.")
-  # The folders to close, from the top down: closing one closes what is in it.
-  $mine = @($open | Where-Object { $_ -eq $repoRoot.TrimEnd("\") -or (Test-OwnedByMe $_) })
-  if ($CheckOnly) { Add-Todo ("other accounts can change " + ($open -join " and ") + " : let setup make it read-only for them, or use only your studio copy after setup and delete $repoRoot"); return }
+  Write-Step "The copy of the repository in $Copy"
+  Write-Note "It is outside your user folder, and other accounts on this PC, the office account too, can change or"
+  Write-Note ("rename " + ($open -join " and ") + ". Whatever you run from this copy later could then be theirs.")
+  $mine = @(Get-ClosableFolders $Copy $open)
+  if ($CheckOnly) { Add-Todo ("other accounts can change " + ($open -join " and ") + " : let setup make it read-only for them, or use only your studio copy after setup and delete $Copy"); return }
   if ($mine.Count -gt 0 -and (Ask ("Make " + $mine[0] + " and what is in it read-only for other accounts (you and administrators keep full control)? It can take a minute."))) {
-    foreach ($folder in $mine) {
-      if (Test-OthersCanWrite $folder) { Set-ReadOnlyForOthers $folder }
-    }
-    $open = @(Get-CopyChain | Where-Object { Test-OthersCanWrite $_ })
+    Close-Folders $mine
+    $open = @(Get-OpenFolders $Copy)
     if ($open.Count -eq 0) { Write-Ok ("other accounts can only read " + $mine[0] + " and what is in it now"); return }
   }
-  Add-Todo ("other accounts can still change or rename " + ($open -join " and ") + " : after setup use only your studio copy, and delete $repoRoot or move it into your user folder")
+  Add-Todo ("other accounts can still change or rename " + ($open -join " and ") + " : after setup use only your studio copy, and delete $Copy or move it into your user folder")
 }
 
 function Install-Freefall {
@@ -1004,7 +997,7 @@ function Get-AdminWork([hashtable]$State, [string]$Url) {
   if (-not $State.FfmpegForAll) { $work += "ffmpeg for the office account" }
   if (-not (Find-OfficeAccount $OfficeUser) -and -not (Find-OfficeAccount "")) { $work += "the office account" }
   if ((Test-PlainUrl $Url) -and -not ((Test-Launcher $Url) -and (Test-Path -LiteralPath (Get-LauncherLink)))) { $work += "the office account's setup shortcut (optional)" }
-  if (-not (Test-NoBypassPolicy)) { $work += "the no-bypass rule (recommended)" }
+  if (-not (Test-NoBypassPolicy) -and -not (Get-ClaudePolicy)) { $work += "the no-bypass rule (recommended)" }
   if (-not (Test-ModuleGuard)) { $work += "a guard against packages from another account (recommended)" }
   return $work
 }
@@ -1018,6 +1011,7 @@ function Show-Next([string]$Url) {
     return
   }
   Write-Host "  1. Press Win+L and sign in to '$($account.Name)' (it shows as '$officeFullName'). Its first sign-in takes a few minutes."
+  Write-Host "     Not listed there? Choose 'Other user' and type  .\$($account.Name)  (with the dot and the backslash), then its password."
   if (Test-Path -LiteralPath $launcher) {
     Write-Host "  2. There, double-click '$launcherName' on the desktop."
     Write-Host "     (Or press Win+R and run:  `"%ProgramFiles%\DrPunch\office-setup.cmd`" )"
@@ -1097,7 +1091,7 @@ function Invoke-Owner {
   Show-Check (Test-Ffmpeg) "ffmpeg, the full build" "the full ffmpeg build: let the administrator window install it"
   if (-not $CheckOnly) { Require ((Test-Tool "git") -and (Test-NodeOk) -and (Test-Ffmpeg)) "Git, Node 22 to 24 and the full ffmpeg build are needed for the next steps. Run setup again and let it install them." }
 
-  Protect-Copy
+  foreach ($copy in @(Get-SharedCopies)) { Protect-Copy $copy }
 
   Write-Step "Claude Code for you"
   Install-Claude
@@ -1106,7 +1100,7 @@ function Invoke-Owner {
   Write-Step "Your studio copy, key, folders, publish desk and shortcuts"
   if ($CheckOnly) {
     $studio = Join-Path $OfficeRoot "studio"
-    Show-Check (Test-Path -LiteralPath (Join-Path $studio ".git")) "studio copy" "the studio copy"
+    Show-Check (Test-ChannelCopy $studio) "studio copy" "the studio copy"
     Show-Check (Test-Path -LiteralPath (Join-Path $studio ".env")) ".env is there (setup does not read it)" "your .env with the ElevenLabs key"
     Show-Check (Test-Path -LiteralPath (Join-Path $publicDir "outbox")) "shared folder" "the shared folder $publicDir"
     Show-Check (Test-Path -LiteralPath (Join-Path $OfficeRoot "owner.json")) "delivery folder chosen" "the delivery folder"
@@ -1259,7 +1253,7 @@ function Invoke-Office {
 
   Write-Step "The office itself"
   if ($CheckOnly) {
-    Show-Check (Test-Path -LiteralPath (Join-Path $OfficeRoot "channel\.git")) "the office's copy of the channel" "the office's copy of the channel"
+    Show-Check (Test-ChannelCopy (Join-Path $OfficeRoot "channel")) "the office's copy of the channel" "the office's copy of the channel"
     Show-Check (Test-Path -LiteralPath (Join-Path $OfficeRoot "munder-difflin.built")) "office app built, with the safety patch" "the office app, built with the safety patch"
     Show-Check (Test-Path -LiteralPath (Join-Path $OfficeRoot "office\hive\registry.json")) "office seeded" "the office's agents and schedule"
   } else {

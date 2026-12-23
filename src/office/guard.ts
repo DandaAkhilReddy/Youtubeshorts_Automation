@@ -4,7 +4,8 @@
  *
  *   reuse    the take is in .cache/tts: rendering it again is free (`produce --cached`, which never records)
  *   record   a new take: about `credits` ElevenLabs credits
- *   blocked  the same words were handed over before but their take is missing: restore it rather than pay again
+ *   restore  recorded before, and this checkout has no take of it: Record day takes it from the takes folder, free
+ *   blocked  the same words were handed over before and Record day did not find their take: restore it rather than pay again
  *
  * A day whose videos were handed over with other words since the series restarted (office.json), or a delivery folder
  * of it that already exists, takes the owner's typed day number before anything else happens. That is asked of more
@@ -24,7 +25,7 @@ export type VideoPlan = {
   topic: string;
   language: OfficeLanguage;
   words: Narration | null;
-  action: 'reuse' | 'record' | 'blocked';
+  action: 'reuse' | 'record' | 'restore' | 'blocked';
   reason: string;
   credits: number;
 };
@@ -46,6 +47,8 @@ export function planRecording(options: {
   config: Config;
   posts: readonly ManualPost[];
   deliveryRoot: string | null;
+  /** Whether the takes folder was looked through already, as Record day does before it plans. */
+  takesRestored?: boolean;
   cacheDir?: string;
 }): RecordPlan {
   const {day, settings, config, posts} = options;
@@ -66,7 +69,9 @@ export function planRecording(options: {
         if (post.date >= settings.restart && post.spokenSha256 !== words.spokenSha256) confirmDay.push(`${topic} (${LANGUAGE_NAMES[language]}) was handed over on ${post.date} with other words.`);
       }
       if (words.takeCached) videos.push({topic, language, words, action: 'reuse', reason: 'the take is recorded: free', credits: 0});
-      else if (sameWords !== undefined) {
+      else if (sameWords !== undefined && options.takesRestored !== true) {
+        videos.push({topic, language, words, action: 'restore', reason: `recorded before (handed over on ${sameWords.date}): Record day restores the take from the takes folder, free`, credits: 0});
+      } else if (sameWords !== undefined) {
         videos.push({topic, language, words, action: 'blocked', reason: `these words were handed over on ${sameWords.date} but their take is not in .cache/tts or the takes folder: restore it rather than pay again`, credits: 0});
       } else {
         const credits = estimateCredits(words.characters, settings);

@@ -71,7 +71,7 @@ Assert-Basics
 
 Write-Step "Studio copy (records and delivers): $studio"
 New-Item -ItemType Directory -Force -Path $OfficeRoot | Out-Null
-if (Test-Path -LiteralPath (Join-Path $studio ".git")) {
+if (Test-ChannelCopy $studio) {
   Write-Host "$studio is there already."
   if (Test-Quiet { git -C $studio pull --ff-only --quiet }) { Write-Host "It has the newest version from GitHub." }
   else { Write-Warning "It could not be brought up to date (changes of your own there, or no internet) and is used as it is. 'git pull' in that folder says why." }
@@ -141,15 +141,28 @@ if (-not $DeliveryRoot) {
   if ($answer -and $answer.Trim().Trim('"')) { $DeliveryRoot = $answer.Trim().Trim('"') } else { $DeliveryRoot = $default }
 }
 $DeliveryRoot = [Environment]::ExpandEnvironmentVariables($DeliveryRoot)
-if (-not [IO.Path]::IsPathRooted($DeliveryRoot)) { throw "The delivery folder needs its full path, such as D:\Videos\Dr Punch. Run this again." }
+if (-not [IO.Path]::IsPathRooted($DeliveryRoot)) { throw "The delivery folder needs its full path, such as %USERPROFILE%\Videos\Dr Punch. Run this again." }
 # Windows PowerShell passes a quoted path that ends in \ wrongly to other programs.
 if ($DeliveryRoot.Length -gt 3) { $DeliveryRoot = $DeliveryRoot.TrimEnd("\") }
+if ($DeliveryRoot -match "^[A-Za-z]:\\?$") { throw "The delivery folder has to be a folder, not a whole drive. Run this again with a folder on it, such as $($DeliveryRoot.TrimEnd("\"))\DrPunchVideos." }
 $work = [string]$env:OneDriveCommercial
 if (Test-Inside $DeliveryRoot $work) {
   Write-Warning "That folder is inside your organization's OneDrive: the channel's videos would go to your employer's cloud."
   if ((Read-Host "Use it anyway? [y/N]") -notmatch "^\s*(y|yes)\s*$") { throw "No delivery folder. Run this again and name a folder outside the organization's OneDrive." }
 }
 New-Item -ItemType Directory -Force -Path $DeliveryRoot | Out-Null
+# Record day takes voice takes back from this folder: another account, the office's too, must not be able to put any there.
+$open = @(Get-OpenFolders $DeliveryRoot)
+if ($open.Count -gt 0) {
+  Write-Warning ("Other accounts on this PC, the office's too, can change " + ($open -join " and ") + ": your videos and voice takes could be changed there.")
+  $mine = @(Get-ClosableFolders $DeliveryRoot $open)
+  if ($mine.Count -gt 0 -and (Read-Host ("Make " + $mine[0] + " and what is in it read-only for other accounts (you keep full control)? [y/N]")) -match "^\s*(y|yes)\s*$") {
+    Close-Folders $mine
+    $open = @(Get-OpenFolders $DeliveryRoot)
+  }
+  if ($open.Count -eq 0) { Write-Host "Other accounts can only read it now." }
+  else { Write-Warning "Other accounts can still change it. Safer is a folder inside your own user folder: run setup again with  -DeliveryRoot `"%USERPROFILE%\DrPunch\videos`"  at the end of the line, and move what is in this folder there." }
+}
 $owner = [ordered]@{ deliveryRoot = $DeliveryRoot; publicDir = $publicDir; publishDesk = $desk }
 Write-Utf8 $ownerFile ($owner | ConvertTo-Json)
 
