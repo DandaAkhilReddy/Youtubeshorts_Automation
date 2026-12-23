@@ -905,7 +905,7 @@
       },
       "narration": {
         "en": "{start}Start the clock. Your question {flies}flies by radio to Wi-Fi or a {cell}cell tower. [serious] {else}Someone else is listening. {rem}Remember him. Then it {races}races as light through {glass}glass fiber. {whole}One whole second, or less than a {blink}blink? [pause]",
-        "te": "{start}Clock start! మీ question, {flies}radio waves గా ఎగురుతుంది, Wi-Fi కో, {cell}cell tower కో. [serious] {else}ఇంకెవడో వింటున్నాడు! {rem}వాణ్ణి మర్చిపోకండి. ఇక {races}light గా దూసుకెళ్తుంది, {glass}glass fiber లో. {whole}ఒక second ఆ, {blink}రెప్పపాటేనా? [pause]"
+        "te": "{start}Clock start! మీ question, {flies}radio waves గా ఎగురుతుంది, Wi-Fi కో, {cell}cell tower కో. [serious] {else}ఇంకెవడో వింటున్నాడు! {rem}వాణ్ణి మర్చిపోకండి. ఇక {races}light గా దూసుకెళ్తుంది, {glass}glass fiber లో. {whole}ఒక second ఆ, {blink}రెప్పపాటా? [pause]"
       },
       "part": "hunt"
     },
@@ -1085,7 +1085,7 @@
       },
       "narration": {
         "en": "{near}Nearby? Just tens of {ms}milliseconds, thousandths of a second. [excited] {blink}Faster than a blink! {across}Across the world: about a {tenth}tenth of a second. Radio and cables? Both {ng}not guilty!",
-        "te": "{near}దగ్గరైతే? పదుల {ms}milliseconds, second లో వెయ్యో వంతులు. [excited] {blink}రెప్పపాటు కన్నా fast! {across}ప్రపంచం దాటినా దాదాపు {tenth}పదో వంతు second. Radio, cables? {ng}నిర్దోషులే!"
+        "te": "{near}దగ్గరైతే? పదుల {ms}milliseconds, second లో వెయ్యో వంతులు. [excited] {blink}రెప్పపాటుకన్నా fast! {across}ఖండాలు దాటినా దాదాపు {tenth}పదో వంతు second. Radio, cables? {ng}నిర్దోషులే!"
       },
       "part": "hunt"
     },
@@ -1477,7 +1477,7 @@
       },
       "narration": {
         "en": "{that}Your app sends that request {again}over the internet to your shop's {server}MCP server, which {finds}finds orders. It's one web request, an {post}HTTP POST, {locked}locked with HTTPS. {tens}Tens of milliseconds.",
-        "te": "{that}App ఆ request {again}internet లో పంపుతుంది, మీ shop {server}MCP server కి. Orders {finds}వెతికేది అదే. Web request, {post}HTTP POST, {locked}HTTPS lock తో. {tens}పదుల milliseconds."
+        "te": "{that}App ఆ request {again}internet లో పంపుతుంది, మీ shop {server}MCP server కి. Orders {finds}వెతికేది అదే. ఇది web request: {post}HTTP POST, {locked}HTTPS lock తో. {tens}పదుల milliseconds."
       },
       "part": "shop"
     },

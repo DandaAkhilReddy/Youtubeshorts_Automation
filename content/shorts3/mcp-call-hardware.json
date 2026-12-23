@@ -416,7 +416,7 @@
       },
       "narration": {
         "en": "Picture your online {shop}shop. {priya}Priya {asks}asks {where}where {order}order forty two is, her {gift}mom's birthday gift. {you}You ask your {ai}AI. [serious] But a {stranger}stranger is {listening}listening. {keep}Keep an eye on him.",
-        "te": "మీకో online {shop}shop ఉందనుకోండి. {priya}Priya {asks}అడిగింది: {where}నా {order}order forty two ఎక్కడ? అమ్మ birthday {gift}gift! {you}మీరు {ai}AI ని అడిగారు. [serious] కానీ ఒక {stranger}stranger {listening}వింటున్నాడు! {keep}ఓ కంట కనిపెట్టండి!"
+        "te": "మీకో online {shop}shop ఉందనుకోండి. {priya}Priya {asks}అడిగింది: {where}నా {order}order forty two ఎక్కడ? అమ్మ birthday {gift}gift! {you}మీరు {ai}AI ని అడిగారు. [serious] కానీ ఒక {stranger}stranger {listening}వింటున్నాడు! {keep}ఓ కన్నేసి ఉంచండి!"
       }
     },
     {
@@ -790,7 +790,7 @@
       },
       "narration": {
         "en": "{tap}You tap send. {what}What leaves your phone: {letters}letters, or {numbers}numbers? [pause] {answer}Numbers! Each {letter}letter becomes {ones}ones and {zeros}zeros, called {bits}bits.",
-        "te": "{tap}Send నొక్కారు. {what}Phone లోంచి వెళ్ళేవి {letters}అక్షరాలేనా, {numbers}numbers ఆ? [pause] {answer}Numbers! ప్రతి {letter}అక్షరం {ones}ones, {zeros}zeros అవుతుంది: {bits}bits."
+        "te": "{tap}Send నొక్కారు. {what}Phone లోంచి వెళ్ళేవి {letters}అక్షరాలా, {numbers}numbers ఆ? [pause] {answer}Numbers! ప్రతి {letter}అక్షరం {ones}ones, {zeros}zeros అవుతుంది: {bits}bits."
       }
     },
     {
@@ -1177,7 +1177,7 @@
       },
       "narration": {
         "en": "A cell {tower}tower {catches}catches them. A {laser}laser {flashes}flashes them down {hair}hair-thin glass fiber. How {far}far in a {thousandth}thousandth of a second? {two}Two hundred kilometers!",
-        "te": "Cell {tower}tower వాటిని {catches}పట్టేస్తుంది. {laser}Laser {flashes}మెరుపులతో {hair}వెంట్రుకంత glass fiber లో పంపుతుంది. {far}ఒక {thousandth}millisecond లో ఎంత దూరం? {two}రెండు వందల kilometers!"
+        "te": "Cell {tower}tower వాటిని {catches}పట్టి, {laser}laser {flashes}మెరుపులతో {hair}వెంట్రుకంత glass fiber లో పంపుతుంది. {far}ఎంత దూరం, {thousandth}వెయ్యో వంతు second లో? {two}రెండు వందల kilometers!"
       }
     },
     {
@@ -1820,7 +1820,7 @@
       },
       "narration": {
         "en": "{why}Why not? Your phone {locked}locked it before it left. That's {enc}encryption: {scrambled}scrambled nonsense only the right {key}key undoes. The {address}address stays readable, so {routers}routers can {deliver}deliver it.",
-        "te": "{why}ఎందుకో తెలుసా? Phone ముందే దాన్ని {locked}lock చేసింది! అదే {enc}encryption: {scrambled}గజిబిజి, సరైన {key}key తోనే విప్పగలం. {address}Address బయటే, {routers}routers {deliver}చేర్చగలవు."
+        "te": "{why}ఎందుకో తెలుసా? Phone ముందే దాన్ని {locked}lock చేసింది! అదే {enc}encryption: {scrambled}గజిబిజి, సరైన {key}key తోనే విప్పగలం. {address}Address బయటే: {routers}routers {deliver}చేర్చాలిగా!"
       }
     },
     {
@@ -2023,7 +2023,7 @@
       },
       "narration": {
         "en": "[curious] The {puzzle}puzzle: the data center must {unlock}unlock it. Did your phone {send}send the {key}key? [long pause] {never}Never! Each side does {math}math with its own {secret}secret number. {swap}Only the {results}results travel. Both get the {same}same key.",
-        "te": "[curious] {puzzle}Puzzle: data center దాన్ని {unlock}విప్పాలిగా! Phone {send}పంపేసిందా {key}key ని? [long pause] {never}Never! రెండూ {math}math చేస్తాయి, ఎవరి {secret}secret వాళ్ళది. {swap}వెళ్ళేవి {results}results మాత్రమే. రెంటికీ {same}ఒకే key!"
+        "te": "[curious] {puzzle}Puzzle: data center ఆ lock {unlock}విప్పాలిగా! Phone {send}పంపేసిందా {key}key ని? [long pause] {never}Never! రెండూ {math}math చేస్తాయి, దేని {secret}secret దానిదే. {swap}వెళ్ళేవి {results}results మాత్రమే. రెంటికీ {same}ఒకే key!"
       }
     },
     {
@@ -2411,7 +2411,7 @@
       },
       "narration": {
         "en": "[curious] But anyone can {copy}copy an ID. So how do you {catch}catch the fake? [pause] The real one signs a {fresh}fresh note with a {secret}private key only it has. He {have}doesn't. {busted}Busted!",
-        "te": "[curious] ID ని {copy}copy కొట్టొచ్చుగా! Fake ని {catch}పట్టేదెలా? [pause] అసలుది, {fresh}కొత్త note ని, తనకే ఉన్న {secret}private key తో sign చేస్తుంది. వాడికి {have}అది లేదు. {busted}దొరికిపోయాడు!"
+        "te": "[curious] ID {copy}copy కొట్టొచ్చుగా! Fake ని {catch}పట్టేదెలా? [pause] అసలుది {fresh}కొత్త note ని తన దగ్గరే ఉన్న {secret}private key తో sign చేస్తుంది. వాడి దగ్గర {have}లేదు. {busted}దొరికిపోయాడు!"
       }
     },
     {
@@ -3022,7 +3022,7 @@
       },
       "narration": {
         "en": "The AI {reads}reads the result. {its}Its locked reply {races}races home: {light}light, then {radio}radio, past the stranger. Your phone {unlocks}unlocks it: {shipped}shipped!",
-        "te": "AI {reads}చదివి, {its}reply రాస్తుంది. Lock తోనే {races}దూసుకొస్తుంది: {light}light గా, {radio}radio గా, stranger పక్కనుంచే! Phone {unlocks}విప్పగానే: {shipped}ship అయింది!"
+        "te": "AI {reads}result చదివి, {its}reply రాస్తుంది. Lock తోనే {races}దూసుకొస్తుంది: {light}light, {radio}radio గా, stranger పక్కనుంచే! Phone {unlocks}విప్పగానే: {shipped}ship అయింది!"
       }
     },
     {
@@ -3447,7 +3447,7 @@
       },
       "narration": {
         "en": "[calm] Your phone {locked}locked your words with a {key}key that never travels. {radio}Radio and light carried them in a blink. The {stranger}stranger heard, but read no words. And {chips}chips did the math.",
-        "te": "[calm] Phone మాటలకి {locked}lock వేసింది, {key}key ఎక్కడికీ పోలేదు. {radio}Radio, light రెప్పపాటులో మోశాయి. {stranger}Stranger విన్నా, చదవలేకపోయాడు. {chips}Math చేసింది chips."
+        "te": "[calm] Phone మాటలకి {locked}lock వేసింది, {key}key ఎక్కడికీ పోలేదు. {radio}Radio, light రెప్పపాటులో చేర్చాయి. {stranger}Stranger విన్నా, చదవలేకపోయాడు. {chips}Math చేసింది chips ఏ."
       }
     },
     {
@@ -3585,7 +3585,7 @@
       },
       "narration": {
         "en": "[thoughtful] Your AI wrote {four}four {words}words. [pause] {far}Far more was {sent}sent. So {who}who wrote the {rest}rest? [long pause]",
-        "te": "[thoughtful] మీ AI రాసింది {four}నాలుగే {words}మాటలు. [pause] కానీ {far}పంపింది {sent}బోలెడు! {who}రాసిందెవరు {rest}మిగతాదంతా? [long pause]"
+        "te": "[thoughtful] AI రాసింది {four}నాలుగే {words}మాటలు. [pause] కానీ {far}వెళ్ళింది {sent}బోలెడు! {who}రాసిందెవరు {rest}మిగతాదంతా? [long pause]"
       }
     },
     {

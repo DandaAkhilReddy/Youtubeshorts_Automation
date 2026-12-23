@@ -922,7 +922,7 @@
       },
       "narration": {
         "en": "Your {files}files, and your code on {github}GitHub, need one too. Add a {second}second AI app. {how}How many connectors? [pause] {six}Six! Now {move}move your database. {snap}Snap! {two}Two break.",
-        "te": "మీ {files}files కీ, {github}GitHub code కీ చెరొకటి కావాలి. {second}ఇంకో app పెట్టండి. {how}ఎన్ని connectors? [pause] {six}ఆరు! Database {move}మార్చండి. {snap}ఫట్! {two}రెండు తెగాయి."
+        "te": "మీ {files}files కీ, {github}GitHub code కీ చెరొకటి కావాలి. {second}ఇంకో AI app వాడండి. {how}ఎన్ని connectors? [pause] {six}ఆరు! Database {move}మార్చండి. {snap}ఫట్! {two}రెండు తెగాయి."
       }
     },
     {
@@ -2620,7 +2620,7 @@
       },
       "narration": {
         "en": "Your app {sends}sends only that request, {not}not your whole chat. The server {checks}checks your database. {order}Order forty two: shipped {yday}yesterday. {back}Then the {model}model {reply}writes the reply.",
-        "te": "App {sends}పంపింది ఆ request నే, {not}chat కాదు. Server database లో {checks}చూసింది: {order}order forty two, {yday}నిన్నే ship {back}అయింది! అప్పుడే {model}model {reply}reply రాసింది."
+        "te": "App {sends}పంపింది ఆ request ఏ, {not}chat కాదు. Server database లో {checks}చూసింది: {order}order forty two, {yday}నిన్నే ship {back}అయింది! అప్పుడే {model}model {reply}reply రాసింది."
       }
     },
     {
