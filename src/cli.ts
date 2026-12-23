@@ -56,6 +56,12 @@ const parseFrameCount = (value: string): number => {
   if (!Number.isInteger(frames) || frames <= 0) throw new InvalidArgumentError(`"${value}" is not a number of frames`);
   return frames;
 };
+/** A whole number: commander hands the next argument to this option whatever it is, so `--concurrency --silent` must not pass. */
+const parseConcurrency = (value: string): number => {
+  const frames = Number(value);
+  if (!Number.isInteger(frames) || frames <= 0) throw new InvalidArgumentError(`"${value}" is not a number of frames rendered in parallel`);
+  return frames;
+};
 
 const program = new Command();
 program.name('yts').description('59-second system design Shorts: storyboard, voice, animation, upload').showHelpAfterError();
@@ -153,7 +159,7 @@ program
   .option('-l, --language <code>', 'language to produce; repeat or comma-separate (default: all in config)', collectLanguages, [])
   .option('--silent', 'skip the voice-over: free, for checking visuals only. Writes a preview to out/<topic>/<lang>/preview/ and leaves the narrated video alone')
   .option('--cached', 'reuse the voice take already recorded for this narration and fail if there is none: free, for re-rendering')
-  .option('--concurrency <n>', 'frames rendered in parallel', Number)
+  .option('--concurrency <n>', 'frames rendered in parallel', parseConcurrency)
   .option('--format <format>', `${FORMAT_HELP}. A 3-minute Short is as long as its narration (150 to 179 s) and lands in out/<topic>/<lang>/short3/`, parseFormat, 'short59')
   .option('--cast <design>', `${CAST_HELP}. A sample, made with --silent or --cached only, which is never uploaded`, parseCast)
   .action(async (topic: string, options: {language: Language[]; silent?: boolean; cached?: boolean; concurrency?: number; format: FormatId; cast?: CastDesignId}) => {
@@ -176,6 +182,8 @@ program
       const started = Date.now();
       let lastPercent = -10;
       try {
+        // One recorder at a time (content/recorder.json), asked right before each new recording (src/office/recorder.ts).
+        if (voice === 'tts' && options.format === 'short3') await (await import('./office/recorder')).refuseCloudRecording();
         const result = await produceShort({
           topicId: topic,
           language,
@@ -233,7 +241,7 @@ program
   .option('--only <names>', `comma-separated templates (default: all): ${TEMPLATE_IDS.join(', ')}`, parseTemplates)
   .option('--silent', 'render without a voice even when a take is recorded')
   .option('--captions', 'burn captions into the samples, to see them before switching them on; they go to templates/<name>-captions/')
-  .option('--concurrency <n>', 'frames rendered in parallel', Number)
+  .option('--concurrency <n>', 'frames rendered in parallel', parseConcurrency)
   .action(async (topic: string, options: {language: Language; only?: TemplateId[]; silent?: boolean; captions?: boolean; concurrency?: number}) => {
     const {loadConfig} = await import('./pipeline/config');
     const {produceShort} = await import('./pipeline/produce');
@@ -311,7 +319,7 @@ program
   .option('--silent', 'a free preview without a voice, timed from the text, in out/lessons/<lesson>/preview/')
   .option('--topics <ids>', "make it of these 3-minute Shorts instead of the lesson's own, in this order: topic ids, or storyboard files such as tests/fixtures/shorts3/load-balancing.json. To try a lesson before all of its storyboards exist; a voiced one lands in out/lessons/<lesson>/trial/", parseTopics)
   .option('-f, --frames <list>', 'only draw these frames of it as pictures, into its stills folder (free; no sound, no video)', parseFrames)
-  .option('--concurrency <n>', 'frames rendered in parallel', Number)
+  .option('--concurrency <n>', 'frames rendered in parallel', parseConcurrency)
   .action(async (lessonId: string, options: {language: Language; silent?: boolean; topics?: string[]; frames?: number[]; concurrency?: number}) => {
     const {loadConfig} = await import('./pipeline/config');
     const {produceLesson} = await import('./pipeline/lesson');

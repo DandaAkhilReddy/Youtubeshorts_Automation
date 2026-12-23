@@ -9,6 +9,7 @@
   },
   "scripts": {
     "yts": "tsx src/cli.ts",
+    "office": "tsx scripts/office.ts",
     "mcp": "tsx src/mcp/server.ts",
     "studio": "remotion studio src/video/index.ts",
     "daily": "tsx src/cli.ts daily",

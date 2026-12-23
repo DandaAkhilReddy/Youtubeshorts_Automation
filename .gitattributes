@@ -10,3 +10,7 @@
 *.mp3 binary
 *.wav binary
 *.mp4 binary
+
+# Windows batch files keep CRLF: cmd.exe can misread one with bare LF line ends.
+*.cmd text eol=crlf
+*.bat text eol=crlf

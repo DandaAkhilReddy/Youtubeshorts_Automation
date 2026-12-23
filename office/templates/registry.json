@@ -1,0 +1,77 @@
+{
+  "godId": "god",
+  "archivedMeaning": "person",
+  "agents": {
+    "god": {
+      "id": "god",
+      "name": "__BOSS_NAME__",
+      "character": "__BOSS_CHARACTER__",
+      "provider": "claude",
+      "role": "orchestrator (god)",
+      "cwd": "__OFFICE__",
+      "isGod": true,
+      "status": "idle",
+      "lastSeen": "__NOW_MS__"
+    },
+    "story": {
+      "id": "story",
+      "name": "Story Writer",
+      "provider": "claude",
+      "role": "Writes the day's three 3-minute storyboards in English",
+      "cwd": "__CHANNEL__",
+      "status": "idle",
+      "sleeping": true,
+      "lastSeen": "__NOW_MS__"
+    },
+    "telugu": {
+      "id": "telugu",
+      "name": "Telugu Desk",
+      "provider": "claude",
+      "role": "Writes the Telugu narration of the day's storyboards",
+      "cwd": "__CHANNEL__",
+      "status": "idle",
+      "sleeping": true,
+      "lastSeen": "__NOW_MS__"
+    },
+    "facts": {
+      "id": "facts",
+      "name": "Fact Desk",
+      "provider": "claude",
+      "role": "Researches each day and checks every claim and number",
+      "cwd": "__CHANNEL__",
+      "status": "idle",
+      "sleeping": true,
+      "lastSeen": "__NOW_MS__"
+    },
+    "visual": {
+      "id": "visual",
+      "name": "Art Director",
+      "provider": "claude",
+      "role": "Owns what is on screen: layout, movement, photos",
+      "cwd": "__CHANNEL__",
+      "status": "idle",
+      "sleeping": true,
+      "lastSeen": "__NOW_MS__"
+    },
+    "producer": {
+      "id": "producer",
+      "name": "Producer",
+      "provider": "claude",
+      "role": "Checks the day independently, makes free previews, hands it off",
+      "cwd": "__CHANNEL__",
+      "status": "idle",
+      "sleeping": true,
+      "lastSeen": "__NOW_MS__"
+    },
+    "captions": {
+      "id": "captions",
+      "name": "Captions",
+      "provider": "claude",
+      "role": "Titles, descriptions and social posts",
+      "cwd": "__CHANNEL__",
+      "status": "idle",
+      "sleeping": true,
+      "lastSeen": "__NOW_MS__"
+    }
+  }
+}

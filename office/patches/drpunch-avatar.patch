@@ -1,0 +1,708 @@
+Dr. Punch for Munder Difflin (https://github.com/HarnessMD/munder-difflin, MIT licence),
+commit 979d1cfbf935fe99e962d1cb1165cf6c83fe5693 (version 0.6.1). Apply with git apply, before npm run build.
+It touches none of the files md-harden.patch touches, so the two apply in either order.
+
+What it adds
+  - A sixteenth character, "drpunch" (shown as "Dr. Punch"): the host of the Doctor Punch channel, a baby monkey
+    in a white doctor's coat with a gold tie and a stethoscope. Pickable for any agent, after the fifteen.
+  - He is a "mascot": painted by hand in the new file mascots.ts over the body his recipe describes, on the same
+    18x28 bust and 18x32 walking figure as the cast (front and back, three walk frames). A new recipe field,
+    `mascot`, says so. The face, skin and hair lists are untouched: the preset generator picks from them by
+    length, so a value added there would have changed every preset.
+  - The boss wears the face his registry record names: hive/registry.json, agents.god.character = "drpunch".
+    With no cast member named there he wears the face of the cast member he is called after, as "Dr. Punch" is;
+    else Michael's, which until now the window gave him whatever the record said.
+  - The first prompt typed to the boss said "You're online as Michael" whatever he was called. It uses his name.
+
+What it leaves alone
+  - Every existing character: the fifteen and the 24 presets draw the same bytes, with the costumes off and on
+    (test/mascot-drpunch.test.cjs pins them), and every existing recipe keeps its cache key.
+  - A boss whose registry record names nobody, and who is not called after a cast member, is Michael, as before.
+  - Custom avatars: a stored recipe cannot ask for the mascot (normalizeRecipe does not carry the field).
+
+Files
+  src/shared/avatars.ts                          the recipe field and its place in the cache key
+  src/renderer/src/scene/office/mascots.ts       new: his drawing
+  src/renderer/src/scene/office/portraitArt.ts   his recipe, the two calls that paint him, no costume for a mascot
+  src/renderer/src/scene/office/castRoster.ts    his entry on the roster
+  src/renderer/src/hooks/spawnedAgent.ts         the rule "character, else the name" as its own function
+  src/renderer/src/hooks/useHive.ts              the boss's face from the registry; his first prompt by name
+  test/mascot-drpunch.test.cjs                   new: the pins and his own tests
+
+diff --git a/src/renderer/src/hooks/spawnedAgent.ts b/src/renderer/src/hooks/spawnedAgent.ts
+index 73f3e4c..ca3742f 100644
+--- a/src/renderer/src/hooks/spawnedAgent.ts
++++ b/src/renderer/src/hooks/spawnedAgent.ts
+@@ -25,13 +25,13 @@ export type SpawnedRecord = Pick<SpawnedCard, 'id' | 'ptyId' | 'cwd' | 'command'
+   provider?: string;
+ };
+ 
+-export function agentFromSpawned(
+-  rec: SpawnedRecord,
+-  cast: readonly CastName[],
+-  defaultCharacter: OfficeCharacterName,
+-  godId: string,
+-  now: number = Date.now()
+-): Agent {
++/** The cast member a record asks for, or undefined when it names nobody.
++ *  Shared by the card for an agent main started (below) and by the card
++ *  useHive.ts builds for the orchestrator, whose record is the registry's. */
++export function castCharacterOf(
++  rec: { id: string; name?: string; character?: string },
++  cast: readonly CastName[]
++): OfficeCharacterName | undefined {
+   // An explicit character wins; otherwise infer it from the name, which is
+   // what makes "spawn one called Meredith" land on the Meredith avatar with
+   // nothing else asked for. The explicit field covers what inference cannot
+@@ -40,10 +40,17 @@ export function agentFromSpawned(
+   // than breaking the card.
+   const castMember = (q?: string) =>
+     q ? cast.find((m) => m.name === q || m.displayName.toLowerCase() === q)?.name : undefined;
+-  const character =
+-    castMember(rec.character?.trim().toLowerCase()) ??
+-    castMember((rec.name || rec.id).toLowerCase()) ??
+-    defaultCharacter;
++  return castMember(rec.character?.trim().toLowerCase()) ?? castMember((rec.name || rec.id).toLowerCase());
++}
++
++export function agentFromSpawned(
++  rec: SpawnedRecord,
++  cast: readonly CastName[],
++  defaultCharacter: OfficeCharacterName,
++  godId: string,
++  now: number = Date.now()
++): Agent {
++  const character = castCharacterOf(rec, cast) ?? defaultCharacter;
+   // Accent is otherwise hashed from the worker id, which is stable but not
+   // choosable. An unrecognised accent keeps the hash.
+   const askedAccent = SPAWN_ACCENTS.find((a) => a === rec.accent?.trim().toLowerCase());
+diff --git a/src/renderer/src/hooks/useHive.ts b/src/renderer/src/hooks/useHive.ts
+index 6748875..4d9c5fb 100644
+--- a/src/renderer/src/hooks/useHive.ts
++++ b/src/renderer/src/hooks/useHive.ts
+@@ -1,7 +1,7 @@
+ import { useEffect, useRef } from 'react';
+ import { useStore, type Agent, type QueuedMessage, type StationKind, type ToolKind } from '@/store/store';
+ import { startedRowPatch } from './startedRow';
+-import { agentFromSpawned, godFlagPatch } from './spawnedAgent';
++import { agentFromSpawned, castCharacterOf, godFlagPatch } from './spawnedAgent';
+ import {
+   buildSpawnCommand,
+   ASSISTANT_MODEL,
+@@ -109,9 +109,11 @@ function withStandingContext(agent: Agent, text: string, style: string | undefin
+ }
+ 
+ // The first thing Michael (god) is told on a fresh spawn — orient him and put
+-// him to work running the floor. Kept terse and action-oriented.
+-const INITIAL_GOD_PROMPT = [
+-  "You're online as Michael, the orchestrator of the hive. Get oriented, then start running the floor:",
++// him to work running the floor. Kept terse and action-oriented. It calls him
++// by the name he has now, as his system prompt and `/remote-control` do: a
++// renamed orchestrator was still told he is "online as Michael".
++const initialGodPrompt = (godName: string): string => [
++  `You're online as ${godName}, the orchestrator of the hive. Get oriented, then start running the floor:`,
+   '1. Read your memory.md and drain every message in your inbox.',
+   '2. Review board.md + tasks.json and the current roster of agents (active vs archived).',
+   '3. Check fleet health: read fleet.json in the hive root for every agent\'s live tokens, cost, status, breaker level, and inbox backlog (`claude agents` will NOT show your hive\'s agents). Flag anyone stalled, over-budget, or breaker-armed.',
+@@ -531,6 +533,13 @@ export function useHive(config: HarnessConfig | null): void {
+       // every respawn even though the registry still has it right.
+       const reg = await window.cth.hiveRegistry().catch(() => null);
+       const godName = resolveGodName(reg?.agents?.[GOD_ID]?.name);
++      // His face is the registry's too: its `character` (a field the record has,
++      // hive.ts RegistryAgent, and every registry write keeps), else the cast
++      // member he is named after, the rule a card for an agent main started
++      // already follows (spawnedAgent.ts). Michael's when it names nobody. The
++      // file is hand editable, so anything but a string there counts as unset.
++      const godFace = (reg?.agents?.[GOD_ID] as { character?: unknown } | undefined)?.character;
++      const godCharacter = castCharacterOf({ id: GOD_ID, name: godName, character: typeof godFace === 'string' ? godFace : undefined }, OFFICE_CAST) ?? 'michael';
+ 
+       const godProvider = config.godProvider ?? 'claude';
+       const godModel = config.godModel;
+@@ -557,7 +566,7 @@ export function useHive(config: HarnessConfig | null): void {
+       const god: Agent = {
+         id: GOD_ID,
+         name: godName,
+-        character: 'michael',
++        character: godCharacter,
+         accent: 'lemon',
+         description: 'Runs the office, sorts requests, and asks you only about critical calls.',
+         project: 'hive',
+@@ -627,7 +636,7 @@ export function useHive(config: HarnessConfig | null): void {
+             // main process hands it back as seedPrompt — type it FIRST (identity), then
+             // the orientation kick. Serialized by main's per-terminal chain so they can't jam. (ondev-b)
+             if (res.seedPrompt) await submitToPty(GOD_PTY, res.seedPrompt, godProvider, { agentId: GOD_ID, source: 'god-boot' });
+-            await submitToPty(GOD_PTY, INITIAL_GOD_PROMPT, godProvider, { agentId: GOD_ID, source: 'god-boot' });
++            await submitToPty(GOD_PTY, initialGodPrompt(godName), godProvider, { agentId: GOD_ID, source: 'god-boot' });
+           }
+         } catch { /* PTY may have died during startup */ }
+         finally { bootGraceUntil.current[GOD_ID] = 0; }
+diff --git a/src/renderer/src/scene/office/castRoster.ts b/src/renderer/src/scene/office/castRoster.ts
+index bdc47c8..f7ac7b6 100644
+--- a/src/renderer/src/scene/office/castRoster.ts
++++ b/src/renderer/src/scene/office/castRoster.ts
+@@ -13,7 +13,7 @@
+ // frames can keep importing from cast.ts alone.
+ //
+ // THREE KINDS OF CHARACTER. A `character` on an agent is one of:
+-//   - a built-in name ('michael' … 'meredith'): the shipped cast below;
++//   - a built-in name ('michael' … 'meredith', 'drpunch'): the shipped cast below;
+ //   - `custom:<id>`: a custom avatar kept in config.json and mirrored into
+ //     avatarRegistry.ts;
+ //   - `preset:<n>`: one of the generated presets (src/shared/avatars.ts).
+@@ -38,7 +38,9 @@ import { getCustomAvatar } from './avatarRegistry';
+ export type BuiltinCharacterName =
+   | 'michael' | 'jim' | 'pam' | 'dwight' | 'kevin' | 'angela'
+   | 'oscar' | 'stanley' | 'phyllis' | 'andy' | 'kelly' | 'ryan'
+-  | 'toby' | 'creed' | 'meredith';
++  | 'toby' | 'creed' | 'meredith'
++  // Not from The Office: the host of the Doctor Punch channel, a mascot (mascots.ts).
++  | 'drpunch';
+ 
+ /** Anything an agent's `character` field may hold. See the header. */
+ export type OfficeCharacterName = BuiltinCharacterName | CustomAvatarId | PresetAvatarId;
+@@ -70,6 +72,7 @@ export const OFFICE_CAST: CastMember[] = [
+   { name: 'toby',     displayName: 'Toby',     shirt: '#9a8c5a', blurb: 'Human resources' },
+   { name: 'creed',    displayName: 'Creed',    shirt: '#6b7a4b', blurb: 'Quality assurance' },
+   { name: 'meredith', displayName: 'Meredith', shirt: '#b5544a', blurb: 'Supplier relations' },
++  { name: 'drpunch',  displayName: 'Dr. Punch', shirt: '#c8a03c', blurb: 'Dr. Punch, the baby monkey doctor' },
+ ];
+ 
+ export const CAST_BY_NAME: Record<BuiltinCharacterName, CastMember> =
+diff --git a/src/renderer/src/scene/office/mascots.ts b/src/renderer/src/scene/office/mascots.ts
+new file mode 100644
+index 0000000..848b684
+--- /dev/null
++++ b/src/renderer/src/scene/office/mascots.ts
+@@ -0,0 +1,179 @@
++// Mascots: characters drawn by hand, not composed from the recipe's options.
++//
++// A recipe that names a mascot (`mascot`, src/shared/avatars.ts) still gives
++// the body: the garment's silhouette and colours, the tie, the legs. The rest
++// is painted here, over that figure and before the outline pass, the way a
++// costume is (costumes.ts): the mascot's own head in place of the recipe's
++// face and hair, and what it wears and carries.
++//
++// Pure: no DOM, no pixi. portraitArt.ts hands in the pixel API it gives the
++// costumes, so this module never knows which canvas it is drawing on. A recipe
++// without a mascot never reaches it, so the cast draws exactly as it did.
++//
++// PIXEL BUDGET (portraitArt's): the head is rows 2..16 and the neck row 17 on
++// the bust and on the walking figure alike; clothing starts at row T (19 on
++// the bust, 18 on the figure) and its details stay inside x5..12. The figure's
++// arms are columns 3 and 14, its torso ends at row 24, its legs are columns
++// 5..7 and 10..12 down to row 31. A head may use the whole width: the ears
++// here stand out to x1 and x16, which leaves the outline its column.
++
++import type { AvatarRecipe, Mascot, RGB } from '@shared/avatars';
++import type { Px } from './costumes';
++
++export interface MascotCtx {
++  /** First clothing row: 19 on the bust, 18 on the walking figure. */
++  T: number;
++  scene: boolean;
++  back: boolean;
++}
++
++/** Draw a grid of letters from (x0, y0). A letter the palette lacks ('.') leaves the pixel alone. */
++function stamp(p: Px, x0: number, y0: number, grid: readonly string[], pal: Readonly<Record<string, RGB>>): void {
++  grid.forEach((line, dy) => {
++    for (let dx = 0; dx < line.length; dx++) {
++      const c = pal[line[dx]];
++      if (c) p.set(x0 + dx, y0 + dy, c);
++    }
++  });
++}
++/** Paint only where the figure already is: a detail never grows the silhouette. */
++function onBody(p: Px, pts: ReadonlyArray<readonly [number, number]>, c: RGB): void {
++  for (const [x, y] of pts) if (p.alpha(x, y) === 255) p.set(x, y, c);
++}
++const same = (a: RGB, b: RGB): boolean => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
++
++// ─── Dr. Punch ───────────────────────────────────────────────────────────────
++// The host of the Doctor Punch channel: a baby monkey who is a doctor. Brown
++// fur, a pink face, ears that stand out, big dark eyes; a white coat, a gold
++// tie, a stethoscope round his neck and his name badge. On the floor the coat
++// hangs to the knee over bare legs, and his tail curls beside it.
++const FUR: RGB = [124, 88, 56];
++const FUR_HI: RGB = [156, 116, 74];
++const FUR_SH: RGB = [88, 60, 40];
++const FACE: RGB = [238, 186, 172];
++const FACE_HI: RGB = [250, 218, 206];
++const FACE_SH: RGB = [214, 156, 146];
++const EAR: RGB = [226, 168, 156];
++const EAR_IN: RGB = [196, 124, 120];
++const EYE: RGB = [52, 32, 28];
++const EYE_HI: RGB = [122, 84, 66];
++const NOSE: RGB = [206, 146, 138];
++const MOUTH: RGB = [166, 96, 96];
++const COAT: RGB = [240, 242, 244];
++const COAT_SH: RGB = [196, 202, 212];
++const GOLD: RGB = [200, 160, 60];
++const TUBE: RGB = [50, 52, 64];
++const STEEL: RGB = [138, 148, 166];
++const STEEL_HI: RGB = [222, 228, 238];
++const BADGE: RGB = [60, 100, 170];
++/** What the painter's suit makes of COAT for its lapels and sleeves (the cloth
++ *  x 0.68, shades() in portraitArt.ts): right for a dark jacket, grey on white. */
++const SUIT_SH: RGB = [163, 165, 166];
++
++/** The figure Dr. Punch is painted over: the white coat with its lapels (the
++ *  suit), the gold tie, legs in his own fur. `skin` and `hair` are there
++ *  because a recipe has them; his head replaces what they would draw. */
++export const DR_PUNCH: AvatarRecipe = {
++  skin: 'tan', hair: 'styleShort', hairc: FUR, cloth: 'suit', c1: COAT, tie: GOLD, pants: FUR, mascot: 'drpunch',
++};
++
++const PUNCH_PAL: Readonly<Record<string, RGB>> = {
++  F: FUR, f: FUR_HI, d: FUR_SH,       // fur: base, the lit crown, the shaded side and fringe
++  P: FACE, p: FACE_HI, q: FACE_SH,    // face: pink, the pale eye patches and muzzle, the shaded cheek
++  E: EAR, e: EAR_IN,
++  K: EYE, k: EYE_HI, N: NOSE, M: MOUTH,
++};
++
++/** Rows 2..17 from the front: the fur cap and its peak, the eyes in their pale
++ *  patches, the muzzle with a small smile, the ears, the neck. */
++const PUNCH_FRONT: readonly string[] = [
++  '......ffffff......',
++  '.....ffffFFFd.....',
++  '....fffFFFFFFd....',
++  '....fFFFFFFFFd....',
++  '..EEFFPPFFPPFdEE..',
++  '.EeEFPppPPppPdEeE.',
++  '.EeeFpkKPPkKpdeeE.',
++  '.EeEFpKKPPKKpdEeE.',
++  '..EEFPppppppPdEE..',
++  '....FPppNNppPd....',
++  '....FPppppppqd....',
++  '....FPpMppMpqd....',
++  '....FFPpMMpPFd....',
++  '....dFFPPPPFFd....',
++  '.....dFFFFFFd.....',
++  '.......dddd.......',
++];
++
++/** Rows 2..17 from behind: a round furred skull, the backs of the ears, the neck. */
++const PUNCH_BACK: readonly string[] = [
++  '......ffffff......',
++  '.....fffFFFFd.....',
++  '....ffFFFFFFFd....',
++  '....fFFFFFFFFd....',
++  '..EEFFFFFFFFFdEE..',
++  '.EEEFFFFFFFFFdEEE.',
++  '.EEEFFFFFFFFFdEEE.',
++  '.EEEFFFFFFFFFdEEE.',
++  '..EEFFFFFFFFFdEE..',
++  '....FFFFFFFFFd....',
++  '....FFFFFFFFFd....',
++  '....FFFFFFFFFd....',
++  '....dFFFFFFFFd....',
++  '....dFFFFFFFdd....',
++  '.....dddddddd.....',
++  '.......dddd.......',
++];
++
++function drPunch(p: Px, ctx: MascotCtx): void {
++  const { T, scene, back } = ctx;
++  // Nothing of the recipe's head is kept: every row above the clothing is his.
++  for (let y = 0; y < T; y++) for (let x = 0; x < p.w; x++) p.clear(x, y);
++  stamp(p, 0, 2, back ? PUNCH_BACK : PUNCH_FRONT, PUNCH_PAL);
++  if (!scene) for (const x of [7, 8, 9, 10]) p.set(x, 18, FUR_SH); // the bust has a second neck row
++
++  // A white coat, not a grey one: the suit's shade becomes the coat's own.
++  for (let y = T; y < p.h; y++) for (let x = 0; x < p.w; x++) {
++    if (p.alpha(x, y) === 255 && same(p.rgb(x, y), SUIT_SH)) p.set(x, y, COAT_SH);
++  }
++
++  if (back) {
++    // the stethoscope's tube across the back of the neck
++    onBody(p, [[7, T], [8, T], [9, T], [10, T]], TUBE);
++  } else {
++    // the collar closes over the neck, with the knot of the recipe's tie in it
++    onBody(p, [[7, T], [10, T]], COAT);
++    onBody(p, [[8, T], [9, T]], GOLD);
++    // the stethoscope: a tube over each shoulder, the chest piece hanging on his right
++    onBody(p, [[6, T], [5, T + 1], [5, T + 2], [5, T + 3], [11, T], [12, T + 1]], TUBE);
++    onBody(p, [[5, T + 4], [6, T + 4], [5, T + 5], [6, T + 5], [12, T + 2]], STEEL);
++    onBody(p, [[5, T + 4]], STEEL_HI);
++    // the name badge, where the bust has the room for it
++    if (!scene) { onBody(p, [[12, T + 4], [13, T + 4]], BADGE); onBody(p, [[12, T + 5], [13, T + 5]], COAT_SH); }
++  }
++  if (!scene) return;
++
++  // The coat hangs to the knee over the legs, closed down the front (a vent down the back).
++  for (let y = 25; y <= 27; y++) {
++    for (let x = 4; x <= 13; x++) p.set(x, y, x === 13 || x === (back ? 8 : 9) ? COAT_SH : COAT);
++  }
++  // A hand at the end of each sleeve.
++  p.set(3, 25, FACE); p.set(14, 25, FACE_SH);
++  // His tail curls up beside the coat, on his left. It stays below row 24, so
++  // a seat at a desk facing the room, which crops the legs from there, hides it.
++  for (const [x, y] of [[14, 27], [15, 28], [16, 28], [17, 27], [17, 26], [16, 25]] as const) p.set(back ? 17 - x : x, y, FUR);
++  // Bare feet: the last row of each leg, wherever this step of the walk put it.
++  for (const x of [5, 6, 7, 10, 11, 12]) {
++    for (let y = p.h - 1; y > 27; y--) if (p.alpha(x, y) === 255) { p.set(x, y, FUR_SH); break; }
++  }
++}
++
++/** Typed against Mascot: one added to the vocabulary without a drawing here
++ *  (or the reverse) fails the build. */
++const MASCOT_ART: Record<Mascot, (p: Px, ctx: MascotCtx) => void> = { drpunch: drPunch };
++
++/** Paint a mascot over the figure its recipe drew. Runs after the head group
++ *  and any garment collar, before the outline pass, so the outline wraps it. */
++export function paintMascot(p: Px, m: Mascot, ctx: MascotCtx): void {
++  MASCOT_ART[m](p, ctx);
++}
+diff --git a/src/renderer/src/scene/office/portraitArt.ts b/src/renderer/src/scene/office/portraitArt.ts
+index 650a366..7cc9f71 100644
+--- a/src/renderer/src/scene/office/portraitArt.ts
++++ b/src/renderer/src/scene/office/portraitArt.ts
+@@ -43,6 +43,7 @@ import {
+ } from '@shared/avatars';
+ import { getCustomAvatar } from './avatarRegistry';
+ import { CAST_COSTUMES, costumeForRecipe, costumeRecipe, paintCostume, type Costume, type Px } from './costumes';
++import { DR_PUNCH, paintMascot } from './mascots';
+ 
+ // Re-exported from castRoster so nothing that only needs the SIZE has to pull
+ // this module in. See castRoster.ts.
+@@ -752,7 +753,8 @@ function outlinePass(buf: Buf): void {
+ 
+ // ─── the cast ────────────────────────────────────────────────────────────────
+ /** The fifteen shipped recipes, in their original short form (migrateRecipe
+- *  fills the rest at draw time). Exhaustive over BuiltinCharacterName. */
++ *  fills the rest at draw time), and Dr. Punch, whose recipe is the figure
++ *  his mascot is painted over (mascots.ts). Exhaustive over BuiltinCharacterName. */
+ export const CAST_RECIPES: Readonly<Record<BuiltinCharacterName, AvatarRecipe>> = {
+   michael:  { skin: 'light', hairc: [58, 42, 28],   hair: 'styleShort',  hairargs: { part: 'L' }, cloth: 'suit', c1: [58, 63, 74], tie: [170, 58, 58], brow: 'flat', mouth: 'smile' },
+   jim:      { skin: 'light', hairc: [92, 60, 34],   hair: 'styleFloppy', cloth: 'dressshirt', c1: [172, 196, 224], tie: [120, 130, 150], brow: 'flat', mouth: 'smile' },
+@@ -769,6 +771,7 @@ export const CAST_RECIPES: Readonly<Record<BuiltinCharacterName, AvatarRecipe>>
+   toby:     { skin: 'light', hairc: [106, 90, 66],  hair: 'styleShort',  hairargs: { part: 'L', recede: 1 }, cloth: 'dressshirt', c1: [150, 150, 120], facial: 'mustacheSm', brow: 'soft', mouth: 'frown' },
+   creed:    { skin: 'light', hairc: [170, 166, 156], hair: 'styleBald',   cloth: 'dressshirt', c1: [126, 130, 96], facial: 'stubble', brow: 'flat', mouth: 'neutral' },
+   meredith: { skin: 'light', hairc: [154, 82, 46],  hair: 'styleMessy',  hairargs: { length: 15 }, cloth: 'blouse', c1: [176, 86, 74], brow: 'raised', mouth: 'smile', lashes: true },
++  drpunch:  DR_PUNCH,
+ };
+ 
+ /** The recipe behind any character name: a built-in, a registered custom
+@@ -816,6 +819,7 @@ function compose(r: AvatarRecipe, costume: Costume | null = null): Buf {
+   drawHeadGroup(buf, r);
+   art?.over?.(buf, c, false);
+   if (costume) paintCostume(pxFor(buf), costume, { T: 19, scene: false, back: false, r });
++  if (r.mascot) paintMascot(pxFor(buf), r.mascot, { T: 19, scene: false, back: false });
+   outlinePass(buf);
+   return buf;
+ }
+@@ -835,6 +839,7 @@ function composeScene(r: AvatarRecipe, phase: number, back: boolean, costume: Co
+   else drawHeadGroup(buf, r);
+   if (!back) art?.over?.(buf, c, true);
+   if (costume) paintCostume(pxFor(buf), costume, { T: 18, scene: true, back, r });
++  if (r.mascot) paintMascot(pxFor(buf), r.mascot, { T: 18, scene: true, back });
+   outlinePass(buf);
+   return buf;
+ }
+@@ -879,6 +884,8 @@ export function costumesOn(): boolean {
+ const CAST_NAME_OF = new Map<AvatarRecipe, string>(Object.entries(CAST_RECIPES).map(([n, r]) => [r, n]));
+ export function costumeOf(recipe: AvatarRecipe): Costume | null {
+   if (!costumesOn()) return null;
++  // A mascot is drawn by hand and keeps its own look: the costumes were drawn for the recipe's head.
++  if (recipe.mascot) return null;
+   const name = CAST_NAME_OF.get(recipe);
+   return (name && CAST_COSTUMES[name]) || costumeForRecipe(recipe);
+ }
+diff --git a/src/shared/avatars.ts b/src/shared/avatars.ts
+index ce85fcf..aa01a84 100644
+--- a/src/shared/avatars.ts
++++ b/src/shared/avatars.ts
+@@ -80,6 +80,13 @@ export interface HairArgs {
+   vol?: number;
+ }
+ 
++/** A character drawn by hand, not composed from the options above: its head,
++ *  and whatever else is its own, is painted by scene/office/mascots.ts over
++ *  the body the rest of its recipe describes. Not a value in the lists above
++ *  on purpose: the generator picks from those by their length, so one more
++ *  face or hair style would change every preset. */
++export type Mascot = 'drpunch';
++
+ /** One sprite, fully described. Optional fields have the defaults
+  *  `migrateRecipe` fills; the legacy flags are read only by that function. */
+ export interface AvatarRecipe {
+@@ -104,6 +111,11 @@ export interface AvatarRecipe {
+   c2?: RGB;
+   tie?: RGB;
+   pants?: RGB;
++  /** Painted as this mascot: the face and hair fields above are then not
++   *  drawn; the garment, its colours and the trousers still are. For the
++   *  shipped cast only: `normalizeRecipe` does not carry it, so a stored
++   *  avatar is never one. */
++  mascot?: Mascot;
+   /** Legacy (pre editor): heavier build. Now `face: 'heavy'`. */
+   heavy?: boolean;
+   /** Legacy (pre editor): lashed eyes. Now `eyes: 'lashed'`. */
+@@ -240,11 +252,14 @@ export function recipeKey(r: AvatarRecipe): string {
+   const m = migrateRecipe(r);
+   const c = (v: RGB | undefined) => (v ? v.join('.') : '');
+   const a = m.hairargs ?? {};
+-  return [
++  const key = [
+     m.skin, m.face, m.eyes, c(m.eyec), m.brow, m.nose, m.mouth, c(m.mouthc), m.blush ? 1 : 0, m.facial ?? '', m.glasses ? 1 : 0,
+     m.hair, c(m.hairc), a.part ?? '', a.recede ?? '', a.length ?? '', a.vol ?? '',
+     m.cloth, c(m.c1), c(m.c2), c(m.tie), c(m.pants)
+   ].join('|');
++  // Added only for a mascot: every other recipe keeps the key it always had,
++  // which costumes.ts hashes to choose what a custom avatar or a preset wears.
++  return m.mascot ? `${key}|mascot:${m.mascot}` : key;
+ }
+ 
+ // ─── palettes the editor offers ─────────────────────────────────────────────
+diff --git a/test/mascot-drpunch.test.cjs b/test/mascot-drpunch.test.cjs
+new file mode 100644
+index 0000000..db3a156
+--- /dev/null
++++ b/test/mascot-drpunch.test.cjs
+@@ -0,0 +1,246 @@
++'use strict';
++
++// Dr. Punch, the host of the Doctor Punch channel, joined the cast as a MASCOT:
++// a character painted by hand (scene/office/mascots.ts) over the figure his
++// recipe describes, instead of being composed from the face and hair options.
++// A baby monkey in a doctor's coat cannot be said in those options, and a new
++// skin, face or hair value would have changed every preset, because the
++// generator picks from those lists by their length.
++//
++// These tests hold the two promises he came with:
++//
++//   1. Nobody else moved. The fifteen Office characters and the 24 presets
++//      draw the pixels they drew before him (hashes taken from commit 979d1cf,
++//      v0.6.1: the bust and the six walking frames, costumes off and on), and
++//      a recipe without a mascot keeps its key, which costumes.ts hashes to
++//      dress a preset. The painter's comments name test/avatar-recipes.test.cjs
++//      for this; that file is not in the commit, so the pins are here.
++//   2. He is a whole character: a bust and every walking frame, on the roster,
++//      left in his coat by the costume season, and the orchestrator wears his
++//      face when the registry says so.
++
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const crypto = require('node:crypto');
++const fs = require('node:fs');
++const path = require('node:path');
++const loadTs = require('./load-ts.cjs');
++
++const art = loadTs('src/renderer/src/scene/office/portraitArt.ts');
++const avatars = loadTs('src/shared/avatars.ts');
++const roster = loadTs('src/renderer/src/scene/office/castRoster.ts');
++const { castCharacterOf, agentFromSpawned } = loadTs('src/renderer/src/hooks/spawnedAgent.ts');
++
++const W = 18, BUST_H = 28, FIGURE_H = 32;
++
++/** One hash for everything a name draws: bust, three front frames, three back
++ *  frames, first with the costumes off, then with them on. */
++function drawn(name) {
++  const h = crypto.createHash('sha256');
++  for (const season of [false, true]) {
++    art.setCostumeOverride(season);
++    const s = art.sceneFrameBufs(name);
++    for (const buf of [art.portraitBuf(name), ...s.front, ...s.back]) h.update(buf);
++  }
++  art.setCostumeOverride(null);
++  return h.digest('hex');
++}
++const px = (buf, x, y) => Array.from(buf.subarray((y * W + x) * 4, (y * W + x) * 4 + 4));
++/** Every frame he has: the bust, then front and back, standing and both steps. */
++const hisFrames = () => { const s = art.sceneFrameBufs('drpunch'); return [art.portraitBuf('drpunch'), ...s.front, ...s.back]; };
++
++// ─── 1. nobody else moved ────────────────────────────────────────────────────
++const CAST_AT_979D1CF = {
++  michael: '02089c337ef91f34ada63aaf3e662a3072cc72909d9a0411efe12bffab3600d2',
++  jim: '8efb95e5fea642751a39827f7b800aec76c76a249fcd4260f8456ef65fd64b41',
++  pam: 'e7072761a061fd437830472752face49f4e3adf653a15e9acb0066893f92be26',
++  dwight: '4424a0f3fb60a254302dce0fe03ab5b9abf4c9093e862b6259273e229cf9c5ba',
++  kevin: '0e0b77a727b2d4bcdc2b826bbe4ef323a1c3fbc2144abeebd7cb1329af6b557d',
++  angela: 'f560f295f26694716702732cd1de3a25a68f6a80c7a0573f9e438a535456a162',
++  oscar: '46af3727afbaf003a1f9df287f380c99c4bcd97a49d45e1c62b40236467a75e0',
++  stanley: 'ac91ccfa12d8b20362208a9f5a89d66cd8763aad60a77207810cb53e15504e13',
++  phyllis: '85be7b3e3c21bffd616c822a7baa9f3e3c178cdafbc897362f4224791b34b071',
++  andy: '7733152f6ab4a34044eeb2fbc59a682f89ee88fbaae3646f3bc9b0306ef3611a',
++  kelly: 'df4625e59405c9b5755a01889ca05a8a3cc4048517c557eaefcd7e2b642c3728',
++  ryan: '79355a73b83000baf5143dccc30330a8cabbcc2e88b80ea4962e8f6f2474c6c1',
++  toby: 'c733db1ccb8c4fbe1f39a45f3bf85d726e048c42dc8882e3074af5c86f17f555',
++  creed: '844f3c96e94f240618fbe0aeb2af0f08860395ee3e7453320cd381510be0ced0',
++  meredith: 'a64da82755a0d4ce81b57140c44b004d64aab315c73af1d958c57322089f6992'
++};
++const PRESETS_AT_979D1CF = '5942196db7bf28a7364ea376bb48dd544c12145ca90af24639ff68ca65a0fc6c';
++
++test('the fifteen Office characters draw the pixels they drew before the mascot', () => {
++  for (const [name, hash] of Object.entries(CAST_AT_979D1CF)) {
++    assert.equal(drawn(name), hash, `${name} moved`);
++  }
++});
++
++test('the presets are the recipes and the pixels they were', () => {
++  const h = crypto.createHash('sha256');
++  for (let i = 0; i < avatars.PRESET_COUNT; i++) {
++    h.update(JSON.stringify(avatars.presetRecipe(i)));
++    h.update(drawn(avatars.presetAvatarId(i)));
++  }
++  assert.equal(h.digest('hex'), PRESETS_AT_979D1CF);
++});
++
++test('a recipe without a mascot keeps the key it had; a mascot adds to it', () => {
++  assert.equal(avatars.recipeKey(art.CAST_RECIPES.michael),
++    'light|oval|normal||flat|normal|smile||0||0|styleShort|58.42.28|L||||suit|58.63.74||170.58.58|');
++  assert.equal(avatars.recipeKey(avatars.presetRecipe(0)),
++    'dark|round|normal|60.90.140|thick|long|grin||0||0|styleAfro|24.18.22|||||blazer_tee|150.120.86|122.60.74||');
++  const michael = art.CAST_RECIPES.michael;
++  assert.equal(avatars.recipeKey({ ...michael, mascot: 'drpunch' }), `${avatars.recipeKey(michael)}|mascot:drpunch`);
++});
++
++test('only the shipped cast has a mascot: the generator makes none, a stored recipe carries none', () => {
++  for (let seed = 0; seed < 200; seed++) assert.equal(avatars.randomRecipe(seed).mascot, undefined);
++  for (let i = 0; i < avatars.PRESET_COUNT; i++) assert.equal(avatars.presetRecipe(i).mascot, undefined);
++  for (const name of Object.keys(CAST_AT_979D1CF)) assert.equal(art.CAST_RECIPES[name].mascot, undefined, name);
++  // A custom avatar is what normalizeRecipe lets through (config.json, the wire): the plain figure.
++  const stored = avatars.normalizeRecipe({ ...art.CAST_RECIPES.drpunch });
++  assert.ok(stored, 'still a recipe the painter can draw');
++  assert.equal(stored.mascot, undefined);
++  assert.equal(avatars.recipeKey(stored).includes('mascot'), false);
++});
++
++// ─── 2. a whole character ────────────────────────────────────────────────────
++test('Dr. Punch is on the roster after the fifteen, under his own name', () => {
++  assert.deepEqual(roster.OFFICE_CAST.slice(0, 15).map((c) => c.name), Object.keys(CAST_AT_979D1CF));
++  assert.equal(roster.OFFICE_CAST.length, 16);
++  assert.equal(roster.OFFICE_CAST[15].name, 'drpunch');
++  assert.equal(roster.OFFICE_CAST[15].displayName, 'Dr. Punch');
++  assert.equal(roster.isBuiltinCharacter('drpunch'), true);
++  assert.equal(roster.castMemberFor('drpunch').displayName, 'Dr. Punch');
++  assert.equal(roster.DEFAULT_CHARACTER, 'jim', 'an unknown character is still Jim');
++});
++
++test('he draws a bust and all six walking frames, and none of them is anyone else', () => {
++  const bust = art.portraitBuf('drpunch');
++  const { front, back } = art.sceneFrameBufs('drpunch');
++  assert.equal(bust.length, W * BUST_H * 4);
++  assert.equal(front.length, 3);
++  assert.equal(back.length, 3);
++  for (const f of [...front, ...back]) assert.equal(f.length, W * FIGURE_H * 4);
++  const all = [bust, ...front, ...back].map((b) => crypto.createHash('sha256').update(b).digest('hex'));
++  assert.equal(new Set(all).size, 7, 'standing, each step, and the back are different drawings');
++  assert.ok(!Object.values(CAST_AT_979D1CF).includes(drawn('drpunch')));
++});
++
++test('he is the drawing the office was shown', () => {
++  // The same hash as the cast's above, over his seven frames. A change to his
++  // art changes it on purpose; a change to the suit or the outline he is
++  // painted over changes it by accident, and this is where that shows.
++  assert.equal(drawn('drpunch'), '85347cb09a2c727fc9aadf11a8dbac19768795f0c52ec98955e056d6ab9a414a');
++});
++
++test('he reads as a monkey: ears out to the edge, fur, a pink face, big dark eyes, a tail on the floor', () => {
++  const bust = art.portraitBuf('drpunch');
++  const { front, back } = art.sceneFrameBufs('drpunch');
++  const EAR = [226, 168, 156, 255], FUR = [124, 88, 56, 255], PINK = [238, 186, 172, 255], EYE = [52, 32, 28, 255];
++  const OUTLINE = [38, 34, 46, 255];
++  for (const buf of [bust, front[0], back[0]]) {
++    // the ears: columns 1 and 16, where no cast member has anything but outline
++    assert.deepEqual(px(buf, 1, 8), EAR);
++    assert.deepEqual(px(buf, 16, 8), EAR);
++    assert.deepEqual(px(buf, 0, 8), OUTLINE, 'the outline still has its column');
++    assert.deepEqual(px(buf, 17, 8), OUTLINE);
++  }
++  assert.equal(px(art.portraitBuf('michael'), 1, 8)[3], 0, 'a cast head never reaches column 1');
++  for (const buf of [bust, front[0]]) {
++    assert.deepEqual(px(buf, 8, 6), FUR, 'the peak of the fur cap');
++    assert.deepEqual(px(buf, 6, 6), PINK, 'the pink forehead beside it');
++    // two by two, where a cast member's eye is one pupil on row 9
++    for (const [x, y] of [[7, 8], [6, 9], [7, 9], [11, 8], [10, 9], [11, 9]]) assert.deepEqual(px(buf, x, y), EYE);
++  }
++  assert.deepEqual(px(back[0], 8, 9), FUR, 'no face from behind');
++  // the tail: on his left, so right of the coat from the front and left of it from behind
++  assert.deepEqual(px(front[0], 16, 25), FUR);
++  assert.deepEqual(px(back[0], 1, 25), FUR);
++  // and nothing of it above the row a desk seat crops the legs at (row 24)
++  for (const buf of [front[0], back[0]]) for (const x of [15, 16, 17, 0, 1, 2]) for (let y = 19; y < 24; y++) {
++    assert.notDeepEqual(px(buf, x, y), FUR);
++  }
++});
++
++test('he reads as a doctor: the white coat, the gold tie, the stethoscope', () => {
++  const bust = art.portraitBuf('drpunch');
++  const front = art.sceneFrameBufs('drpunch').front[0];
++  const COAT = [240, 242, 244, 255], COAT_SHADE = [196, 202, 212, 255], GOLD = [200, 160, 60, 255], TUBE = [50, 52, 64, 255];
++  assert.deepEqual(px(bust, 4, 22), COAT);
++  assert.deepEqual(px(bust, 9, 22), GOLD);
++  assert.deepEqual(px(bust, 9, 19), GOLD, 'the knot sits in the collar');
++  assert.deepEqual(px(bust, 5, 21), TUBE);
++  assert.deepEqual(px(front, 5, 21), TUBE);
++  assert.deepEqual(px(front, 9, 21), GOLD);
++  assert.deepEqual(px(front, 6, 26), COAT, 'the coat hangs over the legs on the floor');
++  // White, not grey: the suit shades its cloth for a dark jacket (x 0.68), and
++  // on his coat that shade is repainted lighter. None of it is left anywhere.
++  assert.deepEqual(px(front, 3, 21), COAT_SHADE, 'the sleeve');
++  for (const buf of hisFrames()) {
++    for (let i = 0; i < buf.length; i += 4) {
++      assert.ok(!(buf[i] === 163 && buf[i + 1] === 165 && buf[i + 2] === 166 && buf[i + 3] === 255), 'a pixel of the suit\'s grey');
++    }
++  }
++});
++
++test('the walk moves his feet and nothing else', () => {
++  const { front, back } = art.sceneFrameBufs('drpunch');
++  for (const frames of [front, back]) for (const step of [frames[1], frames[2]]) {
++    assert.deepEqual(step.subarray(0, W * 28 * 4), frames[0].subarray(0, W * 28 * 4), 'rows 0..27 are the same in every step');
++    assert.notDeepEqual(step, frames[0]);
++  }
++});
++
++test('the costume season leaves him in his coat', () => {
++  const hashes = () => hisFrames().map((b) => crypto.createHash('sha256').update(b).digest('hex'));
++  art.setCostumeOverride(false);
++  const plain = hashes();
++  art.setCostumeOverride(true);
++  try {
++    assert.equal(art.costumeOf(art.resolveRecipe('drpunch')), null);
++    assert.equal(art.costumeOf(art.resolveRecipe('michael')), 'vampire', 'the cast still dresses up');
++    assert.deepEqual(hashes(), plain, 'the same pixels with the season on');
++  } finally { art.setCostumeOverride(null); }
++});
++
++// ─── the orchestrator's face ─────────────────────────────────────────────────
++const CAST = roster.OFFICE_CAST.map(({ name, displayName }) => ({ name, displayName }));
++
++test('the orchestrator wears the face its registry record names', () => {
++  assert.equal(castCharacterOf({ id: 'god', name: 'Michael' }, CAST), 'michael');
++  assert.equal(castCharacterOf({ id: 'god', name: 'Michael', character: 'drpunch' }, CAST), 'drpunch', 'the record\'s character wins');
++  assert.equal(castCharacterOf({ id: 'god', name: 'Dr. Punch' }, CAST), 'drpunch', 'else the cast member he is named after');
++  assert.equal(castCharacterOf({ id: 'god', name: 'Dr. Punch', character: 'michael' }, CAST), 'michael', 'a named face is kept, whoever he is called');
++  assert.equal(castCharacterOf({ id: 'god', name: 'Dr. Punch', character: ' Pam ' }, CAST), 'pam');
++  assert.equal(castCharacterOf({ id: 'god', name: 'Dr. Punch', character: 'nobody' }, CAST), 'drpunch', 'a face nobody has falls back to the name');
++  assert.equal(castCharacterOf({ id: 'god', name: 'Savvas' }, CAST), undefined, 'nobody: the caller keeps Michael');
++  assert.equal(castCharacterOf({ id: 'god', name: 'Savvas', character: 'preset:3' }, CAST), undefined, 'cast members only, as for a card main started');
++});
++
++test('a card for an agent main started resolves its character as it did', () => {
++  const card = (rec) => agentFromSpawned({ cwd: '/w', ...rec }, CAST, 'jim', 'god', 1).character;
++  assert.equal(card({ id: 'worker-1', name: 'Meredith' }), 'meredith');
++  assert.equal(card({ id: 'worker-1', name: 'Scout', character: 'Kevin' }), 'kevin');
++  assert.equal(card({ id: 'worker-1', name: 'Scout', character: 'nobody' }), 'jim');
++  assert.equal(card({ id: 'oscar' }), 'oscar');
++  assert.equal(card({ id: 'god', name: 'Dr. Punch' }), 'drpunch');
++});
++
++// useHive.ts is a React hook whose import graph cannot load under node:test
++// (see god-card-isgod.test.cjs), so its wiring is pinned by shape.
++const hive = fs.readFileSync(path.resolve(__dirname, '..', 'src/renderer/src/hooks/useHive.ts'), 'utf8');
++
++test('the window\'s own start of the orchestrator reads his face from the registry, Michael\'s by default', () => {
++  assert.match(hive, /const godFace = \(reg\?\.agents\?\.\[GOD_ID\] as \{ character\?: unknown \} \| undefined\)\?\.character;/);
++  assert.match(hive, /castCharacterOf\(\{ id: GOD_ID, name: godName, character: typeof godFace === 'string' \? godFace : undefined \}, OFFICE_CAST\) \?\? 'michael'/,
++    'only a string is a face: the file is hand editable, and anything else must not stop his start');
++  assert.match(hive, /character: godCharacter,/);
++  assert.doesNotMatch(hive, /character: 'michael'/);
++});
++
++test('his first prompt calls him by the name he has', () => {
++  assert.match(hive, /You're online as \$\{godName\}, the orchestrator of the hive\./);
++  assert.match(hive, /submitToPty\(GOD_PTY, initialGodPrompt\(godName\), godProvider/);
++  assert.doesNotMatch(hive, /online as Michael,/);
++});
