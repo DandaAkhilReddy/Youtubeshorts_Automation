@@ -14,7 +14,7 @@ import {CAST_DESIGN_IDS, DEFAULT_BRAND} from '../../src/core/brand';
 import {resolveStoryboard, type RenderProps} from '../../src/core/resolve';
 import {storyboardV2Schema} from '../../src/core/storyboard';
 import {estimateTiming, type VoiceTiming} from '../../src/core/timing';
-import {ARRIVE, AWAY_MOST, CEILING_GAP, HOLD, PLUSH_IDLE_MOST, PLUSH_STIRS, POINT_GAP, POINT_HOLD, SPEAKING_YAW, TETHER, faceAtKey, lastHead, type ActingPlan} from '../../src/video/cast/acting';
+import {ARRIVE, AWAY_MOST, CEILING_GAP, HOLD, LANE_BUTTON, LANE_BUTTON_STYLE2, LOOK_LEAD, PLUSH_IDLE_MOST, PLUSH_STIRS, POINT_GAP, POINT_HOLD, SPEAKING_YAW, TETHER, faceAtKey, lastHead, type ActingPlan} from '../../src/video/cast/acting';
 import {actingFor, castAt, gazeAt, yawOf} from '../../src/video/cast/engine';
 import {mouthAt} from '../../src/video/cast/lipsync';
 import {CASTS} from '../../src/video/cast';
@@ -419,14 +419,26 @@ describe.each(CAST_DESIGN_IDS)('the cast engine with the measures of the "%s" de
         expect(acting.buttons.length, topic).toBe(small.length);
         for (const button of acting.buttons) {
           expect(inside(button.box, CAST_LANE, 4), topic).toBe(true);
+          // Style 2 stands the larger button there, which he presses alone (`aside`); any other video the one it always had.
+          expect(button.aside === true, topic).toBe(plan.style === 2);
+          expect({w: button.box.w, h: button.box.h}, topic).toEqual(plan.style === 2 ? LANE_BUTTON_STYLE2 : LANE_BUTTON);
           const press = states[button.press]!;
           expect(press.prop?.kind, topic).toBe('subscribe');
           const plush = design.reachOf(press).plush;
           if (design.tapper === 'plush') {
-            // A design that draws no arms has the plush press it: its ink is on the button's near end at the press,
-            // and his is clear of the button.
-            const on = Math.abs(plush.cx - button.tap.x) <= plush.w / 2 && Math.abs(plush.cy - button.tap.y) <= plush.h / 2;
-            expect(on, `${topic}: the plush on the button at the press`).toBe(true);
+            if (button.aside) {
+              // The larger button takes the room this plush would press it from, so it keeps out of the way: it is
+              // drawn at no frame the button stands.
+              for (let frame = button.from; frame < button.to; frame++) {
+                const there = design.reachOf(states[frame]!).plush;
+                expect(there.w * there.h, `${topic} at ${frame}: the plush by the larger button`).toBe(0);
+              }
+            } else {
+              // A design that draws no arms has the plush press it: its ink is on the button's near end at the press.
+              const on = Math.abs(plush.cx - button.tap.x) <= plush.w / 2 && Math.abs(plush.cy - button.tap.y) <= plush.h / 2;
+              expect(on, `${topic}: the plush on the button at the press`).toBe(true);
+            }
+            // Whoever presses it, his own ink is clear of the button.
             expect(overlaps(button.box, design.reachOf(press).doctor), `${topic}: the button and the doctor`).toBe(false);
           } else expect(overlaps(button.box, plush), `${topic}: the button and the plush`).toBe(false);
           const hand = press.doctor.arms[button.side].target!;
@@ -501,6 +513,66 @@ describe.each(CAST_DESIGN_IDS)('the cast engine with the measures of the "%s" de
       const drawn = performance.now();
       for (let frame = 0; frame < 300; frame++) castAt(fresh, rig, frame);
       expect((performance.now() - drawn) / 300).toBeLessThan(5);
+    });
+  });
+
+  describe('in style 2, on a storyboard handed over before it and given the style here', () => {
+    // Video 3 as it was handed over (a fixture of the cast's own), asked for in style 2: the lane's button is the larger
+    // one, and on this storyboard he is where a button on his left would reach over the plush's seat.
+    let styled: Played;
+    beforeAll(() => {
+      styled = play('style 2', {...JSON.parse(fs.readFileSync(HANDED_OVER[1]!, 'utf8')), style: 2}, (parsed) => estimateTiming(parsed, 'en', 0.9));
+    });
+
+    it('stands the larger button clear of a plush that sits beside him, and keeps away one that would have pressed it', () => {
+      const {plan, acting} = styled;
+      expect(plan.style).toBe(2);
+      expect(acting.buttons).toHaveLength(1);
+      const button = acting.buttons[0]!;
+      expect(button.aside).toBe(true);
+      expect({w: button.box.w, h: button.box.h}).toEqual(LANE_BUTTON_STYLE2);
+      expect(inside(button.box, CAST_LANE, 4)).toBe(true);
+      for (let frame = button.from; frame < button.to; frame++) {
+        const {plush} = design.reachOf(castAt(plan, rig, frame));
+        // A plush that comes on only to press the button stays away from one he presses alone; one that sits beside
+        // him is there, and the button is never over it.
+        if (design.tapper === 'plush') expect(plush.w * plush.h, `at ${frame}: the plush by the larger button`).toBe(0);
+        else expect(overlaps(button.box, plush), `at ${frame}: the button and the plush`).toBe(false);
+      }
+      // Only the plush that stays away gives its seat up to the button: one that sits there keeps it.
+      const g = acting.geometry;
+      const seat = g.seatX + g.width.plush / 2;
+      if (design.tapper === 'plush') expect(button.box.cx - button.box.w / 2).toBeLessThan(seat);
+      else expect(button.box.cx - button.box.w / 2).toBeGreaterThanOrEqual(seat);
+      // His finger is on it at the press, as on the smaller one.
+      const press = castAt(plan, rig, button.press);
+      const hand = press.doctor.arms[button.side].target!;
+      expect(Math.hypot(hand.x - button.tap.x, hand.y - button.tap.y)).toBeLessThan(6);
+      expect(press.doctor.arms[button.side].shape).toBe('point');
+    });
+
+    it('looks at what the camera pushes in on, on its word, where the camera draws it, and does nothing else for a zoom', () => {
+      // The same storyboard with a zoom on the box "you", cued on a word no step of its scene names that box on.
+      const written = JSON.parse(fs.readFileSync(HANDED_OVER[1]!, 'utf8')) as {scenes: Array<{id: string; visual: {steps: unknown[]}}>};
+      const host = written.scenes.findIndex((scene) => scene.id === 'host');
+      written.scenes[host]!.visual.steps.push({at: 'mcp', do: 'zoom', ids: ['you']});
+      const {plan, acting} = play('style 2 with a zoom', {...written, style: 2}, (parsed) => estimateTiming(parsed, 'en', 0.9));
+      const zoom = plan.beats.find((beat) => beat.scene === host && beat.does === 'zoom')!;
+      expect(zoom.targets.map((target) => target.id)).toEqual(['box:you']);
+      const seen = zoom.targets[0]!.box;
+      // Where the settled framing draws it, which is not where the layout has it.
+      const laidOut = plan.scenes[host]!.targets.find((target) => target.id === 'box:you')!.box;
+      expect(seen.w).toBeGreaterThan(laidOut.w * 1.2);
+      const looksThere = (plan: ActingPlan): boolean =>
+        plan.gaze.some((span) => span.look.kind === 'point' && span.from === zoom.frame - LOOK_LEAD && Math.hypot(span.look.at.x - seen.cx, span.look.at.y - seen.cy) < 0.5);
+      expect(looksThere(acting)).toBe(true);
+      // It is the zoom's beat that turns his eyes there, and a zoom moves nothing else of his: no walk, no point, no hand.
+      const without = actingFor({...plan, beats: plan.beats.filter((beat) => beat !== zoom)}, rig);
+      expect(looksThere(without)).toBe(false);
+      expect(acting.walks).toEqual(without.walks);
+      expect(acting.points.map(({frame, arm, drop}) => ({frame, arm, drop}))).toEqual(without.points.map(({frame, arm, drop}) => ({frame, arm, drop})));
+      expect(acting.arms).toEqual(without.arms);
+      expect(acting.buttons).toEqual(without.buttons);
     });
   });
 

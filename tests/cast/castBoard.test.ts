@@ -21,11 +21,14 @@ import {planActing} from '../../src/video/cast/acting';
 import {castAt} from '../../src/video/cast/engine';
 import {PICTURE, apply, placeDoctor} from '../../src/video/cast/photo/pose';
 import {SketchCaptions} from '../../src/video/design/sketch/Captions';
+import {boardTransform, headerExitFor} from '../../src/video/chrome/headerExit';
 import {planBoard} from '../../src/video/scenes/board';
+import {DISSOLVE_FRAMES} from '../../src/video/scenes/transition';
 import {Short} from '../../src/video/Short';
 import {
   CAST_BAND_FADE,
   CAST_BOARD,
+  CAST_BOARD_OPEN,
   CAST_CAPTION_BAND,
   CAST_CAPTIONS,
   CAST_CAPTIONS_UNSCALED,
@@ -165,7 +168,7 @@ describe('the lower right of the scaled board, under the player\'s button column
     const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en', 0.9), {brand: BRAND, episode: 1});
     return {name, props};
   });
-  const edge = (box: {cx: number; cy: number; w: number; h: number}) => onScreen({x: box.cx - box.w / 2, y: box.cy - box.h / 2, width: box.w, height: box.h});
+  const edge = (box: {cx: number; cy: number; w: number; h: number}, board: typeof CAST_BOARD = CAST_BOARD) => onScreen({x: box.cx - box.w / 2, y: box.cy - box.h / 2, width: box.w, height: box.h}, board);
 
   it('keeps the x drawn at SAFE.right as the line the lane keeps to: 842 on the board', () => {
     expect(CAST_SAFE_RIGHT).toBe(842);
@@ -209,18 +212,39 @@ describe('the lower right of the scaled board, under the player\'s button column
    * its first button starts), and the strip's notes end within 24 px of SAFE.right. A badge may stand past the stage's edge (to x 1057 today), never
    * off the frame. The strip's hook box is the whole
    * strip; its line is centred in it.
+   *
+   * On the frame, so each scene is measured where the board is drawn while that scene is on it: under the header
+   * (`CAST_BOARD`) through the hook, on its way up while the title leaves, and higher (`CAST_BOARD_OPEN`) from then
+   * on (`boardTransform`). A scene that comes after the title has left is never drawn under the header, where its
+   * lowest boxes would be some 90 px lower than any frame shows them: measuring it there pinned a picture no video has.
    */
   it('pins how far the stage\'s boxes reach under the column', () => {
     let lowest = 0;
     let notes = 0;
     for (const {name, props} of planned) {
       const plan = planBoard(props, {stage: STAGE_WITH_CAST, lane: CAST_LANE, tempo: theme.tempo, band: CAST_CAPTION_BAND, reach: CAST_SAFE_RIGHT});
-      const targets = [...plan.scenes.flatMap((scene) => scene.targets), ...plan.beats.flatMap((beat) => beat.targets)].filter((target) => !target.id.startsWith('strip:'));
-      for (const target of targets) {
-        const r = edge(target.box);
-        if (right(r) > SAFE.right) lowest = Math.max(lowest, bottom(r));
-        // A badge can stand a little past the stage's edge: on the frame, still 16 px inside it.
-        expect(right(r), `${name}: ${target.id}`).toBeLessThanOrEqual(WIDTH - 16);
+      const exit = headerExitFor(props.scenes, true, theme.tempo)!;
+      const gone = exit.from + exit.frames;
+      /** Every way the board is drawn while a scene is on it, the frames it stays on while the next one dissolves over it included. */
+      const drawnOn = (index: number): Array<typeof CAST_BOARD> => {
+        const scene = plan.scenes[index]!;
+        const until = scene.to + DISSOLVE_FRAMES;
+        const moving = Array.from({length: Math.max(0, Math.min(until, gone) - Math.max(scene.from, exit.from + 1))}, (_, k) => boardTransform(Math.max(scene.from, exit.from + 1) + k, exit));
+        return [...(scene.from <= exit.from ? [CAST_BOARD] : []), ...moving, ...(until > gone ? [CAST_BOARD_OPEN] : [])];
+      };
+      // The hook is drawn under the header, the scene after it as the title leaves, and every later one higher only.
+      expect(drawnOn(0)[0], name).toBe(CAST_BOARD);
+      expect(drawnOn(plan.scenes.length - 1), name).toEqual([CAST_BOARD_OPEN]);
+      const targets = [...plan.scenes.flatMap((scene) => scene.targets.map((target) => ({target, scene: scene.index}))), ...plan.beats.flatMap((beat) => beat.targets.map((target) => ({target, scene: beat.scene})))].filter(
+        ({target}) => !target.id.startsWith('strip:'),
+      );
+      for (const {target, scene} of targets) {
+        for (const board of drawnOn(scene)) {
+          const r = edge(target.box, board);
+          if (right(r) > SAFE.right) lowest = Math.max(lowest, bottom(r));
+          // A badge can stand a little past the stage's edge: on the frame, still 16 px inside it.
+          expect(right(r), `${name}: ${target.id}`).toBeLessThanOrEqual(WIDTH - 16);
+        }
       }
       for (const use of plan.stripUses.filter((entry) => entry.what === 'note')) notes = Math.max(notes, right(edge(use.box)));
     }

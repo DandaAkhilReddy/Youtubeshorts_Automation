@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 2,
+  "format": "short3",
+  "style": 2,
+  "topicId": "zoom-standing-note",
+  "title": "A Note That Stays",
+  "kicker": "Fixture",
+  "hook": "Where is order 42?",
+  "parts": [
+    {"id": "ask", "title": "The question"},
+    {"id": "find", "title": "The answer"}
+  ],
+  "scenes": [
+    {
+      "id": "hook",
+      "role": "hook",
+      "visual": {
+        "type": "diagram",
+        "rows": [["customer", "shop"]],
+        "nodes": [
+          {"id": "customer", "kind": "user", "label": "Customer"},
+          {"id": "shop", "kind": "server", "label": "Shop"}
+        ],
+        "edges": [{"from": "customer", "to": "shop", "both": true}],
+        "steps": [
+          {"at": "@start", "do": "show", "ids": ["customer", "shop", "customer>shop"]},
+          {"at": "asks", "do": "pulse", "ids": ["customer"]}
+        ]
+      },
+      "narration": {"en": "Who {asks}asks where order forty two is? [pause] Want to know how? Here's how."}
+    },
+    {
+      "id": "ask",
+      "role": "teach",
+      "part": "ask",
+      "visual": {
+        "type": "diagram",
+        "rows": [["customer", "shop"], ["db"]],
+        "nodes": [
+          {"id": "customer", "kind": "user", "label": "Customer"},
+          {"id": "shop", "kind": "server", "label": "Shop"},
+          {"id": "db", "kind": "database", "label": "Orders"}
+        ],
+        "edges": [
+          {"from": "customer", "to": "shop", "both": true},
+          {"from": "shop", "to": "db", "both": true}
+        ],
+        "steps": [
+          {"at": "@start", "do": "show", "ids": ["customer", "shop", "db", "customer>shop", "shop>db"]},
+          {"at": "asks", "do": "note", "near": "customer", "text": "Where is order 42?", "color": "amber", "stay": true},
+          {"at": "closer", "do": "zoom", "ids": ["customer"]},
+          {"at": "waits", "do": "highlight", "ids": ["customer"], "color": "amber"}
+        ]
+      },
+      "narration": {"en": "A customer {asks}asks where an order is. Look {closer}closer: the question stays up for as long as the customer {waits}waits, and the shop has not even started to look for the answer yet."}
+    },
+    {
+      "id": "find",
+      "role": "teach",
+      "part": "find",
+      "visual": {
+        "type": "diagram",
+        "rows": [["customer", "shop"], ["db"]],
+        "nodes": [
+          {"id": "customer", "kind": "user", "label": "Customer"},
+          {"id": "shop", "kind": "server", "label": "Shop"},
+          {"id": "db", "kind": "database", "label": "Orders"}
+        ],
+        "edges": [
+          {"from": "customer", "to": "shop", "both": true},
+          {"from": "shop", "to": "db", "both": true}
+        ],
+        "steps": [
+          {"at": "@start", "do": "show", "ids": ["customer", "shop", "db", "customer>shop", "shop>db"]},
+          {"at": "reads", "do": "send", "path": ["shop", "db"], "color": "amber"},
+          {"at": "back", "do": "send", "path": ["db", "shop"], "color": "green"}
+        ]
+      },
+      "narration": {"en": "The shop {reads}reads its orders, and the answer comes {back}back from the database a moment later."}
+    },
+    {
+      "id": "subscribe",
+      "role": "subscribe",
+      "part": "find",
+      "visual": {
+        "type": "diagram",
+        "rows": [["customer", "shop"], ["db"]],
+        "nodes": [
+          {"id": "customer", "kind": "user", "label": "Customer"},
+          {"id": "shop", "kind": "server", "label": "Shop"},
+          {"id": "db", "kind": "database", "label": "Orders"}
+        ],
+        "edges": [
+          {"from": "customer", "to": "shop", "both": true},
+          {"from": "shop", "to": "db", "both": true}
+        ],
+        "steps": [
+          {"at": "@start", "do": "show", "ids": ["customer", "shop", "db", "customer>shop", "shop>db"]},
+          {"at": "tap", "do": "pulse", "ids": ["shop"]}
+        ]
+      },
+      "narration": {"en": "If this is helping, {tap}tap subscribe."}
+    },
+    {
+      "id": "why",
+      "role": "why",
+      "visual": {
+        "type": "diagram",
+        "rows": [["customer", "shop"]],
+        "nodes": [
+          {"id": "customer", "kind": "user", "label": "Customer"},
+          {"id": "shop", "kind": "server", "label": "Shop"}
+        ],
+        "edges": [{"from": "customer", "to": "shop", "both": true}],
+        "steps": [
+          {"at": "@start", "do": "show", "ids": ["customer", "shop", "customer>shop"]},
+          {"at": "asked", "do": "pulse", "ids": ["customer"]}
+        ]
+      },
+      "narration": {"en": "So who {asked}asked where order forty two was?"}
+    },
+    {
+      "id": "recap",
+      "role": "recap",
+      "visual": {
+        "type": "diagram",
+        "rows": [["customer", "shop"]],
+        "nodes": [
+          {"id": "customer", "kind": "user", "label": "Customer"},
+          {"id": "shop", "kind": "server", "label": "Shop"}
+        ],
+        "edges": [{"from": "customer", "to": "shop", "both": true}],
+        "steps": [
+          {"at": "@start", "do": "show", "ids": ["customer", "shop", "customer>shop"]},
+          {"at": "shop", "do": "highlight", "ids": ["shop"], "color": "green"}
+        ]
+      },
+      "narration": {"en": "The customer asked, and the {shop}shop looked the order up. The question stayed in sight until the answer came back."}
+    },
+    {
+      "id": "next",
+      "role": "next",
+      "visual": {
+        "type": "diagram",
+        "rows": [["customer", "shop"]],
+        "nodes": [
+          {"id": "customer", "kind": "user", "label": "Customer"},
+          {"id": "shop", "kind": "server", "label": "Shop"}
+        ],
+        "edges": [{"from": "customer", "to": "shop", "both": true}],
+        "steps": [
+          {"at": "@start", "do": "show", "ids": ["customer", "shop", "customer>shop"]},
+          {"at": "slow", "do": "pulse", "ids": ["shop"]}
+        ]
+      },
+      "narration": {"en": "But why was the answer so {slow}slow?"}
+    },
+    {
+      "id": "outro",
+      "role": "outro",
+      "visual": {
+        "type": "diagram",
+        "rows": [["customer", "shop"]],
+        "nodes": [
+          {"id": "customer", "kind": "user", "label": "Customer"},
+          {"id": "shop", "kind": "server", "label": "Shop"}
+        ],
+        "edges": [{"from": "customer", "to": "shop", "both": true}],
+        "steps": [
+          {"at": "@start", "do": "show", "ids": ["customer", "shop", "customer>shop"]}
+        ]
+      },
+      "narration": {"en": "Want to know? Subscribe so you don't miss it."}
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "A note that stays by a box under a zoom",
+      "description": "A fixture of the tests: a scene with a zoom and a note that stays by a box, which the layout lint once never finished checking.",
+      "tags": ["fixture"],
+      "hashtags": ["#shorts"]
+    }
+  }
+}

@@ -12,6 +12,7 @@ import {resolveStoryboard, type RenderProps} from '../../src/core/resolve';
 import {storyboardV2Schema} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import type {Box} from '../../src/video/kit/geometry';
+import {HEADER_BOTTOM} from '../../src/video/lint';
 import {boardAt, planBoard, type BoardPlan} from '../../src/video/scenes/board';
 import {playScene} from '../../src/video/scenes/play';
 import {shortSchedule} from '../../src/video/scenes/schedule';
@@ -30,16 +31,22 @@ beforeAll(() => {
 });
 
 const stripBottom = calloutCentre(STAGE_WITH_CAST).y + STRIP_REACH;
+/**
+ * How high a target may reach: the room between the header and the stage, and for a note by a box the line the lint
+ * holds such a note to, 3 px higher (`HEADER_BOTTOM`). A speech bubble over a box of the top row is placed on that
+ * line exactly (`bubbleBox`), so the lint's own number is the one to hold it to here.
+ */
+const topFor = (target: {kind?: string}): number => (target.kind === 'note' ? HEADER_BOTTOM : STAGE_WITH_CAST.y - 40);
 /** On the stage or in the strip, a few px of slack for what the lint lets reach past the stage's edge. */
-const onBoard = (box: Box): boolean => box.cy - box.h / 2 >= STAGE_WITH_CAST.y - 40 && box.cy + box.h / 2 <= stripBottom && box.cx - box.w / 2 >= STAGE_WITH_CAST.x - 24 && box.cx + box.w / 2 <= STAGE_WITH_CAST.x + STAGE_WITH_CAST.width + 24;
+const onBoard = (box: Box, top = STAGE_WITH_CAST.y - 40): boolean => box.cy - box.h / 2 >= top && box.cy + box.h / 2 <= stripBottom && box.cx - box.w / 2 >= STAGE_WITH_CAST.x - 24 && box.cx + box.w / 2 <= STAGE_WITH_CAST.x + STAGE_WITH_CAST.width + 24;
 
 describe('planBoard', () => {
   it('finds every target on the stage or in the strip, never in the lane', () => {
     for (const {topic, plan} of boards) {
-      const targets = [...plan.scenes.flatMap((scene) => scene.targets), ...plan.beats.flatMap((beat) => beat.targets), ...plan.stripUses.map((use) => ({id: use.what, box: use.box}))];
+      const targets: Array<{id: string; kind?: string; box: Box}> = [...plan.scenes.flatMap((scene) => scene.targets), ...plan.beats.flatMap((beat) => beat.targets), ...plan.stripUses.map((use) => ({id: use.what, box: use.box}))];
       expect(targets.length, topic).toBeGreaterThan(100);
       for (const target of targets) {
-        expect(onBoard(target.box), `${topic}: ${target.id} at ${JSON.stringify(target.box)}`).toBe(true);
+        expect(onBoard(target.box, topFor(target)), `${topic}: ${target.id} at ${JSON.stringify(target.box)}`).toBe(true);
         expect(target.box.cy + target.box.h / 2, `${topic}: ${target.id}`).toBeLessThan(CAST_LANE.y);
       }
     }
@@ -49,7 +56,9 @@ describe('planBoard', () => {
     for (const {topic, props, plan} of boards) {
       props.scenes.forEach((scene, index) => {
         const planned = plan.scenes[index]!;
-        const play = playScene(scene.visual, scene.durationInFrames, {isFirst: index === 0, isLast: index === props.scenes.length - 1, carried: planned.carried});
+        // Played as the board plays it: a scene of style 2 that dissolves in over another picture is run from before its
+        // first frame, like a carried one, and what it has standing by then is no beat.
+        const play = playScene(scene.visual, scene.durationInFrames, {isFirst: index === 0, isLast: index === props.scenes.length - 1, carried: planned.carried, dissolveIn: planned.dissolveIn === true});
         if (play.visual.type === 'sequence') return;
         for (const step of play.visual.steps) {
           if (step.frame < play.early) continue;
@@ -102,23 +111,42 @@ describe('planBoard', () => {
     for (const {topic, props, plan} of boards) {
       for (let frame = 0; frame < plan.frames; frame += 9) {
         const view = boardAt(plan, frame, props, theme.tempo);
-        for (const shown of view.shown) expect(onBoard(shown.box), `${topic} at ${frame}: ${shown.id}`).toBe(true);
+        for (const shown of view.shown) expect(onBoard(shown.box, topFor(shown)), `${topic} at ${frame}: ${shown.id}`).toBe(true);
       }
     }
   });
 });
 
+/**
+ * Video 1 as it was handed over, kept as a fixture: its `answer` scene sends a message from the server to the database
+ * on {finds}. The camera is tried on it, not on the storyboard in content/shorts3, which is rewritten as the series is.
+ */
+const HANDED_OVER = 'tests/fixtures/shorts3/handed-over/what-is-mcp.json';
+type Written = {scenes: Array<{id: string; visual: {steps: unknown[]}}>};
+/** The fixture as written, and the place of its `answer` scene. */
+const handedOver = (): {written: Written; answer: number} => {
+  const written = JSON.parse(fs.readFileSync(HANDED_OVER, 'utf8')) as Written;
+  return {written, answer: written.scenes.findIndex((scene) => scene.id === 'answer')};
+};
+/** The board's plan of the fixture, with steps put before and after the `answer` scene's own. */
+const planWith = (before: unknown[] = [], after: unknown[] = []): BoardPlan => {
+  const {written, answer} = handedOver();
+  written.scenes[answer]!.visual.steps = [...before, ...written.scenes[answer]!.visual.steps, ...after];
+  const storyboard = storyboardV2Schema.parse(written);
+  const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en', 0.9), {brand: {...DEFAULT_BRAND, template: 'sketch', cast: {design: 'placeholder'}}, episode: 1});
+  return planBoard(props, {stage: STAGE_WITH_CAST, lane: CAST_LANE, tempo: theme.tempo});
+};
+
 describe('planBoard with the camera pushed in (style 2)', () => {
+  const {answer} = handedOver();
+  // The first message of the scene, from the server to the database.
+  const sent = (plan: BoardPlan) => plan.beats.find((beat) => beat.scene === answer && beat.does === 'send' && beat.head !== undefined)!;
+
   it("follows a message's head where the camera draws it", () => {
-    const written = JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8'));
-    const answer = written.scenes.findIndex((scene: {id: string}) => scene.id === 'answer');
-    written.scenes[answer].visual.steps.unshift({at: 'finds', do: 'zoom', ids: ['db']});
-    const storyboard = storyboardV2Schema.parse(written);
-    const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en', 0.9), {brand: {...DEFAULT_BRAND, template: 'sketch', cast: {design: 'placeholder'}}, episode: 1});
-    const zoomed = planBoard(props, {stage: STAGE_WITH_CAST, lane: CAST_LANE, tempo: theme.tempo});
-    const plain = boards.find(({topic}) => topic === 'what-is-mcp')!.plan;
-    // The first message of the scene, from the server to the database, comes while the camera is on the database.
-    const sent = (plan: BoardPlan) => plan.beats.find((beat) => beat.scene === answer && beat.does === 'send' && beat.head !== undefined)!;
+    expect(answer).toBeGreaterThan(0);
+    const zoomed = planWith([{at: 'finds', do: 'zoom', ids: ['db']}]);
+    const plain = planWith();
+    // That message comes while the camera is on the database.
     const [beat, was] = [sent(zoomed), sent(plain)];
     expect(beat.frame).toBe(was.frame);
     const frames = Array.from({length: beat.until - beat.frame}, (_, k) => beat.frame + k);
@@ -135,6 +163,32 @@ describe('planBoard with the camera pushed in (style 2)', () => {
     expect(near).toBeLessThan(60 * 1.8);
     const moved = was.head!(was.until - 1)!;
     expect(Math.hypot(last.x - moved.x, last.y - moved.y)).toBeGreaterThan(20);
+  });
+
+  it('makes a beat of a zoom on its word, of what it frames where the camera draws it, and of a zoom back out, which names nothing', () => {
+    const plain = planWith();
+    const laidOut = (id: string): Box => plain.scenes[answer]!.targets.find((target) => target.id === id)!.box;
+    const zoomed = planWith([{at: 'finds', do: 'zoom', ids: ['db']}], [{at: 'result', do: 'zoom', ids: []}]);
+    const zooms = zoomed.beats.filter((beat) => beat.scene === answer && beat.does === 'zoom');
+    expect(zooms).toHaveLength(2);
+    const [into, out] = zooms as [(typeof zooms)[number], (typeof zooms)[number]];
+    // On its word: the frame of the message cued on the same word.
+    expect(into.frame).toBe(sent(zoomed).frame);
+    expect(into.targets.map((target) => target.id)).toEqual(['box:db']);
+    expect(into.namesBox).toBe(true);
+    // Where the settled framing draws the database: larger than it is laid out, and on the stage.
+    expect(into.targets[0]!.box.w).toBeGreaterThan(laidOut('box:db').w * 1.5);
+    expect(onBoard(into.targets[0]!.box)).toBe(true);
+    // Back at the whole picture there is nothing to look at.
+    expect(out.frame).toBeGreaterThan(into.frame);
+    expect(out.targets).toEqual([]);
+    expect(out.namesBox).toBeUndefined();
+    // A zoom on an arrow frames both its boxes, as the camera reads it.
+    const along = planWith([{at: 'finds', do: 'zoom', ids: ['srv>db']}]).beats.find((beat) => beat.scene === answer && beat.does === 'zoom')!;
+    expect(along.targets.map((target) => target.id)).toEqual(['box:srv', 'box:db']);
+    // And nothing else of the plan moves for it: the beats of the other steps are where they were.
+    const others = (plan: BoardPlan) => plan.beats.filter((beat) => beat.does !== 'zoom').map(({frame, scene, does}) => ({frame, scene, does}));
+    expect(others(zoomed)).toEqual(others(plain));
   });
 });
 

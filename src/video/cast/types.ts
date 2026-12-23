@@ -205,7 +205,10 @@ export type CastRig = {
     /**
      * How far from his pelvis, sideways, the lane's subscribe button is pressed (its near end). Left out: where his
      * finger reaches, a little out from his shoulder. A design whose plush presses it (`tapper`) sets it to leave the
-     * plush room between him and the button.
+     * plush room between him and the button. Such a plush comes on for the press and is not sitting beside him: so
+     * where it is set, the larger button of style 2, which he presses alone (`aside`), may stand where the plush's
+     * seat is, and the design keeps the plush away from it. Where it is left out the plush keeps its seat, and that
+     * button stands clear of it like any other.
      */
     tapReach?: number;
   };

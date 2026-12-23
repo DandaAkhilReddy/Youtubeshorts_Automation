@@ -995,7 +995,11 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
     const plushRight = g.seatX + g.width.plush / 2 + 16;
     // And, on a board drawn scaled, nothing of it past the x drawn at `SAFE.right` (`BoardPlan.reach`): the button column.
     const laneRight = Math.min(g.lane.x + g.lane.width - 8, plan.reach ?? Infinity);
-    const leftMost = (aside ? g.lane.x + 8 : plushRight) + reachX + nearOf.L.x + size.w / 2;
+    // The larger button of style 2 may stand where the plush's seat is only in a design whose plush is not sitting
+    // there: one that comes on to press the button (it stands him a plush's width from it, `tapReach`) and, for a
+    // button he presses alone, stays away. A plush that sits beside him all through keeps its seat, clear of the button.
+    const seatFree = aside && rig.doctor.tapReach !== undefined;
+    const leftMost = (seatFree ? g.lane.x + 8 : plushRight) + reachX + nearOf.L.x + size.w / 2;
     const rightMost = laneRight - reachX + nearOf.R.x - size.w / 2;
     const options = [
       ...(leftMost <= g.xMax ? [{side: 'L' as Side, stand: clamp(x0 - stepLength, Math.max(leftMost, g.xMin), g.xMax)}] : []),

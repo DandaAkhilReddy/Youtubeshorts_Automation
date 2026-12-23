@@ -1247,13 +1247,17 @@ function lintCameras(video: RenderProps, stage: Rect, tempo: Tempo | undefined, 
     // What stands by a box is cut where a zoom held while it is up leaves it out of the window.
     const cut = new Set<ResolvedDiagram['steps'][number]>();
     const moving = (frame: number): boolean => plan.moves.some((move) => frame >= move.at && frame < move.at + CAMERA.frames);
+    // A note is up no longer than its picture: to the scene's last frame, and as long after it as the picture is held
+    // under a prescription (`SceneRun.holds`). One that stays (`stay`) has no end of its own (`nearNoteSpans`), so
+    // without this its frames would never run out.
+    const gone = bounds.end + 1 + (runs[index]!.holds ?? 0);
     for (const note of notesBy(visual, layout, stage)) {
       // What of it is below the header: a note that reaches into the header is said so elsewhere.
       const top = Math.max(note.box.cy - note.box.h / 2, HEADER_BOTTOM);
       const foot = note.box.cy + note.box.h / 2;
       const below: Box = {cx: note.box.cx, cy: (top + foot) / 2, w: note.box.w, h: foot - top};
       let hidden = 0;
-      for (let frame = Math.max(note.start, bounds.from); frame < note.end && hidden < SAID_HELD; frame++) {
+      for (let frame = Math.max(note.start, bounds.from); frame < Math.min(note.end, gone) && hidden < SAID_HELD; frame++) {
         if (moving(frame)) continue;
         const shot = cameraAt(plan, frame, true);
         if (shot.scale > 1.001 && !whollyIn(seenBox(shot, below), window)) hidden++;

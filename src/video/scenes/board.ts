@@ -92,7 +92,7 @@ export type Beat = {
   listed: number | undefined;
   /** The step's verb as the storyboard has it ('send', 'highlight', 'note', 'card', 'tick', 'mark', 'message', ...), or 'hook' / 'subscribe' for the strip's own beats. */
   does: string;
-  /** What it names, the one to point at first; empty for a step that names nothing (hide, dim, clear). */
+  /** What it names, the one to point at first; empty for a step that names nothing (hide, dim, clear, a zoom back out). */
   targets: Target[];
   /** A travelling message's head, video frame to point, from `frame` to `until`; null outside its flight. A lookup into a track sampled once. */
   head?: (frame: number) => Point | null;
@@ -354,6 +354,12 @@ function planDiagram(visual: ResolvedDiagram, context: SceneContext): Planned {
         break;
       case 'snap':
         beat('snap', [...step.ids.map(arrowTarget), ...step.ids.flatMap((ref) => ref.split('>').map(boxTarget))], {namesBox: true, outcome: 'fail'});
+        break;
+      // The camera's push-in of style 2, on its word: the boxes and groups it frames (an arrow is both its boxes, as the
+      // camera reads it), each where that framing draws it once it has settled. A zoom that names nothing goes back to
+      // the whole picture, and names nothing to look at.
+      case 'zoom':
+        beat('zoom', step.ids.flatMap((ref) => ref.split('>')).map((id) => boxTarget(id) ?? groupTarget(id)), step.ids.length > 0 ? {namesBox: true} : {});
         break;
       case 'badge': {
         const card = layout.boxes[step.id];
