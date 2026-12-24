@@ -10,11 +10,12 @@ import path from 'node:path';
 import {OFFICE_LANGUAGES, seriesDay, loadOfficeSettings, type OfficeLanguage} from '../../src/office/project';
 import {runProcess, type Runner} from '../../src/office/run';
 import {captionsSource} from '../../src/office/handoff';
+import {appendTakeRows, measuredVoices, takeRow} from '../../src/office/ledger';
 import {narrationOf, readShort3} from '../../src/office/videos';
 import {loadConfig} from '../../src/pipeline/config';
 import {PATHS, ROOT, outputPaths, projectPaths} from '../../src/pipeline/paths';
 
-/** Day 2 of the plan: its storyboards are committed, it has no photos, and its takes are measured (days 1 to 5). */
+/** Day 2 of the plan: its storyboards are committed and it has no photos. The throwaway copy has its takes measured, as the days recorded in days 1 to 5 have (`measureDay`). */
 export const DAY = 2;
 
 export type FakeOptions = {
@@ -76,6 +77,18 @@ function fakeYts(args: readonly string[], options: FakeOptions): {code: number; 
   return ok();
 }
 
+/** A row of the length measurement for each narration of the day as it is written now, whether or not one was ever recorded from it. */
+function measureDay(topics: readonly string[]): void {
+  const config = loadConfig();
+  const voices = measuredVoices();
+  appendTakeRows(
+    topics.flatMap((topic) => {
+      const storyboard = readShort3(topic)!;
+      return OFFICE_LANGUAGES.map((language) => takeRow(storyboard, language, narrationOf(storyboard, language, config)!, 5100, voices[language]!));
+    }),
+  );
+}
+
 export function officeProject(): OfficeProject {
   const original = {...PATHS};
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'office-test-'));
@@ -93,6 +106,7 @@ export function officeProject(): OfficeProject {
   Object.assign(PATHS, projectPaths(root));
   const settings = loadOfficeSettings();
   for (const topic of seriesDay(DAY, settings).topics) copy(path.join(ROOT, 'content', 'shorts3', `${topic}.json`), path.join(root, 'content', 'shorts3', `${topic}.json`));
+  measureDay(seriesDay(DAY, settings).topics);
   fs.writeFileSync(PATHS.manualPosts, `${JSON.stringify({about: 'test', posts: []}, null, 2)}\n`);
   fs.writeFileSync(path.join(root, 'content', 'recorder.json'), '{"recorder":"computer"}\n');
   fs.writeFileSync(path.join(root, 'office', 'office.json'), JSON.stringify({...settings, branch: 'work'}, null, 2));

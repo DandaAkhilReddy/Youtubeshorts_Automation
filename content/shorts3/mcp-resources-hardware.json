@@ -312,7 +312,7 @@
         ]
       },
       "narration": {
-        "en": "{say}Say your {sales}sales sheet sits in {drive}Google Drive: {twenty}twenty megabytes. {claude}Claude asks the Drive server {for}for it {by}by its URI: {name}its name, {like}like a street address.",
+        "en": "{say}Say your {sales}sales sheet sits in {drive}Google Drive: {twenty}twenty megabytes of rows. {claude}Claude asks the Drive server {for}for it {by}by its URI: {name}its name, {like}like a street address.",
         "te": "{say}మీ {sales}sales sheet {drive}Google Drive లో ఉంది: {twenty}twenty megabytes. {claude}Claude, Drive server ని {for}దాని కోసం {by}URI తో అడుగుతుంది: {name}దాని పేరు, {like}street address లాగా."
       }
     },
@@ -483,8 +483,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {so}So where do the bytes live? {say}Say the sheet sits on your laptop. {a}A files server {reads}reads it {from}from your {ssd}SSD: {solid}a solid state drive.",
-        "te": "[curious] {so}మరి bytes ఎక్కడ ఉంటాయి? {say}Sheet మీ laptop లోనే ఉందనుకోండి. {a}Files server దాన్ని {reads}చదువుతుంది, {from}మీ {ssd}SSD నుంచి: {solid}solid state drive."
+        "en": "[curious] {so}So where do the bytes live? {say}First, say the sheet sits on your laptop. {a}A files server {reads}reads it {from}from your {ssd}SSD: {solid}a solid state drive.",
+        "te": "[curious] {so}Bytes ఎక్కడ ఉంటాయి? {say}Sheet laptop లోనే ఉందనుకోండి. {a}Files server దాన్ని {reads}చదువుతుంది, {from}మీ {ssd}SSD నుంచి: {solid}solid state drive."
       }
     },
     {
@@ -601,7 +601,7 @@
         ]
       },
       "narration": {
-        "en": "{inside}Inside are {flash}flash chips. {each}Each tiny cell {traps}traps electric charge, {bits}and the charge stands for bits. [calm] {no}No moving parts, {power}and it keeps data with the power off.",
+        "en": "{inside}Inside are {flash}flash chips. {each}Each tiny cell {traps}traps electric charge, {bits}and the charge stands for bits, ones and zeros. [calm] {no}No moving parts, {power}and it keeps data with the power off.",
         "te": "{inside}లోపల {flash}flash chips. {each}ప్రతి చిన్న cell {traps}electric charge ని పట్టి ఉంచుతుంది, {bits}ఆ charge నే bits. [calm] {no}కదిలే భాగాలు లేవు, {power}power పోయినా data ఉంటుంది."
       }
     },
@@ -760,8 +760,8 @@
         ]
       },
       "narration": {
-        "en": "{start}Start the clock. {finding}Finding a piece takes about {tenth}a tenth of a millisecond. [excited] {all}All twenty megabytes {stream}stream off {under}in well under a tenth of a second.",
-        "te": "{start}Clock start చేయండి. {finding}ఒక ముక్క వెతకడానికి {tenth}millisecond లో పదో వంతు. [excited] {all}మొత్తం twenty megabytes {stream}రావడానికి {under}second లో పదో వంతు కూడా పట్టదు."
+        "en": "{start}Start the clock. {finding}Finding a piece of the file takes about {tenth}a tenth of a millisecond. [excited] {all}All twenty megabytes {stream}stream off {under}in well under a tenth of a second.",
+        "te": "{start}Clock start చేయండి. {finding}ఒక ముక్క వెతకడానికి {tenth}millisecond లో పదో వంతు. [excited] {all}Twenty megabytes {stream}రావడానికి {under}second లో పదో వంతు కూడా పట్టదు."
       }
     },
     {
@@ -947,7 +947,7 @@
       },
       "narration": {
         "en": "[curious] {but}But your sheet {lives}lives in Google Drive, {not}not on your laptop. {so}So where are its bytes {now}now?",
-        "te": "[curious] {but}కానీ మీ sheet {lives}Google Drive లో ఉంది, {not}laptop లో కాదు. {so}మరి దాని bytes {now}ఇప్పుడు ఎక్కడ?"
+        "te": "[curious] {but}మీ sheet {lives}Google Drive లో ఉంది, {not}laptop లో కాదు. {so}దాని bytes {now}ఇప్పుడు ఎక్కడ?"
       }
     },
     {
@@ -1065,8 +1065,8 @@
         ]
       },
       "narration": {
-        "en": "{in}In Google's {data}data centers, on {many}many thousands of disks. [calm] {copies}Drive keeps extra copies {on}on other disks, {so}so one broken disk {loses}loses nothing.",
-        "te": "{in}Google {data}data centers లో, {many}వేల కొద్దీ disks మీద. [calm] {copies}Drive వేరే disks మీద {on}అదనపు copies ఉంచుతుంది, {so}ఒక disk పాడైనా {loses}ఏమీ పోదు."
+        "en": "{in}In Google's {data}data centers, on {many}many thousands of disks. [calm] {copies}Drive keeps extra copies {on}on other disks, {so}so one broken disk {loses}loses nothing of yours.",
+        "te": "{in}Google {data}data centers లో, {many}వేల disks మీద. [calm] {copies}Drive వేరే disks మీద {on}అదనపు copies ఉంచుతుంది, {so}ఒక disk పాడైనా {loses}ఏమీ పోదు."
       }
     },
     {
@@ -1138,7 +1138,7 @@
         ]
       },
       "narration": {
-        "en": "{clouds}Big clouds rent out storage like this. {object}It's called object storage. {each}Each file is one object {in}in a bucket, {found}found by its key. {amazon}Amazon S3 works this way.",
+        "en": "{clouds}Big clouds rent out storage like this. {object}It's called object storage. {each}Each file is one object {in}in a bucket, {found}found by its key, which is its name. {amazon}Amazon S3 works this way.",
         "te": "{clouds}పెద్ద clouds ఇలాంటి storage అద్దెకిస్తాయి. {object}పేరు object storage. {each}ప్రతి file ఒక object, {in}ఒక bucket లో, {found}key తో దొరుకుతుంది. {amazon}Amazon S3 ఇలాగే."
       }
     },
@@ -1252,7 +1252,7 @@
         ]
       },
       "narration": {
-        "en": "{many}Many {are}are hard disks: {magnetic}magnetic platters, {spinning}spinning {seven}seven thousand two hundred times a minute. {a}A tiny arm {reads}reads them as they turn.",
+        "en": "{many}Many {are}are hard disks: {magnetic}magnetic platters, {spinning}spinning {seven}seven thousand two hundred times a minute. {a}A tiny arm {reads}reads the data off them as they turn.",
         "te": "{many}వాటిలో చాలా {are}hard disks: {magnetic}magnetic platters, {spinning}నిమిషానికి {seven}ఏడు వేల రెండు వందల సార్లు తిరుగుతాయి. {a}చిన్న arm {reads}తిరుగుతుంటే చదువుతుంది."
       }
     },
@@ -1379,7 +1379,7 @@
         ]
       },
       "narration": {
-        "en": "{start}Start the clock. {the}The arm swings over, {waits}then waits for the platter {turn}to turn: {several}about ten milliseconds. [serious] {hundred}About a hundred times slower than flash.",
+        "en": "{start}Start the clock. {the}The arm swings to its track, {waits}then waits for the platter {turn}to turn: {several}about ten milliseconds. [serious] {hundred}About a hundred times slower than flash.",
         "te": "{start}Clock start చేయండి. {the}Arm జరిగి, {waits}platter {turn}తిరిగే వరకు ఆగుతుంది: {several}దాదాపు పది milliseconds. [serious] {hundred}Flash కంటే దాదాపు వంద రెట్లు నెమ్మది."
       }
     },
@@ -1502,7 +1502,7 @@
       },
       "narration": {
         "en": "[curious] {so}So how is that a blink? {once}Once the arm is in place, {streams}the disk streams fast, {rate}about two hundred megabytes a second. {twenty}Twenty megabytes, {tenth}in about a tenth of a second.",
-        "te": "[curious] {so}మరి అది రెప్పపాటు ఎలా? {once}Arm సరైన చోటుకి వచ్చాక, {streams}disk వేగంగా చదువుతుంది, {rate}second కి దాదాపు రెండు వందల megabytes. {twenty}Twenty megabytes, {tenth}దాదాపు second లో పదో వంతులో."
+        "te": "[curious] {so}అది రెప్పపాటు ఎలా? {once}Arm చోటుకి వచ్చాక, {streams}disk వేగంగా చదువుతుంది, {rate}second కి దాదాపు రెండు వందల megabytes. {twenty}Twenty megabytes, {tenth}దాదాపు second లో పదో వంతు."
       }
     },
     {
@@ -1615,8 +1615,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {and}And the reads that repeat? {copies}Copies. {storage}Storage servers keep {busy}busy data in {ram}RAM, {memory}memory chips {thousand}a thousand times faster than flash.",
-        "te": "[curious] {and}మరి మళ్ళీ వచ్చే reads? {copies}Copies. {storage}Storage servers {busy}ఎక్కువ వాడే data ని {ram}RAM లో ఉంచుతాయి: {memory}memory chips, {thousand}flash కంటే వెయ్యి రెట్లు వేగం."
+        "en": "[curious] {and}And the reads that repeat? {copies}Copies. {storage}Storage servers keep their {busy}busy data in {ram}RAM, {memory}memory chips {thousand}a thousand times faster than flash.",
+        "te": "[curious] {and}మళ్ళీ వచ్చే reads? {copies}Copies. {storage}Storage servers {busy}ఎక్కువ వాడే data ని {ram}RAM లో ఉంచుతాయి: {memory}memory chips, {thousand}flash కంటే వెయ్యి రెట్లు వేగం."
       }
     },
     {
@@ -1747,7 +1747,7 @@
         ]
       },
       "narration": {
-        "en": "{your}Your laptop does it too. {a}A file read from the SSD {stays}stays in spare RAM. {app}And the app's cache {lives}lives in RAM. {cache}A copy kept close is fastest.",
+        "en": "{your}Your laptop does it too. {a}A file read from the SSD {stays}stays in spare RAM, ready for next time. {app}And the app's cache {lives}lives in RAM. {cache}A copy kept close is fastest.",
         "te": "{your}మీ laptop కూడా అంతే. {a}SSD నుంచి చదివిన file {stays}ఖాళీ RAM లో ఉంటుంది. {app}App cache కూడా {lives}RAM లోనే. {cache}దగ్గర copy నే అన్నిటికన్నా వేగం."
       }
     },
@@ -1935,8 +1935,8 @@
         ]
       },
       "narration": {
-        "en": "{so}So your sheet {came}came off the disks {in}in a blink. {the}The trip to you {took}took the rest. {your}Your AI tells you: [pause] {march}March sold best.",
-        "te": "{so}అలా మీ sheet {came}disks నుంచి {in}రెప్పపాటులో వచ్చింది. {the}మీ దాకా trip {took}మిగతా time తీసుకుంది. {your}మీ AI చెప్తుంది: [pause] {march}March లోనే ఎక్కువ అమ్మకాలు."
+        "en": "{so}So your sheet {came}came off the disks {in}in a blink. {the}The trip to you {took}took the rest of the time. {your}Your AI tells you: [pause] {march}March sold best.",
+        "te": "{so}మీ sheet {came}disks నుంచి {in}రెప్పపాటులో వచ్చింది. {the}మీ దాకా trip {took}మిగతా time తీసుకుంది. {your}మీ AI చెప్తుంది: [pause] {march}March లోనే ఎక్కువ అమ్మకాలు."
       }
     },
     {
@@ -2031,7 +2031,7 @@
       },
       "narration": {
         "en": "[curious] {so}So how did twenty megabytes on {slow}slow, {spinning}spinning disks {blink}come off in a blink?",
-        "te": "[curious] {so}మరి twenty megabytes, {slow}నెమ్మదైన {spinning}తిరిగే disks నుంచి {blink}రెప్పపాటులో ఎలా వచ్చాయి?"
+        "te": "[curious] {so}Twenty megabytes, {slow}నెమ్మదైన {spinning}తిరిగే disks నుంచి {blink}రెప్పపాటులో ఎలా వచ్చాయి?"
       }
     },
     {
@@ -2177,7 +2177,7 @@
       },
       "narration": {
         "en": "[calm] {name}A URI is only a name. {laptop}On your laptop, {flash}the bytes sit in flash. {drive}In Drive, {disks}on spinning disks, with copies. {stream}Once the arm is in place, they stream fast. {ram}Copies in RAM {answer}answer the rest.",
-        "te": "[calm] {name}URI ఒక పేరు మాత్రమే. {laptop}Laptop లో, {flash}bytes flash లో. {drive}Drive లో, {disks}తిరిగే disks మీద, copies తో. {stream}Arm సరైన చోటుకి వచ్చాక వేగంగా వస్తాయి. {ram}RAM copies {answer}మిగతావి చూసుకుంటాయి."
+        "te": "[calm] {name}URI ఒక పేరు మాత్రమే. {laptop}Laptop లో, {flash}bytes flash లో. {drive}Drive లో, {disks}తిరిగే disks మీద, copies తో. {stream}Arm చోటుకి వచ్చాక వేగంగా వస్తాయి. {ram}RAM copies {answer}మిగతావి చూసుకుంటాయి."
       }
     },
     {
@@ -2258,7 +2258,7 @@
       },
       "narration": {
         "en": "[thoughtful] {every}The sheet {came}came back. [pause] {but}But Claude calls {tools}tools too. What if a call {fails}fails? [long pause]",
-        "te": "[thoughtful] {every}మీ sheet {came}వచ్చేసింది. [pause] {but}కానీ Claude {tools}tools నీ వాడుతుంది. Call {fails}fail అయితే? [long pause]"
+        "te": "[thoughtful] {every}మీ sheet {came}వచ్చేసింది. [pause] {but}Claude {tools}tools నీ వాడుతుంది. Call {fails}fail అయితే? [long pause]"
       }
     },
     {
@@ -2307,8 +2307,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {next}Want to know? [pause] Watch the next video: when a tool call fails. [warmly] Subscribe to Doctor Punch so you don't miss it.",
-        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: tool call fail అయితే. [warmly] miss కాకుండా Doctor Punch ని subscribe చేయండి."
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: when a tool call fails. [warmly] Subscribe to Akhil Reddy Danda so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: tool call fail అయితే. [warmly] Miss అవ్వకుండా Akhil Reddy Danda channel subscribe చేయండి."
       }
     }
   ],
@@ -2330,7 +2330,7 @@
         "Google Drive",
         "AI agents",
         "system design",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",
@@ -2355,7 +2355,7 @@
         "Google Drive",
         "AI agents",
         "system design Telugu",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",

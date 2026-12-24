@@ -8,8 +8,8 @@ import {SketchAmbient} from './Ambient';
 
 /**
  * The scrim of a Short's frame, as [y, strength] stops from the top: the look's `photo.top` down past the header, gone
- * a little way into the stage; nothing over the middle of the frame or behind the cast; rising again under the cast to the
- * look's `photo.bottom` from the feet of the cast down, behind the footer and the player's own title at the bottom.
+ * a little way into the stage; nothing over the middle of the frame; rising again to the
+ * look's `photo.bottom` at the foot, behind the captions, the footer and the player's own title at the bottom.
  */
 const TOP_STOPS: ReadonlyArray<readonly [number, number]> = [
   [0, 1],

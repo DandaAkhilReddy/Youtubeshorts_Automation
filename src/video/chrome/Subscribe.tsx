@@ -135,16 +135,10 @@ export function subscribeState(frame: number, durationInFrames: number, hold = f
 
 /** The button: width, height, corner radius. */
 const BUTTON = {w: 3.6, h: 1, radius: 0.5};
-/** The bell sits this far left of the button's left edge, measured to its centre (right of its right edge, on the right). */
+/** The bell sits this far left of the button's left edge, measured to its centre. */
 const BELL_LEFT = 0.95;
-/**
- * Which end of the button the bell stands at: its left, as every design draws it with its own hand at the right; or,
- * for a button drawn without its hand (the cast presses it, src/video/cast), its right, so that the bell is at the
- * end away from the doctor when he stands at the button's left.
- */
-export type BellSide = 'left' | 'right';
 /** Where the bell's centre is, in units, the button's top left corner at (0, 0). */
-const bellCentreOf = (bell: BellSide): Point => ({x: bell === 'left' ? -BELL_LEFT : BUTTON.w + BELL_LEFT, y: BUTTON.h / 2});
+const BELL_CENTRE: Point = {x: -BELL_LEFT, y: BUTTON.h / 2};
 /** The finger's tip lands this far in from the button's right edge and this far below its middle. */
 const TIP_IN = 0.42;
 const TIP_DOWN = 0.14;
@@ -278,7 +272,7 @@ function bellReach(): Point[] {
 }
 
 /** Everything the parts can reach while an animation of `size` plays, in units, the button's top left corner at (0, 0). */
-function reachInUnits(size: SubscribeSize, withHand = true, bellSide: BellSide = 'left'): Box {
+function reachInUnits(size: SubscribeSize): Box {
   const stroke = SUBSCRIBE_STROKE / 2 + SUBSCRIBE_WAVER + 0.01;
   const button = around(
     [
@@ -287,9 +281,8 @@ function reachInUnits(size: SubscribeSize, withHand = true, bellSide: BellSide =
     ],
     stroke,
   );
-  const bellCentre = bellCentreOf(bellSide);
   const bell = around(
-    bellReach().map((p) => ({x: p.x + bellCentre.x, y: p.y + bellCentre.y})),
+    bellReach().map((p) => ({x: p.x + BELL_CENTRE.x, y: p.y + BELL_CENTRE.y})),
     stroke,
   );
   const tip = {x: BUTTON.w - TIP_IN, y: BUTTON.h / 2 + TIP_DOWN};
@@ -299,14 +292,12 @@ function reachInUnits(size: SubscribeSize, withHand = true, bellSide: BellSide =
     [0, travel].flatMap((shift) => hand.map((p) => ({x: p.x + tip.x + shift, y: p.y + tip.y}))),
     stroke,
   );
-  return union(withHand ? [button, bell, finger] : [button, bell]);
+  return union([button, bell, finger]);
 }
 
 /** The unit and the button's top left corner in `box`: the button's height is as large as lets everything fit with 4% to spare. */
-function placeParts(box: Box, size: SubscribeSize, hand: boolean, bell: BellSide): {unit: number; x: number; y: number} {
-  // The drawn hand waits at the button's right: a bell there would be under it.
-  if (hand && bell === 'right') throw new Error('The bell stands at the right of the button only when the button is drawn without its hand.');
-  const reach = reachInUnits(size, hand, bell);
+function placeParts(box: Box, size: SubscribeSize): {unit: number; x: number; y: number} {
+  const reach = reachInUnits(size);
   // The full one is drawn on a card with a loop round it: its parts keep further in.
   const inner = size === 'full' ? {w: box.w - 64, h: box.h - 64} : {w: box.w - 8, h: box.h - 8};
   const unit = 0.96 * Math.min(inner.w / reach.w, inner.h / reach.h);
@@ -315,16 +306,9 @@ function placeParts(box: Box, size: SubscribeSize, hand: boolean, bell: BellSide
   return {unit, x: box.cx - unit * reach.cx, y: box.cy - unit * reach.cy};
 }
 
-/** Where the button is in `box`, in px of the frame, for a piece drawn with or without its own hand: no font needed. */
-export function subscribeButton(box: Box, size: SubscribeSize, hand = true, bell: BellSide = 'left'): {x: number; y: number; w: number; h: number} {
-  const {unit, x, y} = placeParts(box, size, hand, bell);
-  return {x, y, w: BUTTON.w * unit, h: BUTTON.h * unit};
-}
-
 /** Where every part goes in `box` (px of the frame): the button's height is as large as lets everything fit with 4% to spare. */
-export function subscribeParts(box: Box, size: SubscribeSize, labelFace: {family: string; weight: number; metrics: FontName}, hand = true, bell: BellSide = 'left'): SubscribeParts {
-  const {unit, x, y} = placeParts(box, size, hand, bell);
-  const bellAt = bellCentreOf(bell);
+export function subscribeParts(box: Box, size: SubscribeSize, labelFace: {family: string; weight: number; metrics: FontName}): SubscribeParts {
+  const {unit, x, y} = placeParts(box, size);
   const tilt = (HAND[size].tilt * Math.PI) / 180;
   // Both labels at one size, the largest at which the longer one leaves the button's round ends clear.
   const room = unit * (BUTTON.w - 0.75);
@@ -334,7 +318,7 @@ export function subscribeParts(box: Box, size: SubscribeSize, labelFace: {family
     unit,
     handUnit: HAND[size].scale * unit,
     button: {x, y, w: BUTTON.w * unit, h: BUTTON.h * unit, radius: BUTTON.radius * unit},
-    bell: {x: x + bellAt.x * unit, y: y + bellAt.y * unit},
+    bell: {x: x + BELL_CENTRE.x * unit, y: y + BELL_CENTRE.y * unit},
     tip: {x: x + (BUTTON.w - TIP_IN) * unit, y: y + (BUTTON.h / 2 + TIP_DOWN) * unit},
     along: {x: Math.cos(tilt), y: Math.sin(tilt)},
     across: {x: -Math.sin(tilt), y: Math.cos(tilt)},
@@ -403,11 +387,11 @@ export const SubscribeFrame: React.FC<{box: Box; shown: number; children: React.
  * leading colour as it is tapped, its label turning from "Subscribe" to "Subscribed", a ring spreading from where it
  * was tapped, and no finger or bell. It keeps to the same box and the same timing as every design.
  */
-export const PlainSubscribe: React.FC<SubscribeProps> = ({box, size, frame, durationInFrames, accent, hold, hand, bell, tap: at}) => {
+export const PlainSubscribe: React.FC<SubscribeProps> = ({box, size, frame, durationInFrames, accent, hold, tap: at}) => {
   const state = subscribeState(frame, durationInFrames, hold, at);
   if (state.shown <= 0.001) return null;
   const face = {family: theme.fontLatin, weight: 800, metrics: 'heavy' as const};
-  const parts = subscribeParts(box, size, face, hand !== false, bell);
+  const parts = subscribeParts(box, size, face);
   const b = parts.button;
   const scale = 1 - 0.05 * state.press;
   const tap = at ?? tapFrame(durationInFrames);

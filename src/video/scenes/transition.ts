@@ -34,7 +34,7 @@ export type SceneRole = {
   dissolveIn?: boolean;
   /** Style 2: the scene after draws another picture, and this one stays on while that one dissolves over it. */
   dissolveOut?: boolean;
-  /** Style 2: frames a dissolving-in scene waits before it starts to come in (a prescription is still on). */
+  /** Style 2: frames a dissolving-in scene waits before it starts to come in (a summary is still on). */
   wait?: number;
   /** Style 2: frames a dissolved-over scene stays past its end before it starts to leave (the next one waits). */
   holds?: number;

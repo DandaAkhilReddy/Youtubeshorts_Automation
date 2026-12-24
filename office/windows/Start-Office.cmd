@@ -1,9 +1,9 @@
 @echo off
-rem Starts the Dr. Punch office (Munder Difflin), built by office\windows\Setup-Office.ps1.
-rem Setup copies this file into the DrPunch folder of the office account. The shortcuts on the desktop and in
+rem Starts the Akhilreddydanda office (Munder Difflin), built by office\windows\Setup-Office.ps1.
+rem Setup copies this file into the Akhilreddydanda folder of the office account. The shortcuts on the desktop and in
 rem Startup run that copy.
 setlocal
-set "APP=%USERPROFILE%\DrPunch\munder-difflin"
+set "APP=%USERPROFILE%\Akhilreddydanda\munder-difflin"
 set "ELECTRON=%APP%\node_modules\electron\dist\electron.exe"
 if not exist "%ELECTRON%" goto notbuilt
 if not exist "%APP%\out\main\index.js" goto notbuilt
@@ -18,9 +18,9 @@ set "MD_USER_DATA="
 set "ELECTRON_RUN_AS_NODE="
 
 rem What setup put in this account or on this PC for the office, in case this window does not know it yet.
-for /d %%D in ("%USERPROFILE%\DrPunch\tools\node-v*-win-x64") do if exist "%%~D\node.exe" set "PATH=%%~D;%PATH%"
+for /d %%D in ("%USERPROFILE%\Akhilreddydanda\tools\node-v*-win-x64") do if exist "%%~D\node.exe" set "PATH=%%~D;%PATH%"
 if exist "%USERPROFILE%\.local\bin\claude.exe" set "PATH=%PATH%;%USERPROFILE%\.local\bin"
-if exist "%ProgramFiles%\DrPunch\ffmpeg\bin\ffmpeg.exe" set "PATH=%PATH%;%ProgramFiles%\DrPunch\ffmpeg\bin"
+if exist "%ProgramFiles%\Akhilreddydanda\ffmpeg\bin\ffmpeg.exe" set "PATH=%PATH%;%ProgramFiles%\Akhilreddydanda\ffmpeg\bin"
 
 start "" "%ELECTRON%" .
 exit /b 0

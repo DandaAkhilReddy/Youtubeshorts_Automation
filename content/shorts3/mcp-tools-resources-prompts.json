@@ -1343,7 +1343,7 @@
         ]
       },
       "narration": {
-        "en": "{asks}Your app asks the server: {method}resources slash read, {uri}with that URI. It names one exact file. {back}Back come the contents: {text}the text of your plan. The app hands it {model}to the model.",
+        "en": "{asks}Your app asks the server: {method}resources slash read, {uri}with that URI. It names one file. {back}Back come the contents: {text}the text of your plan. The app hands it {model}to the model.",
         "te": "{asks}App server ని అడుగుతుంది: {method}resources slash read, {uri}ఆ URI తో. {back}Contents వస్తాయి: {text}మీ plan text. App దాన్ని {model}model కి ఇస్తుంది."
       }
     },
@@ -1505,7 +1505,7 @@
       },
       "narration": {
         "en": "But a file just {sits}sits there. The model {only}only reads {what}what it's handed. [curious] {who}So who decides {next}what happens to it next?",
-        "te": "File అక్కడే {sits}ఉంటుంది. Model {only}తనకి {what}ఇచ్చిందే చదువుతుంది. [curious] {who}మరి ఎవరు decide చేస్తారు, {next}దాంతో తర్వాత ఏం జరగాలో?"
+        "te": "File అక్కడే {sits}ఉంటుంది. Model {only}తనకి {what}ఇచ్చిందే చదువుతుంది. [curious] {who}ఎవరు decide చేస్తారు, {next}దాంతో తర్వాత ఏం జరగాలో?"
       }
     },
     {
@@ -2158,7 +2158,7 @@
       },
       "narration": {
         "en": "{app}Your app sends tools slash call: {name}send email, {to}to Ravi, {subject}subject Goa trip. [serious] {check}But first, it should check with you. {yes}You tap yes. Only then does it go out.",
-        "te": "{app}App పంపుతుంది tools slash call: {name}send email, {to}Ravi కి, {subject}subject Goa trip. [serious] {check}కానీ ముందు మిమ్మల్ని అడగాలి. {yes}మీరు yes నొక్కుతారు."
+        "te": "{app}App పంపుతుంది tools slash call: {name}send email, {to}Ravi కి, {subject}subject Goa trip. [serious] {check}ముందు మిమ్మల్ని అడగాలి. {yes}మీరు yes నొక్కుతారు."
       }
     },
     {
@@ -2635,7 +2635,7 @@
       },
       "narration": {
         "en": "[curious] {so}So how did your AI {read}read a Drive {file}file it never asked for?",
-        "te": "[curious] {so}మరి మీ AI, {read}అడగని Drive {file}file ని ఎలా చదివింది?"
+        "te": "[curious] {so}మీ AI, {read}అడగని Drive {file}file ని ఎలా చదివింది?"
       }
     },
     {
@@ -2941,8 +2941,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {next}Want to know? [pause] Watch the next video: reading a big file fast. [warmly] Subscribe to Doctor Punch so you don't miss it.",
-        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: పెద్ద file ని fast గా చదవడం. [warmly] miss కాకుండా Doctor Punch ని subscribe చేయండి."
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: reading a big file fast. [warmly] Subscribe to Akhil Reddy Danda so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: పెద్ద file, fast గా చదవడం. [warmly] Miss అవ్వకుండా Akhil Reddy Danda channel subscribe చేయండి."
       }
     }
   ],
@@ -2964,7 +2964,7 @@
         "how MCP works",
         "AI agents",
         "system design",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",
@@ -2989,7 +2989,7 @@
         "MCP server",
         "AI agents",
         "system design Telugu",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",

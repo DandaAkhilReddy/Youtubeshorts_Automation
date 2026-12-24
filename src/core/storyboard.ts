@@ -808,7 +808,7 @@ const photoLook = {
 };
 
 /**
- * A photo-real picture behind a scene of a 3-minute Short: it fills the whole frame, under the header and the cast,
+ * A photo-real picture behind a scene of a 3-minute Short: it fills the whole frame, under the header,
  * and the scene's picture is drawn over it as clean overlays. A scene without one is drawn on the board as before.
  */
 export const photoSchema = z.strictObject({src: photoFileSchema, ...photoLook});

@@ -1,13 +1,13 @@
 <#
 .SYNOPSIS
-Dr. Punch office: one command that says what is installed, installs what is missing after asking, and runs the setup
+Akhilreddydanda office: one command that says what is installed, installs what is missing after asking, and runs the setup
 scripts in office\windows.
 
 .DESCRIPTION
 Run it once in each of the two Windows accounts, from Command Prompt (office\OFFICE.md):
 
   your own account:    powershell -ExecutionPolicy Bypass -File office\setup-windows.ps1 -Role Owner
-  the office account:  the desktop shortcut "Dr Punch - set up the office" that the first run leaves there, or
+  the office account:  the desktop shortcut "Akhilreddydanda - set up the office" that the first run leaves there, or
                        powershell -ExecutionPolicy Bypass -File office\setup-windows.ps1 -Role Office
 
 It asks before anything that changes the PC, never reads, writes or shows a key, and is safe to run again: what is
@@ -77,15 +77,15 @@ $FfmpegZip = "ffmpeg-9.1-full_build"
 $FfmpegZipSha256 = "f9a83be8f97b8989a223a15e4af234accd0842bacf7c126af5a3aae759785e48"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$publicDir = Join-Path $env:PUBLIC "DrPunch"
+$publicDir = Join-Path $env:PUBLIC "Akhilreddydanda"
 $managedDir = Join-Path $env:ProgramFiles "ClaudeCode"
 # What the administrator window leaves for the office account: only administrators can change it.
-$sharedDir = Join-Path $env:ProgramFiles "DrPunch"
+$sharedDir = Join-Path $env:ProgramFiles "Akhilreddydanda"
 $sharedFfmpeg = Join-Path $sharedDir "ffmpeg\bin"
 $launcher = Join-Path $sharedDir "office-setup.cmd"
-$launcherName = "Dr Punch - set up the office"
-$officeFullName = "Dr. Punch office"
-$officeNote = "Dr. Punch office: standard, no keys"   # how setup knows the account again (48 characters at most)
+$launcherName = "Akhilreddydanda - set up the office"
+$officeFullName = "Akhilreddydanda office"
+$officeNote = "Akhilreddydanda office: standard, no keys"   # how setup knows the account again (48 characters at most)
 # A name Windows takes for a local account and that is safe on a command line.
 $officeNameRule = "^[A-Za-z][A-Za-z0-9_-]{0,19}$"
 $powershellExe = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
@@ -154,8 +154,8 @@ function Set-UserPathText([string]$Text) {
   try { $key.SetValue("Path", $Text, [Microsoft.Win32.RegistryValueKind]::ExpandString) }
   finally { $key.Close() }
   # Setting a user variable tells the programs that are open that the environment changed.
-  [Environment]::SetEnvironmentVariable("DRPUNCH_SETUP", "1", "User")
-  [Environment]::SetEnvironmentVariable("DRPUNCH_SETUP", $null, "User")
+  [Environment]::SetEnvironmentVariable("AKHILREDDYDANDA_SETUP", "1", "User")
+  [Environment]::SetEnvironmentVariable("AKHILREDDYDANDA_SETUP", $null, "User")
 }
 
 # Adds a folder to this account's PATH, for this window and for the ones opened later.
@@ -328,11 +328,12 @@ function Test-NoBypassPolicy { return (Test-ManagedRule '"disableBypassPermissio
 # The stronger rules (office\templates\managed-settings.locks.json): no claude.ai connectors, auto mode or cloud tasks.
 function Test-OfficeLocks { return (Test-ManagedRule '"disableClaudeAiConnectors"\s*:\s*true') }
 
-# The office account that setup made earlier (it carries a note), or the one with a given name. $null when none.
+# The office account that setup made earlier (it carries a note, whose first word is the office's name at that time), or
+# the one with a given name. $null when none.
 function Find-OfficeAccount([string]$Name) {
   try {
     if ($Name) { return (Get-LocalUser -Name $Name -ErrorAction SilentlyContinue) }
-    return (Get-LocalUser | Where-Object { $_.Description -eq $officeNote } | Select-Object -First 1)
+    return (Get-LocalUser | Where-Object { $_.Description -like "* office: standard, no keys" } | Select-Object -First 1)
   } catch {
     return $null
   }
@@ -345,14 +346,14 @@ function Get-LauncherText([string]$Url, [string]$Branch, [string]$Account) {
   if ($Account -match $officeNameRule) { $named = 'if /i not "%USERNAME%"=="{0}" goto notoffice' -f $Account }
   $lines = @(
     '@echo off',
-    'rem Dr. Punch office: sets up the office account. Written by office\setup-windows.ps1 in its administrator window.',
+    'rem Akhilreddydanda office: sets up the office account. Written by office\setup-windows.ps1 in its administrator window.',
     'rem Run it in the office account only: a standard account, not your own.',
     'setlocal',
-    'title Dr. Punch office setup',
-    'set "CHANNEL=%USERPROFILE%\DrPunch\channel"',
+    'title Akhilreddydanda office setup',
+    'set "CHANNEL=%USERPROFILE%\Akhilreddydanda\channel"',
     '%SystemRoot%\System32\whoami.exe /groups | %SystemRoot%\System32\find.exe "S-1-5-32-544" >nul',
     'if not errorlevel 1 goto notoffice',
-    'if exist "%USERPROFILE%\DrPunch\studio" goto notoffice',
+    'if exist "%USERPROFILE%\Akhilreddydanda\studio" goto notoffice',
     $named,
     'if exist "%CHANNEL%\office\setup-windows.ps1" goto setup',
     'rem A download that was cut off is thrown away. An empty folder too; one with something in it is not touched.',
@@ -861,7 +862,7 @@ function Set-ModuleGuard {
   if (-not (Ask "Put the guard file $guard there?")) { Write-Note "skipped"; return }
   if (Test-Path -LiteralPath $guard -PathType Container) { Remove-Item -LiteralPath $guard -Force }   # the empty folder
   if (-not (Test-Path -LiteralPath $guard)) {
-    $text = "Put here by the Dr. Punch office setup (office\setup-windows.ps1 in the channel's repository).`r`n" +
+    $text = "Put here by the Akhilreddydanda office setup (office\setup-windows.ps1 in the channel's repository).`r`n" +
       "It keeps other accounts on this PC from making a folder of this name, from which Node would load`r`n" +
       "packages into your programs. Only administrators can change or delete it.`r`n"
     [IO.File]::WriteAllText($guard, $text, [Text.Encoding]::ASCII)
@@ -919,12 +920,11 @@ function Get-OpenPathFolders {
   return $open
 }
 
-# The copies of the repository outside your user folder: the one setup runs from, and any under C:\DrPunch, so that one
-# made earlier is not forgotten once setup runs from the studio copy.
+# The copies of the repository outside your user folder: the one setup runs from, and any in a folder directly under C:\,
+# so that one made earlier is not forgotten once setup runs from the studio copy.
 function Get-SharedCopies {
   $copies = @($repoRoot.TrimEnd("\"))
-  $root = Join-Path "$env:SystemDrive\" "DrPunch"
-  foreach ($folder in @($root) + @(Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })) {
+  foreach ($folder in @(Get-DriveFolders | ForEach-Object { $_; Get-ChildItem -LiteralPath $_ -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName } })) {
     if ((Test-Path -LiteralPath (Join-Path $folder "content\lessons.json") -ErrorAction SilentlyContinue) -and ($copies -notcontains $folder)) { $copies += $folder }
   }
   return @($copies | Where-Object { -not (Test-InUserFolder $_) })
@@ -1014,7 +1014,7 @@ function Show-Next([string]$Url) {
   Write-Host "     Not listed there? Choose 'Other user' and type  .\$($account.Name)  (with the dot and the backslash), then its password."
   if (Test-Path -LiteralPath $launcher) {
     Write-Host "  2. There, double-click '$launcherName' on the desktop."
-    Write-Host "     (Or press Win+R and run:  `"%ProgramFiles%\DrPunch\office-setup.cmd`" )"
+    Write-Host "     (Or press Win+R and run:  `"%ProgramFiles%\Akhilreddydanda\office-setup.cmd`" )"
   } else {
     $shown = $Url
     Write-Host "  2. There, open Command Prompt and run these two lines:"
@@ -1022,8 +1022,8 @@ function Show-Next([string]$Url) {
       $shown = "CLONE-ADDRESS"
       Write-Host "     (with your repository's address, https://github.com/..., in place of CLONE-ADDRESS)"
     }
-    Write-Host "       git clone -c core.autocrlf=false -b $((Get-OfficeSettings).branch) $shown `"%USERPROFILE%\DrPunch\channel`""
-    Write-Host "       powershell -ExecutionPolicy Bypass -File `"%USERPROFILE%\DrPunch\channel\office\setup-windows.ps1`" -Role Office"
+    Write-Host "       git clone -c core.autocrlf=false -b $((Get-OfficeSettings).branch) $shown `"%USERPROFILE%\Akhilreddydanda\channel`""
+    Write-Host "       powershell -ExecutionPolicy Bypass -File `"%USERPROFILE%\Akhilreddydanda\channel\office\setup-windows.ps1`" -Role Office"
   }
   Write-Host "  3. Come back here (Win+L) when it says Done."
 }
@@ -1034,7 +1034,7 @@ function Invoke-Owner {
   Show-State $state
   if ((Test-Path -LiteralPath (Join-Path $OfficeRoot "studio\office\setup-windows.ps1")) -and -not (Test-Inside $repoRoot (Join-Path $OfficeRoot "studio"))) {
     Write-Note "You have a studio copy. From now on start setup from it, not from ${repoRoot}:"
-    Write-Note '  cd /d "%USERPROFILE%\DrPunch\studio"'
+    Write-Note '  cd /d "%USERPROFILE%\Akhilreddydanda\studio"'
   }
   # The office account must not reach a key: its own setup stops on these too.
   foreach ($file in Get-SharedEnvFiles) { Add-Todo "every account on this PC can read $file : delete it, or move that folder into your user folder" }
@@ -1131,7 +1131,7 @@ function Update-Channel {
   if (-not (Ask "GitHub has $behind newer change(s) of the channel. Take them into this copy first?")) { return $false }
   if (Test-Quiet { git -C $channel merge --no-edit "origin/$branch" }) { Write-Ok "taken"; return $true }
   [void](Test-Quiet { git -C $channel merge --abort })
-  Add-Todo "the newer changes do not merge into this copy as it is: ask Dr. Punch to run the sync (npm run office -- sync), then run setup again"
+  Add-Todo "the newer changes do not merge into this copy as it is: ask Akhilreddydanda to run the sync (npm run office -- sync), then run setup again"
   return $false
 }
 
@@ -1219,13 +1219,13 @@ function Invoke-Office {
       } else { Add-Todo "sign in before starting the office: claude auth login" }
     }
     # Claude Code asks a few things the first time it opens in an account. Answered here by you, they do not wait in
-    # Dr. Punch's window, where the app would type its first lines into them.
+    # Akhilreddydanda's window, where the app would type its first lines into them.
     $opened = Join-Path $OfficeRoot "claude-opened.txt"
     if (-not (Test-Path -LiteralPath $opened) -and (Test-Quiet { & $claude auth status })) {
       if ($CheckOnly) { Add-Todo "open Claude Code once in this account, to answer its first questions (setup offers it)" }
       else {
         Write-Note "Claude Code asks a few things the first time it opens in an account (its colours, a safety note, whether"
-        Write-Note "to trust the folder). Answer them now, so that they do not wait in Dr. Punch's window: Enter takes what"
+        Write-Note "to trust the folder). Answer them now, so that they do not wait in Akhilreddydanda's window: Enter takes what"
         Write-Note "it suggests. When it shows its empty input box, ask it nothing: type /exit and press Enter."
         if (Ask "Open Claude Code once now?") {
           # Without your claude.ai connectors, as the office's settings will have it once the office is seeded.

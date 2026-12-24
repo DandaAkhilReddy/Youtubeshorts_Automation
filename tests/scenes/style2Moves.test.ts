@@ -2,7 +2,7 @@
  * Style 2, the second round: a message stopped halfway and crossed out, things that land and stay a moment, notes that
  * stay, boxes that go as one or come out of another, stamps on from the first frame, arrows that do not share one head,
  * a camera that fades what it would cut, holds into a dissolve and steps back for what arrives, a code band that waits
- * for its line, and a change of picture that waits for the prescription to go.
+ * for its line, and a change of picture that waits for the summary to go.
  */
 import fs from 'node:fs';
 import React from 'react';
@@ -21,13 +21,13 @@ import {curveBetween, hopLengths, layoutDiagram} from '../../src/video/scenes/di
 import {DROP} from '../../src/video/scenes/diagram/moves';
 import {BLOCKED_HOLD, CARGO_HOLD, CARGO_STAGGER, EMERGE_FRAMES, computeDiagramState} from '../../src/video/scenes/diagram/state';
 import type {SceneRun} from '../../src/video/scenes/runs';
-import {waitingForPrescriptions} from '../../src/video/scenes/schedule';
+import {waitingForSummaries} from '../../src/video/scenes/schedule';
 import {DISSOLVE_FRAMES, sceneFade} from '../../src/video/scenes/transition';
 import {BOARD_TEMPO} from '../../src/video/templates/tempo';
 import type {NodeCardProps} from '../../src/video/kit/NodeCard';
-import {STAGE_WITH_CAST, applyTemplate} from '../../src/video/theme';
+import {STAGE_LOW_CAPTIONS, applyTemplate} from '../../src/video/theme';
 
-const STAGE = STAGE_WITH_CAST;
+const STAGE = STAGE_LOW_CAPTIONS;
 
 const clock = vi.hoisted(() => ({frame: 0}));
 /** The props of every card drawn since it was last cleared. */
@@ -248,7 +248,7 @@ describe('the code band of style 2', () => {
   });
 });
 
-describe('a picture under a prescription', () => {
+describe('a picture under a summary', () => {
   const runs: SceneRun[] = [
     {carried: false, continues: false, alike: {texts: [], rows: {}}, dissolveOut: true},
     {carried: false, continues: false, alike: {texts: [], rows: {}}, dissolveIn: true},
@@ -257,14 +257,14 @@ describe('a picture under a prescription', () => {
     {from: 0, durationInFrames: 300},
     {from: 300, durationInFrames: 200},
   ];
-  // A prescription written in the first scene, `rx.from` of the note, and on until `leave`.
-  const cases = (leave: number): CasePlan => ({notes: [{note: {kind: 'question', rx: {from: 150, lines: []}}, enter: 100, leave, rx: {}} as never], levels: [], origin: {x: 0, y: 0}, dims: []});
+  // A summary written in the first scene, `summary.from` of the note, and on until `leave`.
+  const cases = (leave: number): CasePlan => ({notes: [{note: {kind: 'question', summary: {from: 150, lines: []}}, enter: 100, leave, summary: {}} as never], levels: [], origin: {x: 0, y: 0}, dims: []});
 
   it('comes in as the paper goes, the picture before staying under it until then', () => {
-    const waiting = waitingForPrescriptions(runs, scenes, cases(322));
+    const waiting = waitingForSummaries(runs, scenes, cases(322));
     expect(waiting[1]!.wait).toBe(22);
     expect(waiting[0]!.holds).toBe(22);
-    expect(waitingForPrescriptions(runs, scenes, cases(296))).toEqual(runs);
+    expect(waitingForSummaries(runs, scenes, cases(296))).toEqual(runs);
     for (let f = 0; f <= 22 + DISSOLVE_FRAMES; f++) {
       const old = sceneFade(300 + f, 300, {isFirst: false, isLast: false, carried: false, continues: false, dissolveOut: true, holds: 22}, BOARD_TEMPO.change, BOARD_TEMPO.board);
       const next = sceneFade(f, 200, {isFirst: false, isLast: false, carried: false, continues: false, dissolveIn: true, wait: 22}, BOARD_TEMPO.change, BOARD_TEMPO.board);
@@ -273,8 +273,8 @@ describe('a picture under a prescription', () => {
     }
   });
 
-  it('does not hold a recap back for the prescription the recap itself writes, only the scene it leaves into', () => {
-    // The question asked back in the why scene grows into the recap's prescription, which stays on to the recap's end
+  it('does not hold a recap back for the summary the recap itself writes, only the scene it leaves into', () => {
+    // The question asked back in the why scene grows into the recap's summary, which stays on to the recap's end
     // and, its last line cued late, a moment into the next case.
     const why = {from: 300, durationInFrames: 300, visual: board([])};
     const recap = {from: 600, durationInFrames: 300, visual: board([])};
@@ -285,7 +285,7 @@ describe('a picture under a prescription', () => {
       from: why.from,
       to: recap.from + recap.durationInFrames,
       words: [{text: 'Why?', frame: why.from + 20}],
-      rx: {from: recap.from, lines: [{text: 'Cache the answer', frame: recap.from + 280}]},
+      summary: {from: recap.from, lines: [{text: 'Cache the answer', frame: recap.from + 280}]},
     };
     const plan = casePlan({scenes: [why, recap, next] as never, caseNotes: [note], brand: {}, durationInFrames: 1100, style: 2}, STAGE);
     const {leave} = plan.notes[0]!;
@@ -297,7 +297,7 @@ describe('a picture under a prescription', () => {
       {carried: false, continues: false, alike: {texts: [], rows: {}}, dissolveIn: true, dissolveOut: true},
       {carried: false, continues: false, alike: {texts: [], rows: {}}, dissolveIn: true},
     ];
-    const waiting = waitingForPrescriptions(chain, [why, recap, next], plan);
+    const waiting = waitingForSummaries(chain, [why, recap, next], plan);
     expect(waiting[0]!.holds).toBeUndefined();
     expect(waiting[1]!.wait).toBeUndefined();
     expect(waiting[1]!.holds).toBe(leave - next.from);

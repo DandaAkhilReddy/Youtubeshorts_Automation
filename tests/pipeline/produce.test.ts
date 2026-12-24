@@ -11,8 +11,7 @@ import {storyboardSchema} from '../../src/core/storyboard';
 import {estimateTiming, type VoiceTiming} from '../../src/core/timing';
 import {narrationFingerprint, previewTiming, type SavedTiming} from '../../src/pipeline/inspect';
 import {lintIssues} from '../../src/video/lint';
-import {castMismatch, unpublishableReason} from '../../src/pipeline/daily';
-import {castDrawnIn} from '../../src/core/format';
+import {unpublishableReason} from '../../src/pipeline/daily';
 import {languageFingerprint} from '../../src/pipeline/madeFrom';
 import {outputPaths} from '../../src/pipeline/paths';
 import {loadStoryboard, produceShort, sha256File, type ProduceReport} from '../../src/pipeline/produce';
@@ -290,42 +289,8 @@ describe('burned-in captions', () => {
     await produce('cached');
     expect(unpublishableReason(TOPIC, 'hi', template, false)).toBeNull();
     expect(unpublishableReason(TOPIC, 'hi', template, true)).toMatch(/has no burned-in captions, and the channel burns them in now/);
-    // "cast" burns them in only where the cast is drawn: a 59-second Short has none, with or without a cast.
-    expect(unpublishableReason(TOPIC, 'hi', template, 'cast')).toBeNull();
-    expect(unpublishableReason(TOPIC, 'hi', template, 'cast', {design: 'photo'})).toBeNull();
-  });
-});
-
-describe('the cast', () => {
-  it('is recorded in the report, and upload refuses a video whose cast is not the one its format draws for the channel now', async () => {
-    project.config.brand.cast = {design: 'storybook'};
-    project.writeConfig(project.config);
-    await produce('cached');
-    const {report: reportFile} = outputPaths(TOPIC, 'hi');
-    // A 59-second Short never draws the cast, whatever the channel has.
-    expect((JSON.parse(fs.readFileSync(reportFile, 'utf8')) as ProduceReport).cast).toBeNull();
-    const {template, burnCaptions} = project.config.brand;
-    expect(unpublishableReason(TOPIC, 'hi', template, burnCaptions, {design: 'storybook'})).toBeNull();
-    expect(unpublishableReason(TOPIC, 'hi', template, burnCaptions, null)).toBeNull();
-
-    // A record that says it drew the cast is not this 59-second video, whichever cast the channel has.
-    const report = JSON.parse(fs.readFileSync(reportFile, 'utf8')) as ProduceReport;
-    fs.writeFileSync(reportFile, JSON.stringify({...report, cast: 'storybook'}));
-    expect(unpublishableReason(TOPIC, 'hi', template, burnCaptions, null)).toMatch(/drawn with the cast in the "storybook" design, and the channel draws no cast in it now \(brand\.cast\)/);
-    expect(unpublishableReason(TOPIC, 'hi', template, burnCaptions, {design: 'storybook'})).toMatch(/drawn with the cast in the "storybook" design, and the channel draws no cast in it now/);
-    // Not asked about the cast, it is not checked, as before there was one.
-    expect(unpublishableReason(TOPIC, 'hi', template, burnCaptions)).toBeNull();
-  });
-
-  it('is held to the design the format draws for the channel, both ways', () => {
-    // A format that draws it: the 3-minute Short. Upload does not take one yet, so the words are asked directly.
-    expect(castDrawnIn({cast: {design: 'storybook'}}, 'short3')).toBe('storybook');
-    expect(castDrawnIn({}, 'short3')).toBeNull();
-    expect(castDrawnIn({cast: {design: 'storybook'}}, 'short59')).toBeNull();
-    expect(castDrawnIn({cast: {design: 'storybook'}}, undefined)).toBeNull();
-    expect(castMismatch(null, 'storybook')).toMatch(/drawn without the cast, and the channel draws it in the "storybook" design now \(brand\.cast\)/);
-    expect(castMismatch('storybook', null)).toMatch(/drawn with the cast in the "storybook" design, and the channel draws no cast in it now/);
-    expect(castMismatch('placeholder', 'storybook')).toMatch(/draws the cast in the "placeholder" design and the channel now uses "storybook"/);
+    // "low" burns them in only in the formats that write them low on the frame: a 59-second Short has none.
+    expect(unpublishableReason(TOPIC, 'hi', template, 'low')).toBeNull();
   });
 });
 

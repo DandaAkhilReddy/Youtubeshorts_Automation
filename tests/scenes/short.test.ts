@@ -33,7 +33,7 @@ vi.mock('remotion', async (importOriginal) => {
     const frame = useCurrentFrame() - from;
     return frame < 0 || frame >= durationInFrames ? null : createElement(Frame.Provider, {value: frame}, children);
   };
-  // The channel's cast is drawn from pictures with <Img>, which waits in a composition: here a plain <img>.
+  // A photo is drawn with <Img>, which waits in a composition: here a plain <img>.
   const Img = (props: Record<string, unknown>) => createElement('img', props);
   return {...remotion, useCurrentFrame, Sequence, Img};
 });
@@ -101,9 +101,10 @@ describe('the video, as Short draws it', () => {
     // the header. The mark it is drawn with is now a neutral one of the same length, which made it 379e0e9896e36cae.
     // The Sketch look's fills (filled bodies, dark outlines, numbered step badges, group tabs, solid ticks) make it
     // this; with `fills: null` in src/video/templates/sketch.ts it hashes to 379e0e9896e36cae again.
-    const FINGERPRINT = '894691e5f431f912';
+    // The mark is the channel's name since 24 December 2026; with the neutral one it hashes to 894691e5f431f912 again.
+    const FINGERPRINT = '47389b53a59097af';
     const storyboard = validateStoryboard(CARRIED).storyboard!;
-    const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: {...DEFAULT_BRAND, template: 'sketch', watermark: 'punchdoctor.ai'}, episode: 1});
+    const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: {...DEFAULT_BRAND, template: 'sketch', watermark: 'Akhilreddydanda'}, episode: 1});
     const frames = [0, 30, 75, 200, 420, props.voiceEndFrame + 40, 1769];
     const draw = (shown: typeof props): string =>
       frames
@@ -133,7 +134,7 @@ describe('the video, as Short draws it', () => {
 });
 
 describe("the channel's marks, as config/channel.json has them", () => {
-  it("are one, the watermark, written at the top of every frame of a 3-minute Short, nothing at the foot, and the doctor's signature on the prescription", () => {
+  it("are one, the watermark, written at the top of every frame of a 3-minute Short, nothing at the foot, and the channel's signature on the summary", () => {
     const brand = brandFor(loadConfig(), 'en');
     expect(brand.watermark).toBeTruthy();
     expect(brand.footer).toBeNull();
@@ -148,8 +149,8 @@ describe("the channel's marks, as config/channel.json has them", () => {
       const html = renderToStaticMarkup(React.createElement(Short, props));
       expect(html.split(mark).length - 1, `at ${frame}`).toBe(1);
     }
-    // The doctor signs the prescription of the recap with the name the settings give (brand.signature, or else the
-    // spoken name): once, there, beside the mark at the top, which is the same name.
+    // The summary of the recap is signed with the name the settings give (brand.signature, or else the spoken
+    // name): once, there, beside the mark at the top, which is the same name.
     const recap = props.scenes[storyboard.scenes.findIndex((scene) => scene.role === 'recap')]!;
     clock.frame = recap.from + recap.durationInFrames - 1;
     const signed = renderToStaticMarkup(React.createElement(Short, props));

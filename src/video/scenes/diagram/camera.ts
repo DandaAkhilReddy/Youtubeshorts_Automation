@@ -1,12 +1,12 @@
 /**
  * The camera of a diagram's board (style 2): a `zoom` step pushes in on the things it names and holds there until the
  * next one, and `shake` on a `fail`, a `stamp`, a `send` or a `snap` jolts the picture. Only the picture moves: the notes in the
- * strip under the stage, big words, the captions, the header and the cast stay where they are. A zoom takes into its
+ * strip under the stage, big words, the captions and the header stay where they are. A zoom takes into its
  * framing what is said or noted by a box it shows while it holds, so that no bubble is cut, and the stamps of the boxes
  * it names, a padlock of style 2 reaching well past its box.
  *
  * Pure: the view at a frame is a function of the visual, its layout, the stage, the scene's bounds and the frame.
- * The scene draws it (DiagramScene), Dr. Punch looks through it (scenes/board.ts) and the lint checks it (lint.ts).
+ * The scene draws it (DiagramScene) and the lint checks it (lint.ts).
  */
 import {FPS} from '../../../core/constants';
 import type {ResolvedDiagram} from '../../../core/resolve';
@@ -37,7 +37,7 @@ export const SHOWN = 0.75;
 /** What stands by a box is framed with a zoom that is held at least this long while it is up, in frames. */
 export const SAID_HELD = FPS / 2;
 /** A view this close to 1 is the whole picture. */
-const WHOLE = 1.001;
+export const WHOLE = 1.001;
 
 /** What the scene a camera is in asks of it, in the frames of the visual it draws. */
 export type CameraBounds = {
@@ -127,7 +127,7 @@ export function focusOf(ids: readonly string[], layout: Pick<DiagramLayout, 'box
 /** How large what `focus` holds can be drawn with `CAMERA.pad` round it in `window`. */
 export const fitScale = (focus: Rect, window: Rect): number => Math.min(window.width / (focus.width + 2 * CAMERA.pad), window.height / (focus.height + 2 * CAMERA.pad));
 
-const clampTo = (value: number, low: number, high: number): number => (high < low ? (low + high) / 2 : Math.min(high, Math.max(low, value)));
+export const clampTo = (value: number, low: number, high: number): number => (high < low ? (low + high) / 2 : Math.min(high, Math.max(low, value)));
 
 /**
  * The framing of a zoom: what it names (and what is `beside` it) centred, as large as fits with its room round it (at
@@ -375,7 +375,7 @@ function softOf(window: Rect, scale: number, y: number): Shot['soft'] {
   return {top: clampTo(window.y * (1 - scale) - y, 0, SOFT_EDGE), bottom: clampTo(y + scale * foot - foot, 0, SOFT_EDGE)};
 }
 
-/** The picture at a frame. `still` leaves the shakes out: the cast looks at where things are, not at their jolts. */
+/** The picture at a frame. `still` leaves the shakes out: the checks look at where things are, not at their jolts. */
 export function cameraAt(plan: CameraPlan, frame: number, still = false): Shot {
   const {scale, cx, cy} = framingAt(plan, frame);
   const {window} = plan;
@@ -398,25 +398,4 @@ export function shownShare(plan: Pick<CameraPlan, 'window'>, shot: Pick<Shot, 's
   const width = Math.max(0, Math.min(seen.cx + seen.w / 2, window.x + window.width) - Math.max(seen.cx - seen.w / 2, window.x));
   const height = Math.max(0, Math.min(seen.cy + seen.h / 2, window.y + window.height) - Math.max(seen.cy - seen.h / 2, window.y));
   return (width * height) / (seen.w * seen.h);
-}
-
-/**
- * A box of the picture where a zoomed shot draws it, held inside the camera's window, so that whoever looks at what is
- * out of view looks towards it. At its size the picture has its boxes where they are.
- */
-export function heldBox(plan: Pick<CameraPlan, 'window'>, shot: Pick<Shot, 'scale' | 'x' | 'y'>, box: Box): Box {
-  if (shot.scale <= WHOLE) return box;
-  const seen = seenBox(shot, box);
-  const {window} = plan;
-  const w = Math.min(seen.w, window.width);
-  const h = Math.min(seen.h, window.height);
-  return {cx: clampTo(seen.cx, window.x + w / 2, window.x + window.width - w / 2), cy: clampTo(seen.cy, window.y + h / 2, window.y + window.height - h / 2), w, h};
-}
-
-/** A point of the picture where a zoomed shot draws it, held inside the camera's window. */
-export function heldPoint(plan: Pick<CameraPlan, 'window'>, shot: Pick<Shot, 'scale' | 'x' | 'y'>, point: Point): Point {
-  if (shot.scale <= WHOLE) return point;
-  const seen = seenPoint(shot, point);
-  const {window} = plan;
-  return {x: clampTo(seen.x, window.x, window.x + window.width), y: clampTo(seen.y, window.y, window.y + window.height)};
 }

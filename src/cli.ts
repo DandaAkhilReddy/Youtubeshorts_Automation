@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {Command, InvalidArgumentError} from 'commander';
 import {ensureProxyAwareNode} from './bootstrap';
-import {CAST_DESIGN_IDS, TEMPLATE_IDS, type CastDesignId, type TemplateId} from './core/brand';
+import {TEMPLATE_IDS, type TemplateId} from './core/brand';
 import {FORMAT_IDS, VIDEO_FORMAT_IDS, isFormatId, isVideoFormatId, type FormatId, type VideoFormatId} from './core/format';
 import {LANGUAGES, isLanguage, type Language} from './core/languages';
 
@@ -28,13 +28,6 @@ const parseTemplate = (value: string): TemplateId => {
   return found;
 };
 const parseTemplates = (value: string): TemplateId[] => value.split(',').map((part) => parseTemplate(part.trim()));
-const parseCast = (value: string): CastDesignId => {
-  const found = CAST_DESIGN_IDS.find((id) => id === value);
-  if (!found) throw new InvalidArgumentError(`Unknown cast design "${value}". Use one of: ${CAST_DESIGN_IDS.join(', ')}`);
-  return found;
-};
-/** What --cast says wherever a command takes it. */
-const CAST_HELP = `draw the channel's cast in this design, whatever the channel says: ${CAST_DESIGN_IDS.join(', ')}. A 3-minute Short only (--format short3); with --captions, they are written on a band the cast stands behind; the frames go to templates/<template>-cast-<design>/`;
 const parseFormat = (value: string): FormatId => {
   if (!isFormatId(value)) throw new InvalidArgumentError(`Unknown format "${value}". Use one of: ${FORMAT_IDS.join(', ')}`);
   return value;
@@ -138,10 +131,9 @@ program
   .option('-f, --frames <list>', 'comma-separated frame numbers (default: the middle of each scene)', parseFrames)
   .option('-t, --template <name>', `draw them in this template instead of the channel's: ${TEMPLATE_IDS.join(', ')}`, parseTemplate)
   .option('--captions', 'draw them with burned-in captions, whatever the channel says')
-  .option('--cast <design>', CAST_HELP, parseCast)
   .option('--format <format>', FORMAT_HELP, parseFormat, 'short59')
   .option('--sheet', 'draw contact sheets instead: the frames tiled 4 by 3 to a picture, each with its scene, its cue and its frame number, in out/<topic>/<lang>/sheets. Without --frames, one frame 12 frames after every cue')
-  .action(async (topic: string, options: {language: Language; frames?: number[]; template?: TemplateId; captions?: boolean; cast?: CastDesignId; format: FormatId; sheet?: boolean}) => {
+  .action(async (topic: string, options: {language: Language; frames?: number[]; template?: TemplateId; captions?: boolean; format: FormatId; sheet?: boolean}) => {
     const {loadConfig} = await import('./pipeline/config');
     const {stills} = await import('./pipeline/stills');
     const {renderSheets, renderStills} = await import('./render/render');
@@ -161,11 +153,8 @@ program
   .option('--cached', 'reuse the voice take already recorded for this narration and fail if there is none: free, for re-rendering')
   .option('--concurrency <n>', 'frames rendered in parallel', parseConcurrency)
   .option('--format <format>', `${FORMAT_HELP}. A 3-minute Short is as long as its narration (150 to 179 s) and lands in out/<topic>/<lang>/short3/`, parseFormat, 'short59')
-  .option('--cast <design>', `${CAST_HELP}. A sample, made with --silent or --cached only, which is never uploaded`, parseCast)
-  .action(async (topic: string, options: {language: Language[]; silent?: boolean; cached?: boolean; concurrency?: number; format: FormatId; cast?: CastDesignId}) => {
+  .action(async (topic: string, options: {language: Language[]; silent?: boolean; cached?: boolean; concurrency?: number; format: FormatId}) => {
     if (options.silent && options.cached) throw new Error('Use either --silent or --cached, not both');
-    // A sample never pays for a voice: the cast is seen with the recorded take or without a voice.
-    if (options.cast !== undefined && !options.silent && !options.cached) throw new Error('A sample with the cast never pays for a voice-over: add --silent, or --cached to use the recorded take.');
     const {loadConfig} = await import('./pipeline/config');
     const {produceShort} = await import('./pipeline/produce');
     const {episodeOf} = await import('./pipeline/topics');
@@ -192,8 +181,6 @@ program
           voice,
           // Named only when it is not the 59-second Short, which is made as it always was.
           ...(options.format !== 'short59' ? {format: options.format} : {}),
-          // The cast is a sample in the channel's own template.
-          ...(options.cast !== undefined ? {sample: config.brand.template, cast: options.cast} : {}),
           concurrency: options.concurrency ?? null,
           onStage: (stage) => console.log(`[${language}] ${stage}`),
           onRenderProgress: (fraction) => {

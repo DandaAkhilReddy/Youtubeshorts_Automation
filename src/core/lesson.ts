@@ -42,14 +42,14 @@ export const CHAPTER_TAIL_S = 0.8;
 /** How long the lesson ends calm for YouTube's end screen, in frames (`endScreenSeconds` of the format). */
 export const END_SCREEN_FRAMES = Math.round((LESSON.endScreenSeconds ?? 0) * FPS);
 
-/** How long after the last word of the lesson its end screen starts, in seconds: Dr. Punch finishes his line first. */
+/** How long after the last word of the lesson its end screen starts, in seconds: the line is finished first. */
 export const END_SCREEN_AFTER_VOICE_S = 0.5;
 
 /**
  * The frame of the last chapter (from its first) from which the lesson's end screen starts: the first whole frame at
  * or after `END_SCREEN_AFTER_VOICE_S` past its last word, the outro's last. The end screen is never over anything that
- * is said: the chapter holds its last picture (and the bed plays on) for `END_SCREEN_FRAMES` after it, so the cast is
- * on screen for every word, and the picture held for YouTube's end screen is all after the voice.
+ * is said: the chapter holds its last picture (and the bed plays on) for `END_SCREEN_FRAMES` after it, so
+ * every word is said before it, and the picture held for YouTube's end screen is all after the voice.
  */
 export const endScreenFrom = (timing: VoiceTiming): number => Math.ceil((timing.scenes[timing.scenes.length - 1]!.end + END_SCREEN_AFTER_VOICE_S) * FPS - 1e-6);
 

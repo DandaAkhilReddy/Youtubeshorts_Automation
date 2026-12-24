@@ -13,7 +13,7 @@
   "orchestratorMaySpawn": false,
   "orchestratorMayAddLasting": false,
   "maxTempsPerAgent": 0,
-  "ticketPrefix": "DRP",
+  "ticketPrefix": "ARD",
   "telemetryEnabled": false,
   "autoUpdate": false,
   "semanticMemory": false,

@@ -1,5 +1,5 @@
 /**
- * The Dr. Punch office (office/): the daily channel run by a team of Claude Code agents in Munder Difflin on the
+ * The Akhilreddydanda office (office/): the daily channel run by a team of Claude Code agents in Munder Difflin on the
  * owner's Windows computer, and the one paid step, Record day, that the owner runs. This module holds what the office
  * code shares: office/office.json, the series calendar, the recorder switch and the folders the two Windows accounts
  * pass files through. Node only: nothing here reaches the browser bundle, and nothing here talks to a paid service.
@@ -30,17 +30,17 @@ const missionSchema = z.strictObject({
 });
 
 /**
- * The office's boss: Munder Difflin's orchestrator, whose id is always `god`. He is Dr. Punch, the channel's own host:
- * the owner gives the orders and he runs the office. His name and face are kept here and nowhere else in the seeds;
+ * The office's boss: Munder Difflin's orchestrator, whose id is always `god`. It is named after the channel,
+ * and is an agent, not the owner: the owner gives the orders and it runs the office. Its name and face are kept here and nowhere else in the seeds;
  * `seed` writes them into the office's hive/registry.json, where the app reads them at every start (src/office/seed.ts).
  */
 const bossSchema = z.strictObject({
   about: z.string().optional(),
-  /** His name on the app's screens. The app also types it into his terminal after `/remote-control`: plain characters only. */
+  /** Its name on the app's screens. The app also types it into its terminal after `/remote-control`: plain characters only. */
   name: z.string().regex(/^[A-Za-z][A-Za-z0-9. -]{0,30}[A-Za-z0-9.]$/),
   /**
-   * His face: a member of the app's cast by name, such as `drpunch`, the one office/patches/drpunch-avatar.patch adds. The
-   * app takes no preset and no custom avatar for its boss: it would skip one and draw its own boss face.
+   * Its face: a member of the app's cast by name. The app draws its boss with its own boss face, `michael`, whatever this
+   * says, and takes no preset and no custom avatar for it.
    */
   character: z.string().regex(/^[a-z][a-z0-9]*$/),
 });
@@ -134,12 +134,12 @@ export const clearLockHint = (): string => `If no window is recording (one was c
 /* ------------------------------------------------------------- shared folders */
 
 /**
- * The folder both Windows accounts use: %PUBLIC%\DrPunch. The office writes outbox\day-NN, the owner's Record day writes
+ * The folder both Windows accounts use: %PUBLIC%\Akhilreddydanda. The office writes outbox\day-NN, the owner's Record day writes
  * inbox\day-NN. Data only: Record day never runs anything from it.
  */
 export function defaultPublicDir(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string {
-  if (env.PUBLIC) return path.join(env.PUBLIC, 'DrPunch');
-  return platform === 'win32' ? 'C:\\Users\\Public\\DrPunch' : path.join(os.homedir(), 'DrPunch', 'public');
+  if (env.PUBLIC) return path.join(env.PUBLIC, 'Akhilreddydanda');
+  return platform === 'win32' ? 'C:\\Users\\Public\\Akhilreddydanda' : path.join(os.homedir(), 'Akhilreddydanda', 'public');
 }
 
 export const dayFolderName = (dayNumber: number): string => `day-${String(dayNumber).padStart(2, '0')}`;

@@ -737,7 +737,7 @@ const DEVANAGARI = [
 /**
  * The strongest Telugu swear words. "దెంగ" followed by a virama is left alone,
  * which keeps "దెంగ్యూ" (dengue) out; "మడ్డ" and "గుద్ద" are whole words, which
- * keeps "మడ్డి" (sediment) and "గుద్దు" (punch) out, and "గుద్ద" counts with "లో"
+ * keeps "మడ్డి" (sediment) and "గుద్దు" (hit) out, and "గుద్ద" counts with "లో"
  * after it too ("గుద్దలో"). "పూకు", with its long vowel, counts with anything in
  * front of it ("ఎర్రిపూకు"); the everyday "-పుకు" of "తప్పుకు" has a short one.
  * "నీయమ్మ" and "నీయబ్బ" count written as two words too ("నీ యమ్మ"), but not

@@ -5,7 +5,7 @@ description: How the Writer and the Designer prepare the kit for the owner's own
 
 # The owner's Sunday video
 
-Every Sunday the owner records one video on camera, in one language. It is the only video on the channels with a real face and a real voice, and the strongest sign to viewers and to YouTube that a person stands behind Dr. Punch. The weekly plan leaves that language's Sunday slot free, and the pipeline does not make a video for it. The studio prepares a kit by Wednesday evening, so the owner has the rest of the week to prepare. Whether and what to record is always the owner's choice.
+Every Sunday the owner records one video on camera, in one language. It is the only video on the channels with a real face and a real voice, and the strongest sign to viewers and to YouTube that a person stands behind Akhilreddydanda. The weekly plan leaves that language's Sunday slot free, and the pipeline does not make a video for it. The studio prepares a kit by Wednesday evening, so the owner has the rest of the week to prepare. Whether and what to record is always the owner's choice.
 
 ## 1. Find the topic
 

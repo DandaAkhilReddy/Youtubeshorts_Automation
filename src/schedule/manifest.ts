@@ -81,11 +81,6 @@ export const slotSchema = z.strictObject({
   template: z.string().nullable(),
   /** Made with the narration burned in as captions (`brand.burnCaptions`). A record that does not say was made without them. */
   burnCaptions: z.boolean().default(false),
-  /**
-   * The design the channel's cast was drawn in (`castDrawnIn` in src/core/format.ts), or null for a video without it.
-   * A record that does not say was made before there was a cast, so it has none.
-   */
-  cast: z.string().nullable().default(null),
   /** Made with a voice-over. A video without one is a preview and is never uploaded; a record that does not say counts as without. */
   narrated: z.boolean().default(false),
   /**

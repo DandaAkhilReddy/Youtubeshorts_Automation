@@ -119,8 +119,8 @@ const Tick: React.FC<{box: Box; shown: number; seed: number; boil: number}> = ({
  * question written on it in marker word by word as the voice says it, its key words in the blue marker. A question
  * written whole is on the note from the start, and a highlighter is pulled under each word as the voice says it. The
  * next case's note has "NEXT CASE" stamped
- * on it in red, circled. At the recap the note grows down into a prescription: a marker rule under the question, a
- * blue "Rx", a line for each of the recap's notes with a green tick before it, the doctor's signature in blue marker
+ * on it in red, circled. At the recap the note grows down into a summary: a marker rule under the question,
+ * a line for each of the recap's notes with a green tick before it, the channel's signature in blue marker
  * with a flourish under it, and a green tick after the question. It lands from just above and leaves by lifting off.
  */
 export const SketchCaseNote: React.FC<CaseNoteProps> = ({layout, state, seed}) => {
@@ -130,11 +130,11 @@ export const SketchCaseNote: React.FC<CaseNoteProps> = ({layout, state, seed}) =
   if (place.opacity <= 0.001) return null;
   const {paper} = place;
   const ink = theme.paper.ink;
-  const {question, stamp, rx} = layout;
+  const {question, stamp, summary} = layout;
   const words = question.lines.flatMap((line) => line.words.map((word) => ({...word, cy: line.cy})));
   const stampLoop = stamp ? insideLoop(stamp.box.w, stamp.box.h, {seed: seed + 5, boil, width: 2.6, bow: 0.8, jitter: 0.4, radius: 10, overshoot: 22, close: 0.8}) : null;
-  const rule = rx ? handCurve(makeCurve({x: rx.rule.x0, y: rx.rule.y}, {x: (2 * rx.rule.x0 + rx.rule.x1) / 3, y: rx.rule.y + 1.5}, {x: (rx.rule.x0 + 2 * rx.rule.x1) / 3, y: rx.rule.y - 1.5}, {x: rx.rule.x1, y: rx.rule.y}), {seed: seed + 7, boil, bow: 2, jitter: 0.6}) : null;
-  const sign = rx?.signature ?? null;
+  const rule = summary ? handCurve(makeCurve({x: summary.rule.x0, y: summary.rule.y}, {x: (2 * summary.rule.x0 + summary.rule.x1) / 3, y: summary.rule.y + 1.5}, {x: (summary.rule.x0 + 2 * summary.rule.x1) / 3, y: summary.rule.y - 1.5}, {x: summary.rule.x1, y: summary.rule.y}), {seed: seed + 7, boil, bow: 2, jitter: 0.6}) : null;
+  const sign = summary?.signature ?? null;
   const flourish = sign
     ? handCurve(
         makeCurve(
@@ -179,14 +179,13 @@ export const SketchCaseNote: React.FC<CaseNoteProps> = ({layout, state, seed}) =
           <Writing key={word.index} text={word.text} x={word.x} cy={word.cy} width={word.width} size={question.size} shown={state.words[word.index] ?? 0} color={word.key ? theme.paper.mark : ink} />
         ))}
         {question.tick ? <Tick box={question.tick} shown={state.tick} seed={seed + 17} boil={boil} /> : null}
-        {rx && rule && state.grown > 0.001 ? (
+        {summary && rule && state.grown > 0.001 ? (
           <g>
             {state.rule > 0.001 ? <path d={rule.d} fill="none" stroke={ink} strokeOpacity={0.55} strokeWidth={2.5} strokeLinecap="round" {...drawn(rule, state.rule)} /> : null}
-            <Writing text="Rx" x={rx.mark.box.cx - rx.mark.box.w / 2} cy={rx.mark.box.cy} width={rx.mark.box.w} size={rx.mark.size} shown={state.mark} color={theme.paper.mark} />
-            {rx.lines.map((line, index) => (
+            {summary.lines.map((line, index) => (
               <g key={index}>
                 <Tick box={line.tick} shown={state.lines[index]?.tick ?? 0} seed={seed + 23 + index} boil={boil} />
-                <Writing text={line.text} x={line.x} cy={line.cy} width={line.width} size={rx.size} shown={state.lines[index]?.text ?? 0} color={line.color ? COLOR_HEX[line.color] : ink} />
+                <Writing text={line.text} x={line.x} cy={line.cy} width={line.width} size={summary.size} shown={state.lines[index]?.text ?? 0} color={line.color ? COLOR_HEX[line.color] : ink} />
               </g>
             ))}
             {sign ? <Writing text={sign.text} x={sign.box.cx - sign.box.w / 2} cy={sign.box.cy - 0.06 * sign.size} width={sign.box.w} size={sign.size} shown={clamp01(state.signature / 0.8)} color={theme.paper.mark} slant={-10} /> : null}

@@ -26,7 +26,7 @@ import {openStorage, signInAge} from '../storage/index';
 import {StorageError, type Storage} from '../storage/types';
 import {PersonaError, castPersona, storyboardNarrator} from '../tts/persona';
 import type {YoutubeCredentials} from '../youtube/credentials';
-import {channelBurnsCaptions, slotCast, type Config} from './config';
+import {channelBurnsCaptions, type Config} from './config';
 import {ensureStoryboard, produceWithFit, type MakeOptions, type Writer} from './daily';
 import {currentStoryboard, matchesStoryboard, type StoryboardVersion} from './madeFrom';
 import {outputPaths, storyboardPath} from './paths';
@@ -112,7 +112,6 @@ export function sidecar(slot: Slot, manifest: Manifest, config: Config): string 
       storyboardSha256: slot.storyboardSha256,
       template: slot.template,
       burnCaptions: slot.burnCaptions,
-      cast: slot.cast,
       producedAt: slot.producedAt,
       howToApprove: 'Move the .mp4 to the Approved folder to have it posted at publishAt, or to Skipped to never post it. Its .srt and .json follow it.',
     },
@@ -133,11 +132,10 @@ function toMake(slot: Slot, storyboard: StoryboardVersion | null, config: Config
   if (reservationFor(config.schedule, slot.date, slot.index, slot.language)) return null;
   if (Date.parse(slot.publishAt) - config.schedule.minLeadMinutes * 60_000 <= now.getTime()) return null;
   if (slot.status === 'planned' || slot.status === 'failed') return 'new';
-  // Made already: again only when its storyboard or the channel's look (its template, burned-in captions or cast) changed since, or it has no voice, because the publish job would refuse it.
+  // Made already: again only when its storyboard or the channel's look (its template or burned-in captions) changed since, or it has no voice, because the publish job would refuse it.
   if (storyboardChanged(slot, storyboard)) return 'remade';
   if (slot.template !== null && slot.template !== config.brand.template) return 'remade';
   if (slot.burnCaptions !== channelBurnsCaptions(config)) return 'remade';
-  if (slot.cast !== slotCast(config)) return 'remade';
   if (!slot.narrated && voice === 'tts') return 'remade';
   return null;
 }
@@ -147,7 +145,6 @@ function remadeBecause(slot: Slot, storyboard: StoryboardVersion | null, config:
   if (storyboardChanged(slot, storyboard)) return 'its storyboard changed since';
   if (slot.template !== null && slot.template !== config.brand.template) return "the channel's look changed since";
   if (slot.burnCaptions !== channelBurnsCaptions(config)) return channelBurnsCaptions(config) ? 'the channel burns captions in since' : 'the channel stopped burning captions in since';
-  if (slot.cast !== slotCast(config)) return "the channel's cast changed since";
   return 'it was made without a voice-over';
 }
 
@@ -503,8 +500,6 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
             template: report.template ?? config.brand.template,
             // A report that does not say was written before captions could be burned in, so it has none.
             burnCaptions: report.burnCaptions ?? false,
-            // A report that does not say was written before there was a cast, so it has none.
-            cast: report.cast ?? null,
             // From the run's own result, which the compiler checks, rather than from report.json.
             narrated: produced.narration !== null && produced.narration !== undefined,
             // A clone of a real person's voice: the publisher uploads it with YouTube's synthetic content label.

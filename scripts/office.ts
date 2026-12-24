@@ -1,5 +1,5 @@
 /**
- * The Dr. Punch office's command line (office/README.md).
+ * The Akhilreddydanda office's command line (office/README.md).
  *
  *   npm run office -- next                 where the series stands (free, changes nothing)
  *   npm run office -- sync                 office clone: merge the branch into the office's local branch
@@ -42,13 +42,13 @@ async function confirm(question: string): Promise<string> {
   }
 }
 
-const program = new Command('office').description('The Dr. Punch office (office/README.md)');
+const program = new Command('office').description('The Akhilreddydanda office (office/README.md)');
 
 program
   .command('next')
   .description('Show the next day to make, its storyboards and takes, the recorder switch, the handoff and what was recorded')
   .option('--day <n>', 'a given day instead', day)
-  .option('--public <dir>', 'the shared folder (default %PUBLIC%\\DrPunch)')
+  .option('--public <dir>', 'the shared folder (default %PUBLIC%\\Akhilreddydanda)')
   .option('--json', 'as JSON')
   .action(async (options: {day?: number; public?: string; json?: boolean}) => {
     const {officeStatus, formatStatus} = await import('../src/office/next');
@@ -72,7 +72,7 @@ program
   .command('handoff')
   .description('Office clone: check the day and put it in the shared outbox for the owner and Record day. Records nothing')
   .requiredOption('--day <n>', 'day of content/lessons.json', day)
-  .option('--public <dir>', 'the shared folder (default %PUBLIC%\\DrPunch)')
+  .option('--public <dir>', 'the shared folder (default %PUBLIC%\\Akhilreddydanda)')
   .option('--no-commit', 'do not commit the handed-off files on the office branch')
   .action(async (options: {day: number; public?: string; commit: boolean}) => {
     const {handOff} = await import('../src/office/handoff');
@@ -105,7 +105,7 @@ program
   .description("Owner: copy the day's previews out of the outbox into a folder of your own, checked against the handoff")
   .requiredOption('--day <n>', 'day of content/lessons.json', day)
   .requiredOption('--into <dir>', 'a folder of your own for the copies')
-  .option('--public <dir>', 'the shared folder (default %PUBLIC%\\DrPunch)')
+  .option('--public <dir>', 'the shared folder (default %PUBLIC%\\Akhilreddydanda)')
   .action(async (options: {day: number; into: string; public?: string}) => {
     const {copyPreviews} = await import('../src/office/outbox');
     const {defaultPublicDir, seriesDay, loadOfficeSettings} = await import('../src/office/project');
@@ -118,7 +118,7 @@ program
   .description('Record day (owner): from the outbox to the delivery folders and the records. SPENDS ElevenLabs credits after asking')
   .requiredOption('--day <n>', 'day of content/lessons.json', day)
   .option('--delivery <dir>', 'where the delivery folders go (OneDrive)')
-  .option('--public <dir>', 'the shared folder (default %PUBLIC%\\DrPunch)')
+  .option('--public <dir>', 'the shared folder (default %PUBLIC%\\Akhilreddydanda)')
   .option('--publish-desk <dir>', "the publish desk's folder, for today.md")
   .option('--language <codes>', 'en, te or en,te (default: both)', languages)
   .option('--dry-run', 'everything but recording, delivering and pushing')
@@ -193,11 +193,11 @@ program
 program
   .command('seed')
   .description("Office account: write Munder Difflin's office files and merge the Claude Code settings. Close the app first")
-  .option('--office <dir>', "the app's office folder", path.join(os.homedir(), 'DrPunch', 'office'))
+  .option('--office <dir>', "the app's office folder", path.join(os.homedir(), 'Akhilreddydanda', 'office'))
   .option('--channel <dir>', "the office's clone of the channel (default: this checkout)")
   .option('--app-config <file>', "Munder Difflin's config.json (default %APPDATA%\\munder-difflin\\config.json)")
   .option('--claude-settings <file>', 'Claude Code user settings', path.join(os.homedir(), '.claude', 'settings.json'))
-  .option('--public <dir>', 'the shared folder (default %PUBLIC%\\DrPunch)')
+  .option('--public <dir>', 'the shared folder (default %PUBLIC%\\Akhilreddydanda)')
   .action(async (options: {office: string; channel?: string; appConfig?: string; claudeSettings: string; public?: string}) => {
     const {seedOffice} = await import('../src/office/seed');
     const {defaultPublicDir} = await import('../src/office/project');

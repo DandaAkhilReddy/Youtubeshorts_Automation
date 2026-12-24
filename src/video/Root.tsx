@@ -67,7 +67,7 @@ export const lessonMetadata = (props: LessonProps): {width: number; height: numb
  * the composition takes its size and its length from them.
  *
  * "Lesson" draws the long widescreen video of a day, 1920x1080, as long as its props say: each chapter is a Short's
- * board, drawn on the left with Dr. Punch on the right (src/video/Lesson.tsx).
+ * board, drawn in the middle (src/video/Lesson.tsx).
  *
  * "Thumbnail" is the lesson's thumbnail, one 1280x720 picture drawn from the same props (src/video/Thumbnail.tsx). It
  * is as long as the lesson only so that the picture of the diagram it holds still can be any frame of a chapter.

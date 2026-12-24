@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Dr. Punch office, step 1, in YOUR OWN Windows account: the studio copy that records and delivers, the shared folder,
+Akhilreddydanda office, step 1, in YOUR OWN Windows account: the studio copy that records and delivers, the shared folder,
 the delivery folder, the publish desk and two shortcuts (Start menu and desktop). Safe to run again.
 
 office\setup-windows.ps1 -Role Owner runs it, after checking and installing what it needs.
@@ -35,7 +35,7 @@ if ($InstallManagedSettings -or $InstallOfficeLocks) {
     $file = Join-Path $folder "managed-settings.json"
     # Settings that are there already are someone's: they stay as they are, and the rule goes into a file of its own
     # beside them, which Claude Code reads too.
-    $beside = Join-Path $folder "managed-settings.d\drpunch-office.json"
+    $beside = Join-Path $folder "managed-settings.d\akhilreddydanda-office.json"
     $rule = '"disableBypassPermissionsMode"\s*:\s*"disable"'
     $found = ""
     foreach ($there in @($file, $beside)) {
@@ -52,7 +52,7 @@ if ($InstallManagedSettings -or $InstallOfficeLocks) {
   }
   if ($InstallOfficeLocks) {
     # The stronger rules, in a file of their own beside the first one: deleting that file, as administrator, undoes them.
-    $locks = Join-Path $folder "managed-settings.d\drpunch-office-locks.json"
+    $locks = Join-Path $folder "managed-settings.d\akhilreddydanda-office-locks.json"
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $locks) | Out-Null
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "..\templates\managed-settings.locks.json") -Destination $locks -Force
     Write-Host "Written: $locks"
@@ -63,7 +63,7 @@ if ($InstallManagedSettings -or $InstallOfficeLocks) {
 $settings = Get-OfficeSettings
 $studio = Join-Path $OfficeRoot "studio"
 $desk = Join-Path $OfficeRoot "publish-desk"
-$publicDir = Join-Path $env:PUBLIC "DrPunch"
+$publicDir = Join-Path $env:PUBLIC "Akhilreddydanda"
 $ownerFile = Join-Path $OfficeRoot "owner.json"
 
 Write-Step "Checking what is installed"
@@ -90,8 +90,8 @@ $gitMail = Get-Text { git -C $studio config --get user.email }
 if ($gitName -and $gitMail) {
   Write-Host "Commits from this copy show, to everyone on GitHub: $gitName, $gitMail"
   Write-Host "To change that for this copy only, type in Command Prompt, with your own words in place of NAME and ADDRESS:"
-  Write-Host '  git -C "%USERPROFILE%\DrPunch\studio" config user.name "NAME"'
-  Write-Host '  git -C "%USERPROFILE%\DrPunch\studio" config user.email "ADDRESS"'
+  Write-Host '  git -C "%USERPROFILE%\Akhilreddydanda\studio" config user.name "NAME"'
+  Write-Host '  git -C "%USERPROFILE%\Akhilreddydanda\studio" config user.email "ADDRESS"'
 } else {
   Write-Host "Record day and the recorder switch save their changes and push them to GitHub. What is pushed shows a name and"
   Write-Host "an e-mail address to everyone, because the repository is public. GitHub gives you an address that hides your"
@@ -112,7 +112,7 @@ Write-Step "Your ElevenLabs key"
 $envFile = Join-Path $studio ".env"
 if (Test-Path -LiteralPath $envFile) {
   Write-Host ".env is there; it was not opened or changed. To put your key in or change it, type in Command Prompt:"
-  Write-Host '  notepad "%USERPROFILE%\DrPunch\studio\.env"'
+  Write-Host '  notepad "%USERPROFILE%\Akhilreddydanda\studio\.env"'
 } else {
   Copy-Item -LiteralPath (Join-Path $studio ".env.example") -Destination $envFile
   Write-Host "Notepad opens the new .env. Put your key after ELEVENLABS_API_KEY= , leave the other lines as they are, save and close Notepad."
@@ -141,10 +141,10 @@ if (-not $DeliveryRoot) {
   if ($answer -and $answer.Trim().Trim('"')) { $DeliveryRoot = $answer.Trim().Trim('"') } else { $DeliveryRoot = $default }
 }
 $DeliveryRoot = [Environment]::ExpandEnvironmentVariables($DeliveryRoot)
-if (-not [IO.Path]::IsPathRooted($DeliveryRoot)) { throw "The delivery folder needs its full path, such as %USERPROFILE%\Videos\Dr Punch. Run this again." }
+if (-not [IO.Path]::IsPathRooted($DeliveryRoot)) { throw "The delivery folder needs its full path, such as %USERPROFILE%\Videos\Akhilreddydanda. Run this again." }
 # Windows PowerShell passes a quoted path that ends in \ wrongly to other programs.
 if ($DeliveryRoot.Length -gt 3) { $DeliveryRoot = $DeliveryRoot.TrimEnd("\") }
-if ($DeliveryRoot -match "^[A-Za-z]:\\?$") { throw "The delivery folder has to be a folder, not a whole drive. Run this again with a folder on it, such as $($DeliveryRoot.TrimEnd("\"))\DrPunchVideos." }
+if ($DeliveryRoot -match "^[A-Za-z]:\\?$") { throw "The delivery folder has to be a folder, not a whole drive. Run this again with a folder on it, such as $($DeliveryRoot.TrimEnd("\"))\AkhilreddydandaVideos." }
 $work = [string]$env:OneDriveCommercial
 if (Test-Inside $DeliveryRoot $work) {
   Write-Warning "That folder is inside your organization's OneDrive: the channel's videos would go to your employer's cloud."
@@ -161,7 +161,7 @@ if ($open.Count -gt 0) {
     $open = @(Get-OpenFolders $DeliveryRoot)
   }
   if ($open.Count -eq 0) { Write-Host "Other accounts can only read it now." }
-  else { Write-Warning "Other accounts can still change it. Safer is a folder inside your own user folder: run setup again with  -DeliveryRoot `"%USERPROFILE%\DrPunch\videos`"  at the end of the line, and move what is in this folder there." }
+  else { Write-Warning "Other accounts can still change it. Safer is a folder inside your own user folder: run setup again with  -DeliveryRoot `"%USERPROFILE%\Akhilreddydanda\videos`"  at the end of the line, and move what is in this folder there." }
 }
 $owner = [ordered]@{ deliveryRoot = $DeliveryRoot; publicDir = $publicDir; publishDesk = $desk }
 Write-Utf8 $ownerFile ($owner | ConvertTo-Json)
@@ -199,20 +199,20 @@ if (-not (Test-Path -LiteralPath $python)) {
 Write-Step "Shortcuts"
 $powershell = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
 $record = Join-Path $studio "office\windows\Record-Day.ps1"
-# The Start menu always (press the Windows key and type Dr Punch), and the desktop unless it is kept in the
+# The Start menu always (press the Windows key and type Akhilreddydanda), and the desktop unless it is kept in the
 # organization's OneDrive: nothing of the channel goes to an employer's cloud.
 $places = @([Environment]::GetFolderPath("Programs"))
 $desktop = [Environment]::GetFolderPath("Desktop")
 if (Test-Inside $desktop $work) {
   Write-Host "Your desktop is kept in your organization's OneDrive, so the two shortcuts are in the Start menu only:"
-  Write-Host "press the Windows key and type Dr Punch."
+  Write-Host "press the Windows key and type Akhilreddydanda."
 } else {
   $places += $desktop
 }
 foreach ($place in $places) {
   if (-not $place -or -not (Test-Path -LiteralPath $place)) { continue }
-  New-Shortcut (Join-Path $place "Dr Punch - Record day.lnk") $powershell ('-NoProfile -ExecutionPolicy Bypass -NoExit -File "{0}"' -f $record) $studio
-  New-Shortcut (Join-Path $place "Dr Punch - Publish desk.lnk") $powershell "-NoProfile -ExecutionPolicy Bypass -NoExit -Command claude" $desk
+  New-Shortcut (Join-Path $place "Akhilreddydanda - Record day.lnk") $powershell ('-NoProfile -ExecutionPolicy Bypass -NoExit -File "{0}"' -f $record) $studio
+  New-Shortcut (Join-Path $place "Akhilreddydanda - Publish desk.lnk") $powershell "-NoProfile -ExecutionPolicy Bypass -NoExit -Command claude" $desk
 }
 
 Write-Host ""

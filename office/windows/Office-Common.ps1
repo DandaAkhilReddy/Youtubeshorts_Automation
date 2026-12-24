@@ -1,9 +1,20 @@
-# Shared helpers of the Dr. Punch office scripts. Dot-sourced by them; it runs nothing by itself.
+# Shared helpers of the Akhilreddydanda office scripts. Dot-sourced by them; it runs nothing by itself.
 # Works in Windows PowerShell 5.1 and PowerShell 7. ASCII only.
 
 # The account's own office folder, under %USERPROFILE% as Command Prompt and Node know it (PowerShell's $HOME can be a
 # network drive on a company PC).
-$script:OfficeRoot = Join-Path $env:USERPROFILE "DrPunch"
+$script:OfficeRoot = Join-Path $env:USERPROFILE "Akhilreddydanda"
+
+# A studio or office copy that these scripts run from has to be in that folder: from one in a folder with another name,
+# setup would make a second, empty office beside it.
+$script:CopyRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$script:CopyParent = Split-Path -Parent $script:CopyRoot
+if (@("studio", "channel") -contains (Split-Path -Leaf $script:CopyRoot) -and $script:CopyParent -ne $script:OfficeRoot -and (Split-Path -Parent $script:CopyParent) -eq ([string]$env:USERPROFILE).TrimEnd("\")) {
+  Write-Host "STOPPED: this copy is in $($script:CopyParent), and the office's folder is $($script:OfficeRoot) now." -ForegroundColor Red
+  Write-Host "Close everything that is open in it, rename it in Command Prompt with this line, then run setup from the renamed folder:"
+  Write-Host "  cd /d `"%USERPROFILE%`" && ren `"$(Split-Path -Leaf $script:CopyParent)`" Akhilreddydanda"
+  exit 1
+}
 
 # Visual Studio parts the office app's build needs. Checked on 23 December 2026 against the component lists of GitHub's
 # Windows runner images (actions/runner-images, toolset-2022.json) and the .vsconfig files of Microsoft's own projects
@@ -114,12 +125,25 @@ function Test-InUserFolder([string]$Path) {
   return (-not ($Path + "\").StartsWith($public + "\", [StringComparison]::OrdinalIgnoreCase))
 }
 
-# .env files under C:\DrPunch, such as an earlier copy's, that this account can open: a folder made directly under C:\
+# The folders directly under C:\ that are or hold a copy of the repository, whatever they are called, and
+# C:\Akhilreddydanda also when there is no copy in it.
+function Get-DriveFolders {
+  $found = @()
+  $users = Split-Path -Parent ([string]$env:PUBLIC).TrimEnd("\")
+  foreach ($folder in @(Get-ChildItem -Path "$env:SystemDrive\" -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })) {
+    if ($folder -eq $users) { continue }
+    if ((Split-Path -Leaf $folder) -eq "Akhilreddydanda") { $found += $folder; continue }
+    foreach ($place in @($folder) + @(Get-ChildItem -LiteralPath $folder -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })) {
+      if (Test-Path -LiteralPath (Join-Path $place "content\lessons.json") -ErrorAction SilentlyContinue) { $found += $folder; break }
+    }
+  }
+  return $found
+}
+
+# .env files in those folders, such as an earlier copy's, that this account can open: a folder made directly under C:\
 # is normally readable by every account on the PC. Each is opened and closed again; nothing in it is read.
 function Get-SharedEnvFiles {
-  $root = Join-Path "$env:SystemDrive\" "DrPunch"
-  if (-not (Test-Path $root -ErrorAction SilentlyContinue)) { return @() }
-  $found = Get-ChildItem -Path $root -Recurse -Depth 2 -Force -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq ".env" }
+  $found = @(Get-DriveFolders | ForEach-Object { Get-ChildItem -LiteralPath $_ -Recurse -Depth 2 -Force -File -ErrorAction SilentlyContinue } | Where-Object { $_.Name -eq ".env" })
   return @($found | Where-Object { try { [IO.File]::OpenRead($_.FullName).Close(); $true } catch { $false } } | ForEach-Object { $_.FullName })
 }
 
@@ -360,9 +384,9 @@ function Test-OthersCanWrite([string]$Folder) {
 
 function Test-DrivePath([string]$Path) { return ($Path -match "^[A-Za-z]:\\.") }
 
-# A folder and the folders above it, from the one directly under the drive down: for C:\DrPunch\Youtubeshorts_Automation
-# that is C:\DrPunch, then the folder itself. Whoever can change or rename one of them can put another folder in its
-# place. Nothing for a folder that is not on a drive of its own letter.
+# A folder and the folders above it, from the one directly under the drive down: for a copy of the repository in
+# C:\Akhilreddydanda that is C:\Akhilreddydanda, then the copy itself. Whoever can change or rename one of them can put
+# another folder in its place. Nothing for a folder that is not on a drive of its own letter.
 function Get-FolderChain([string]$Folder) {
   $chain = @()
   $folder = $Folder.TrimEnd("\")

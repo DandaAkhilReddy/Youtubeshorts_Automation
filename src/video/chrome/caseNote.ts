@@ -5,13 +5,13 @@
  * src/video/design/types.ts); it never moves, resizes or retimes it, so what the layout checks test is what is drawn.
  *
  * What goes on the note, and when each word is said, comes from the resolver (`CaseNote` in src/core/resolve.ts):
- * the hook's question, the same question asked back by the why scene and grown into the recap's prescription, and the
+ * the hook's question, the same question asked back by the why scene and grown into the recap's summary, and the
  * next case. The note sits at the top of the stage, inside it: in a lesson, which draws a Short's stage and the strip
  * under it and nothing above, it is drawn the same. It never covers the picture: while it is on the board, the whole
  * picture (everything the scenes draw, the strip under the stage included) steps back just far enough for the top of
  * what the scenes draw to clear its foot, and no further: moved down into the strip under the stage when nothing is
  * written there, and scaled down about the middle of the strip's foot only as far as it must, stop by stop as a
- * prescription grows (`casePlan`). The picture steps back before a note comes or grows and forward after it has
+ * summary grows (`casePlan`). The picture steps back before a note comes or grows and forward after it has
  * gone, so nothing is drawn over anything at any frame, and nothing below the foot of the strip.
  *
  * Every text is measured as the wider of the label font and the board's handwriting (`measured`), so that a design
@@ -20,27 +20,26 @@
 import {isBigWord} from '../../core/build';
 import type {AnyResolvedScene, CaseNote, SubscribeWindow} from '../../core/resolve';
 import type {ColorName} from '../../core/storyboard';
-import {RX_LINES_MOST} from '../../core/written';
+import {SUMMARY_LINES_MOST} from '../../core/written';
 import {easeInOut, easeOut, ramp} from '../kit/anim';
 import type {Box} from '../kit/geometry';
 import {textWidth} from '../kit/text';
 import {DATA_ROW_OFFSET, DATA_ROW_PITCH, MAX_DATA_ROWS, layoutDiagram, nearNoteBox, storedRows} from '../scenes/diagram/layout';
-import {STAGE_WITH_CAST, STRIP_REACH, TYPE, calloutCentre, type Rect} from '../theme';
+import {STAGE_LOW_CAPTIONS, STRIP_REACH, TYPE, calloutCentre, type Rect} from '../theme';
 import {subscribeBox} from './Subscribe';
 
-/** The stamp over the next case's question, and the mark that heads a prescription. On-screen text: plain Latin. */
+/** The stamp over the next case's question. On-screen text: plain Latin. */
 export const NEXT_CASE = 'NEXT CASE';
-export const RX = 'Rx';
 
 /** The largest and smallest a question is written, in px: as the hook asks it ("headline"), and as it is asked back. */
 export const QUESTION_SIZE = {headline: {most: 76, oneLine: 58}, asked: {most: 50, oneLine: 40}, least: 34} as const;
-/** The largest and smallest a line of the prescription is written. */
-export const RX_LINE_SIZE = {most: 36, least: TYPE.small} as const;
-export {RX_LINES_MOST};
+/** The largest and smallest a line of the summary is written. */
+export const SUMMARY_LINE_SIZE = {most: 36, least: TYPE.small} as const;
+export {SUMMARY_LINES_MOST};
 
-/** How far apart the lines of a question are, and those of a prescription, in em. */
+/** How far apart the lines of a question are, and those of a summary, in em. */
 const LEADING = 1.14;
-const RX_PITCH = 1.42;
+const SUMMARY_PITCH = 1.42;
 /** Room inside the paper round what is written on it, and between the paper and the edges of the stage. */
 const PAD = {x: 30, y: 16};
 const SIDE = 14;
@@ -64,9 +63,6 @@ const ABOVE_STAGE = 44;
 const TICK = 0.95;
 /** The stamp: its size, and the room round its letters. */
 const STAMP = {size: TYPE.small, padX: 14, padY: 8, gap: 10} as const;
-/** The mark that heads a prescription, as a share of its lines' size, and the room after it. */
-const RX_MARK = 1.75;
-const RX_MARK_GAP = 16;
 /** The signature, as a share of the lines' size, and the most of the paper's width it may take. */
 const SIGNATURE = 1.15;
 const SIGNATURE_SHARE = 0.62;
@@ -82,23 +78,22 @@ export type PlacedWord = {text: string; index: number; x: number; width: number;
 export type PlacedLine = {words: PlacedWord[]; x: number; cy: number; width: number};
 
 export type CaseNoteLayout = {
-  /** The paper with the question alone, and grown with its prescription (when it has one). */
+  /** The paper with the question alone, and grown with its summary (when it has one). */
   paper: Rect;
   grown: Rect | null;
   /** The stamp of a next case, above the question. */
   stamp: {text: string; box: Box; size: number} | null;
   /** The question: its size, its lines, and where its tick goes (a question asked back is ticked at the recap). */
   question: {size: number; lines: PlacedLine[]; tick: Box | null};
-  /** The prescription: the rule under the question, its mark, its lines each with its tick, and the signature. */
-  rx: {
+  /** The summary: the rule under the question, its lines each with its tick, and the signature. */
+  summary: {
     rule: {x0: number; x1: number; y: number};
-    mark: {box: Box; size: number};
     size: number;
     /** Each line: what it says, the colour of the note it is (the ink of the paper when none), where it starts, the middle of its line, its width, and its tick. */
     lines: Array<{text: string; color?: ColorName; x: number; cy: number; width: number; tick: Box}>;
     signature: {text: string; box: Box; size: number} | null;
     /**
-     * How tall the paper is as it grows, a stop at a time: with the question alone, then with the rule, the mark and
+     * How tall the paper is as it grows, a stop at a time: with the question alone, then with the rule and
      * the first line, with each line after it, and with the signature. The last is the height of `grown`.
      */
     stops: number[];
@@ -128,14 +123,14 @@ const placeWords = (words: ReadonlyArray<{text: string; index: number}>, x: numb
 /**
  * Where a case note goes on `stage`, and how large everything on it is written: the paper centred at the top of the
  * stage, as wide as its widest line and never wider than the stage leaves it; a question on one line when it fits
- * at its size's `oneLine` or more, otherwise on two; and for a question asked back that grows into a prescription,
+ * at its size's `oneLine` or more, otherwise on two; and for a question asked back that grows into a summary,
  * the paper as wide from the first as it will be grown, so that nothing on it moves when it grows. `signature` is the
- * doctor's name the prescription is signed with, if it is signed.
+ * name the summary is signed with, if it is signed.
  */
-export function caseNoteLayout(note: Pick<CaseNote, 'kind' | 'size' | 'words' | 'rx'>, stage: Rect, signature: string | null = null): CaseNoteLayout {
+export function caseNoteLayout(note: Pick<CaseNote, 'kind' | 'size' | 'words' | 'summary'>, stage: Rect, signature: string | null = null): CaseNoteLayout {
   const most = stage.width - 2 * SIDE - 2 * PAD.x;
   const size = QUESTION_SIZE[note.size];
-  const ticked = note.kind === 'question' && note.rx !== undefined;
+  const ticked = note.kind === 'question' && note.summary !== undefined;
   const words = note.words.map((word) => word.text);
   // A question that is ticked keeps room for its tick at the end of its last line.
   const room = (lineSize: number): number => most - (ticked ? TICK * lineSize + 10 : 0);
@@ -152,21 +147,21 @@ export function caseNoteLayout(note: Pick<CaseNote, 'kind' | 'size' | 'words' | 
   const tickWidth = ticked ? TICK * questionSize + 10 : 0;
   const questionWidth = Math.max(0, ...lineWidths.map((width, i) => width + (i === lineWidths.length - 1 ? tickWidth : 0)));
 
-  // The prescription: its lines at one size, the largest at which the longest fits beside the mark and its tick.
-  const rxLines = note.kind === 'question' && note.rx ? note.rx.lines.slice(0, RX_LINES_MOST) : [];
-  let rxSize: number = RX_LINE_SIZE.most;
-  let rxWidth = 0;
-  if (rxLines.length > 0) {
-    const column = (s: number): number => measured(RX, RX_MARK * s) + RX_MARK_GAP + TICK * s + 10;
-    const widest = Math.max(...rxLines.map((line) => measured(line.text, 1)));
-    // As large as fits: the mark, a tick and the line, side by side.
-    rxSize = RX_LINE_SIZE.most;
-    while (rxSize > 1 && column(rxSize) + widest * rxSize > most) rxSize -= 1;
-    rxWidth = column(rxSize) + widest * rxSize;
-    if (signature) rxWidth = Math.max(rxWidth, Math.min(most, measured(signature, SIGNATURE * rxSize) / SIGNATURE_SHARE));
+  // The summary: its lines at one size, the largest at which the longest fits beside its tick.
+  const summaryLines = note.kind === 'question' && note.summary ? note.summary.lines.slice(0, SUMMARY_LINES_MOST) : [];
+  let summarySize: number = SUMMARY_LINE_SIZE.most;
+  let summaryWidth = 0;
+  if (summaryLines.length > 0) {
+    const column = (s: number): number => TICK * s + 10;
+    const widest = Math.max(...summaryLines.map((line) => measured(line.text, 1)));
+    // As large as fits: a tick and the line, side by side.
+    summarySize = SUMMARY_LINE_SIZE.most;
+    while (summarySize > 1 && column(summarySize) + widest * summarySize > most) summarySize -= 1;
+    summaryWidth = column(summarySize) + widest * summarySize;
+    if (signature) summaryWidth = Math.max(summaryWidth, Math.min(most, measured(signature, SIGNATURE * summarySize) / SIGNATURE_SHARE));
   }
   const stampWidth = note.kind === 'next' ? measured(NEXT_CASE, STAMP.size) + 2 * STAMP.padX : 0;
-  const inner = Math.min(most, Math.max(questionWidth, rxWidth, stampWidth));
+  const inner = Math.min(most, Math.max(questionWidth, summaryWidth, stampWidth));
   const width = inner + 2 * PAD.x;
   const x = stage.x + (stage.width - width) / 2;
   const top = stage.y + TOP;
@@ -193,28 +188,24 @@ export function caseNoteLayout(note: Pick<CaseNote, 'kind' | 'size' | 'words' | 
   const tick = ticked && lastLine ? {cx: lastLine.x + lastLine.width + 10 + (TICK * questionSize) / 2, cy: lastLine.cy, w: TICK * questionSize, h: TICK * questionSize} : null;
   const paper: Rect = {x, y: top, width, height: y + PAD.y - top};
 
-  let rx: CaseNoteLayout['rx'] = null;
+  let summary: CaseNoteLayout['summary'] = null;
   let grown: Rect | null = null;
-  if (rxLines.length > 0) {
+  if (summaryLines.length > 0) {
     const ruleY = y + RULE_GAP / 2;
     let ry = ruleY + RULE_GAP;
-    const markSize = RX_MARK * rxSize;
-    const markWidth = measured(RX, markSize);
-    const linePitch = rxSize * RX_PITCH;
-    const textLeft = left + markWidth + RX_MARK_GAP + TICK * rxSize + 10;
-    const mark = {box: {cx: left + markWidth / 2, cy: ry + Math.max(markSize, linePitch) / 2, w: markWidth, h: markSize * 1.05}, size: markSize};
-    const lines = rxLines.map((line, i) => {
+    const linePitch = summarySize * SUMMARY_PITCH;
+    const textLeft = left + TICK * summarySize + 10;
+    const lines = summaryLines.map((line, i) => {
       const cy = ry + linePitch * (i + 0.5);
-      return {text: line.text, ...(line.color ? {color: line.color} : {}), x: textLeft, cy, width: measured(line.text, rxSize), tick: {cx: textLeft - 10 - (TICK * rxSize) / 2, cy, w: TICK * rxSize, h: TICK * rxSize}};
+      return {text: line.text, ...(line.color ? {color: line.color} : {}), x: textLeft, cy, width: measured(line.text, summarySize), tick: {cx: textLeft - 10 - (TICK * summarySize) / 2, cy, w: TICK * summarySize, h: TICK * summarySize}};
     });
-    // The paper grows as far as what is written on it reaches: the mark is taller than a line.
-    const reach = (rows: number): number => Math.max(ry + linePitch * rows, mark.box.cy + mark.box.h / 2) + PAD.y - top;
-    const stops = [paper.height, ...rxLines.map((_, i) => reach(i + 1))];
-    ry += linePitch * Math.max(rxLines.length, Math.ceil(markSize / linePitch));
-    let signed: NonNullable<CaseNoteLayout['rx']>['signature'] = null;
+    const reach = (rows: number): number => ry + linePitch * rows + PAD.y - top;
+    const stops = [paper.height, ...summaryLines.map((_, i) => reach(i + 1))];
+    ry += linePitch * summaryLines.length;
+    let signed: NonNullable<CaseNoteLayout['summary']>['signature'] = null;
     if (signature) {
       // Signed at the foot of the paper, at its right, no wider than its share of the paper.
-      const signatureSize = Math.min(SIGNATURE * rxSize, Math.floor((SIGNATURE_SHARE * inner) / Math.max(1e-6, measured(signature, 1))));
+      const signatureSize = Math.min(SIGNATURE * summarySize, Math.floor((SIGNATURE_SHARE * inner) / Math.max(1e-6, measured(signature, 1))));
       const w = measured(signature, signatureSize);
       const h = signatureSize * 1.3;
       signed = {text: signature, box: {cx: left + inner - w / 2, cy: ry + h / 2 + 2, w, h}, size: signatureSize};
@@ -222,9 +213,9 @@ export function caseNoteLayout(note: Pick<CaseNote, 'kind' | 'size' | 'words' | 
     }
     grown = {x, y: top, width, height: Math.max(ry + PAD.y - top, stops.at(-1)!)};
     if (signed) stops.push(grown.height);
-    rx = {rule: {x0: left, x1: left + inner, y: ruleY}, mark, size: rxSize, lines, signature: signed, stops};
+    summary = {rule: {x0: left, x1: left + inner, y: ruleY}, size: summarySize, lines, signature: signed, stops};
   }
-  return {paper, grown, stamp, question: {size: questionSize, lines: placed, tick}, rx};
+  return {paper, grown, stamp, question: {size: questionSize, lines: placed, tick}, summary};
 }
 
 /** The room the paper of a case note takes when it is `height` px tall, with the room round it for its landing, leaving and tilt. */
@@ -252,12 +243,12 @@ const RULE_FRAMES = 8;
 const SIGN_FRAMES = 16;
 /** How early, at most, the first word of a note on from the first frame is started on that frame. */
 const FIRST_WORD_EARLY = 15;
-/** How long a prescription stands still once it is written, signed and ticked: about two seconds, the moment to keep. */
-export const RX_HOLD = 60;
-/** Style 2: the least a complete prescription stands, when it would otherwise go before the next picture comes in. */
-export const RX_LEAST_HELD = 24;
-/** How long, at most, a prescription stays on into the next scene to stand still that long. */
-export const RX_HOLD_MOST = 45;
+/** How long a summary stands still once it is written, signed and ticked: about two seconds, the moment to keep. */
+export const SUMMARY_HOLD = 60;
+/** Style 2: the least a complete summary stands, when it would otherwise go before the next picture comes in. */
+export const SUMMARY_LEAST_HELD = 24;
+/** How long, at most, a summary stays on into the next scene to stand still that long. */
+export const SUMMARY_HOLD_MOST = 45;
 /**
  * The longest stretch between two notes, with no note or a smaller one, in which the picture does not step forward:
  * it goes straight from one step back to the other instead of forward and back again, which would look like a jolt.
@@ -277,11 +268,11 @@ export type PlannedNote = {
   /** For a note written whole: when the highlighter is pulled under each word, as the voice says it. */
   marks?: Array<{start: number; frames: number}>;
   /**
-   * The prescription: when the paper starts to grow, the rule and its mark, each line and its tick, the signature, and
-   * the question's tick; when the paper grows to each of its stops after the first (`CaseNoteLayout.rx.stops`); and
+   * The summary: when the paper starts to grow, the rule, each line and its tick, the signature, and
+   * the question's tick; when the paper grows to each of its stops after the first (`CaseNoteLayout.summary.stops`); and
    * `still`, the frame from which all of it is written and it stands still until it leaves.
    */
-  rx: {grow: number; rule: number; lines: Array<{start: number; frames: number; tick: number}>; signature: number | null; tick: number; grows: number[]; still: number} | null;
+  summary: {grow: number; rule: number; lines: Array<{start: number; frames: number; tick: number}>; signature: number | null; tick: number; grows: number[]; still: number} | null;
 };
 
 /** How the picture is stepped back at a frame: scaled by `scale` about the plan's `origin`, then moved down `drop` px. */
@@ -301,8 +292,8 @@ export type CasePlan = {
   /** The point the picture is scaled about: the middle of the foot of the strip under the stage, the lowest it may reach. */
   origin: {x: number; y: number};
   /**
-   * The stretches of frames over which the picture is dimmed under a prescription instead of stepped back for it
-   * (`dimsPrescription`): from the frame the paper starts to grow to the frame it is gone. Empty on a stage tall enough
+   * The stretches of frames over which the picture is dimmed under a summary instead of stepped back for it
+   * (`dimsUnderSummary`): from the frame the paper starts to grow to the frame it is gone. Empty on a stage tall enough
    * to step back. Eased in before and out after (`caseDimAt`).
    */
   dims: Array<{from: number; to: number}>;
@@ -311,19 +302,19 @@ export type CasePlan = {
 };
 
 /**
- * How far the picture is dimmed while a prescription is on, on a stage too short to step back for it: drawn at this
+ * How far the picture is dimmed while a summary is on, on a stage too short to step back for it: drawn at this
  * opacity, so the grown paper is read over it and what is under it is plainly not the point.
  */
-export const RX_DIM = 0.18;
+export const SUMMARY_DIM = 0.18;
 /** Style 2 dims it less: what acts the recap under the paper (messages, a drop, a plug) has to be seen on a phone. */
-export const RX_DIM_STYLE2 = 0.5;
+export const SUMMARY_DIM_STYLE2 = 0.5;
 
 /**
- * Whether the picture is dimmed under a prescription instead of stepped back for it: on the short stage of a video that
- * draws the cast (656 px), stepping back far enough for a grown prescription leaves the picture too small to read, and
- * it is the prescription that is being read. On a taller stage it steps back as usual.
+ * Whether the picture is dimmed under a summary instead of stepped back for it: on the short stage of a video
+ * with low captions (656 px), stepping back far enough for a grown summary leaves the picture too small to read, and
+ * it is the summary that is being read. On a taller stage it steps back as usual.
  */
-export const dimsPrescription = (stage: Rect): boolean => stage.height <= STAGE_WITH_CAST.height;
+export const dimsUnderSummary = (stage: Rect): boolean => stage.height <= STAGE_LOW_CAPTIONS.height;
 
 /** The point the picture steps back towards: the middle of the foot of the strip under the stage. */
 export const zoomOrigin = (stage: Rect): {x: number; y: number} => ({x: stage.x + stage.width / 2, y: calloutCentre(stage).y + STRIP_REACH});
@@ -384,12 +375,12 @@ export function stripNotesFrom(scene: Pick<AnyResolvedScene, 'visual' | 'from'>)
 
 /**
  * The scenes whose notes in the strip a case note writes instead, so that they write nothing in the strip: the
- * recap, whose notes are the lines of its prescription, and the next scene, whose note is the next case. As indexes
+ * recap, whose notes are the lines of its summary, and the next scene, whose note is the next case. As indexes
  * into `scenes`.
  */
 export function stripsWritten(notes: ReadonlyArray<Pick<PlannedNote, 'note'>>, scenes: readonly AnyResolvedScene[]): Set<number> {
   const at = (frame: number): number => scenes.findIndex((scene) => scene.from <= frame && frame < scene.from + scene.durationInFrames);
-  return new Set(notes.flatMap(({note}) => (note.kind === 'next' ? [at(note.from)] : note.rx ? [at(note.rx.from)] : [])).filter((index) => index >= 0));
+  return new Set(notes.flatMap(({note}) => (note.kind === 'next' ? [at(note.from)] : note.summary ? [at(note.summary.from)] : [])).filter((index) => index >= 0));
 }
 
 /**
@@ -414,12 +405,12 @@ const scenesOn = (scenes: readonly AnyResolvedScene[], from: number, to: number)
  * When each of a video's case notes lands, is written and leaves, and how far the picture steps back for it. A note
  * lands a little before its first word is said (on the first frame, whole, when that is where it is put on), never
  * before the note before it has gone and the picture has had time to move; it leaves when its time is up. A
- * prescription stays on through the recap and stands still for about two seconds once it is complete (`RX_HOLD`),
- * into the next scene when it is completed late, by `RX_HOLD_MOST` frames at most, and never once the next case needs
+ * summary stays on through the recap and stands still for about two seconds once it is complete (`SUMMARY_HOLD`),
+ * into the next scene when it is completed late, by `SUMMARY_HOLD_MOST` frames at most, and never once the next case needs
  * the room. The next case stays to the end of the video, unless the outro's subscribe card would cover it on this
  * stage, when it goes as the card comes.
  *
- * The picture makes room for each note as it is, stop by stop as a prescription grows: before the paper lands or
+ * The picture makes room for each note as it is, stop by stop as a summary grows: before the paper lands or
  * grows to a stop, the picture has stepped back as far as that stop asks; once the paper is gone, it steps forward.
  * It is first moved down into the strip under the stage when nothing is written there, and only scaled down, about
  * the middle of the strip's foot, as far as it still has to be to fit under the note.
@@ -432,7 +423,7 @@ export function casePlan(
   const signature = props.brand.signature ?? null;
   const {enter: ENTER, leave: LEAVE, zoom: ZOOM, grow: GROW, lead: LEAD} = CASE_FRAMES;
   const end = props.durationInFrames ?? Infinity;
-  const layouts = notes.map((note) => caseNoteLayout(note, stage, note.rx ? signature : null));
+  const layouts = notes.map((note) => caseNoteLayout(note, stage, note.summary ? signature : null));
   // Where each would land on its own: a little before its first word.
   const wanted = notes.map((note) => (note.from === 0 ? 0 : Math.max(note.from, (note.words[0]?.frame ?? note.from) - ENTER - LEAD)));
   const card = (props.subscribe ?? []).find((window) => window.size === 'full');
@@ -453,11 +444,11 @@ export function casePlan(
     });
     const marks = note.whole ? note.words.map((word) => ({start: Math.max(ready, word.frame), frames: writeFrames(word.text, WRITE)})) : undefined;
     let leave = Math.max(enter + ENTER, note.to);
-    let rx: PlannedNote['rx'] = null;
-    if (note.rx && layouts[i]!.rx) {
-      const grow = Math.max(note.rx.from, ready + 2);
+    let summary: PlannedNote['summary'] = null;
+    if (note.summary && layouts[i]!.summary) {
+      const grow = Math.max(note.summary.from, ready + 2);
       const rule = grow + GROW;
-      const kept = note.rx.lines.slice(0, RX_LINES_MOST);
+      const kept = note.summary.lines.slice(0, SUMMARY_LINES_MOST);
       let last = rule + 2;
       const lines = kept.map((line) => {
         // In the order they are cued, never before the one before it has started.
@@ -470,15 +461,15 @@ export function casePlan(
       const written = Math.max(rule + RULE_FRAMES, ...lines.map((line) => line.start + line.frames));
       const signed = signature ? written : null;
       const tick = (signed ?? written) + 8;
-      // The paper grows to the first line as the prescription starts, and to each other line, and the signature, just before it is written.
+      // The paper grows to the first line as the summary starts, and to each other line, and the signature, just before it is written.
       const grows = [grow, ...lines.slice(1).map((line) => Math.max(grow, line.start - GROW)), ...(signed !== null ? [Math.max(grow, signed - GROW)] : [])];
       const still = Math.max(tick + TICK_FRAMES + 1, signed === null ? 0 : signed + SIGN_FRAMES, ...lines.map((line) => line.tick + TICK_FRAMES));
-      rx = {grow, rule, lines, signature: signed, tick, grows, still};
+      summary = {grow, rule, lines, signature: signed, tick, grows, still};
       // It stands still about two seconds once it is complete, into the next scene if it has to, and has gone before the next note lands.
       const next = wanted[i + 1] ?? end;
-      leave = Math.max(leave, Math.min(still + RX_HOLD, note.to + RX_HOLD_MOST, next - ZOOM - LEAVE));
+      leave = Math.max(leave, Math.min(still + SUMMARY_HOLD, note.to + SUMMARY_HOLD_MOST, next - ZOOM - LEAVE));
       // In style 2 it has gone before the next picture comes in under it, unless it is only just complete by then.
-      if (style2) leave = Math.max(enter + ENTER, still + RX_LEAST_HELD, Math.min(leave, note.to - LEAVE));
+      if (style2) leave = Math.max(enter + ENTER, still + SUMMARY_LEAST_HELD, Math.min(leave, note.to - LEAVE));
     }
     if (note.kind === 'next' && card) {
       const reach = caseNoteReach(layouts[i]!);
@@ -489,22 +480,22 @@ export function casePlan(
       const covered = overlaps(subscribeBox('full', stage, cardBelow));
       leave = covered ? Math.max(enter + ENTER, card.from - LEAVE) : Math.max(leave, props.durationInFrames ?? leave);
     }
-    planned.push({note, layout: layouts[i]!, enter, leave, words, ...(marks ? {marks} : {}), rx});
+    planned.push({note, layout: layouts[i]!, enter, leave, words, ...(marks ? {marks} : {}), summary});
   });
 
   // The room each note needs at the top of the stage while it is on: the foot of its paper's room and clean board
-  // under it, as it lands, and stop by stop as it grows into a prescription, from the frame it starts to grow there.
+  // under it, as it lands, and stop by stop as it grows into a summary, from the frame it starts to grow there.
   const needs: Array<{from: number; to: number; room: number}> = [];
   for (const each of planned) {
     const till = each.leave + LEAVE;
     const room = (height: number): number => each.layout.paper.y + height + NOTE_ROOM.bottom + CLEAR;
-    const stops = each.layout.rx?.stops;
-    // On a short stage the picture makes room for the question alone, and is dimmed under the prescription instead.
-    if (!each.rx || !stops || dimsPrescription(stage)) {
+    const stops = each.layout.summary?.stops;
+    // On a short stage the picture makes room for the question alone, and is dimmed under the summary instead.
+    if (!each.summary || !stops || dimsUnderSummary(stage)) {
       needs.push({from: each.enter, to: till, room: room(each.layout.paper.height)});
       continue;
     }
-    const starts = [each.enter, ...each.rx.grows];
+    const starts = [each.enter, ...each.summary.grows];
     starts.forEach((from, k) => needs.push({from, to: Math.max(from, k + 1 < starts.length ? starts[k + 1]! : till), room: room(stops[Math.min(k, stops.length - 1)]!)}));
   }
   // A step function: the most room any need asks for, over each stretch between two of their ends.
@@ -546,13 +537,13 @@ export function casePlan(
     const bottom = Math.max(stage.y, ...on.map((scene) => (asked || (!written.has(props.scenes.indexOf(scene)) && stripNotesFrom(scene) < to + 12) ? origin.y : sceneBottom(scene, stage))));
     return {from: step.from, room: step.room, ...stepBack(step.room, top, bottom, stage)};
   });
-  const dims = dimsPrescription(stage) ? planned.flatMap((each) => (each.rx ? [{from: each.rx.grow, to: each.leave + LEAVE}] : [])) : [];
+  const dims = dimsUnderSummary(stage) ? planned.flatMap((each) => (each.summary ? [{from: each.summary.grow, to: each.leave + LEAVE}] : [])) : [];
   return {notes: planned, levels, origin, dims, ...(cardBelow === undefined ? {} : {cardBelow})};
 }
 
 /**
- * How far the picture is dimmed at `frame`, 0 (as drawn) to 1 (at `RX_DIM`): it dims over the `CASE_FRAMES.zoom`
- * frames before a prescription starts to grow, so the paper grows over a picture already dimmed, and comes back over
+ * How far the picture is dimmed at `frame`, 0 (as drawn) to 1 (at `SUMMARY_DIM`): it dims over the `CASE_FRAMES.zoom`
+ * frames before a summary starts to grow, so the paper grows over a picture already dimmed, and comes back over
  * as many frames once the paper has gone.
  */
 export function caseDimAt(plan: Pick<CasePlan, 'dims'>, frame: number): number {
@@ -590,7 +581,7 @@ export type CaseNoteState = {
   /** How far it has landed, and how far it has left. */
   landed: number;
   gone: number;
-  /** How far the paper has started to grow into a prescription, 0 to 1; and how tall it is now, in px. */
+  /** How far the paper has started to grow into a summary, 0 to 1; and how tall it is now, in px. */
   grown: number;
   height: number;
   stamp: number;
@@ -598,17 +589,16 @@ export type CaseNoteState = {
   /** On a note written whole: how far the highlighter has been pulled under each word. */
   marks?: number[];
   rule: number;
-  mark: number;
   lines: Array<{text: number; tick: number}>;
   signature: number;
   tick: number;
 };
 
-/** How tall the paper of a planned note is at `frame`: it grows to each stop of its prescription over `CASE_FRAMES.grow` frames, easing out. */
+/** How tall the paper of a planned note is at `frame`: it grows to each stop of its summary over `CASE_FRAMES.grow` frames, easing out. */
 function paperHeight(planned: PlannedNote, frame: number): number {
-  const stops = planned.layout.rx?.stops;
-  if (!stops || !planned.rx) return planned.layout.paper.height;
-  return planned.rx.grows.reduce((height, at, k) => height + (stops[k + 1]! - stops[k]!) * easeOut(ramp(frame, at, CASE_FRAMES.grow)), stops[0]!);
+  const stops = planned.layout.summary?.stops;
+  if (!stops || !planned.summary) return planned.layout.paper.height;
+  return planned.summary.grows.reduce((height, at, k) => height + (stops[k + 1]! - stops[k]!) * easeOut(ramp(frame, at, CASE_FRAMES.grow)), stops[0]!);
 }
 
 /** The state of a planned note at `frame`, or null when it is not on the board. */
@@ -617,19 +607,18 @@ export function caseNoteAt(planned: PlannedNote, frame: number): CaseNoteState |
   if (frame < planned.enter || frame >= planned.leave + LEAVE) return null;
   const landed = planned.enter === 0 ? 1 : easeOut(ramp(frame, planned.enter, ENTER));
   const gone = ramp(frame, planned.leave, LEAVE);
-  const rx = planned.rx;
+  const summary = planned.summary;
   return {
     landed,
     gone,
-    grown: rx ? easeOut(ramp(frame, rx.grow, GROW)) : 0,
+    grown: summary ? easeOut(ramp(frame, summary.grow, GROW)) : 0,
     height: paperHeight(planned, frame),
     stamp: planned.note.kind === 'next' ? landed : 0,
     words: planned.words.map((word) => ramp(frame, word.start, word.frames)),
     ...(planned.marks ? {marks: planned.marks.map((mark) => ramp(frame, mark.start, mark.frames))} : {}),
-    rule: rx ? easeOut(ramp(frame, rx.rule, RULE_FRAMES)) : 0,
-    mark: rx ? easeOut(ramp(frame, rx.rule + 2, RULE_FRAMES)) : 0,
-    lines: rx ? rx.lines.map((line) => ({text: ramp(frame, line.start, line.frames), tick: easeOut(ramp(frame, line.tick, TICK_FRAMES))})) : [],
-    signature: rx && rx.signature !== null ? ramp(frame, rx.signature, SIGN_FRAMES) : 0,
-    tick: rx ? easeOut(ramp(frame, rx.tick, TICK_FRAMES + 1)) : 0,
+    rule: summary ? easeOut(ramp(frame, summary.rule, RULE_FRAMES)) : 0,
+    lines: summary ? summary.lines.map((line) => ({text: ramp(frame, line.start, line.frames), tick: easeOut(ramp(frame, line.tick, TICK_FRAMES))})) : [],
+    signature: summary && summary.signature !== null ? ramp(frame, summary.signature, SIGN_FRAMES) : 0,
+    tick: summary ? easeOut(ramp(frame, summary.tick, TICK_FRAMES + 1)) : 0,
   };
 }

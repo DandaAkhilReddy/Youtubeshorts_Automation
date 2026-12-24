@@ -965,7 +965,7 @@
         "build": true
       },
       "narration": {
-        "en": "[curious] So how do bits {fly}fly? A {chip}radio chip {shapes}shapes radio waves to {carry}carry them. A little {taller}taller, a little {later}later: each change {spells}spells a few {bits}bits. [serious] And {someone}someone is {tuning}tuning in.",
+        "en": "[curious] How do bits {fly}fly? A {chip}radio chip {shapes}shapes radio waves to {carry}carry them. A little {taller}taller, a little {later}later: each change {spells}spells a few {bits}bits. [serious] And {someone}someone is {tuning}tuning in.",
         "te": "[curious] Bits ఎలా {fly}ఎగురుతాయి? {chip}Radio chip, {shapes}waves ని మలిచి {carry}పంపుతుంది. కొంచెం {taller}ఎత్తు, కొంచెం {later}ఆలస్యం: ప్రతి మార్పూ {spells}కొన్ని {bits}bits. [serious] {someone}ఎవడో {tuning}tune అయ్యాడు!"
       }
     },
@@ -1820,7 +1820,7 @@
       },
       "narration": {
         "en": "{why}Why not? Your phone {locked}locked it before it left. That's {enc}encryption: {scrambled}scrambled nonsense only the right {key}key undoes. The {address}address stays readable, so {routers}routers can {deliver}deliver it.",
-        "te": "{why}ఎందుకో తెలుసా? Phone ముందే దాన్ని {locked}lock చేసింది! అదే {enc}encryption: {scrambled}గజిబిజి, సరైన {key}key తోనే విప్పగలం. {address}Address బయటే: {routers}routers {deliver}చేర్చాలిగా!"
+        "te": "{why}ఎందుకో తెలుసా? Phone ముందే {locked}lock చేసింది! అదే {enc}encryption: {scrambled}గజిబిజి, సరైన {key}key తోనే విప్పగలం. {address}Address బయటే: {routers}routers {deliver}చేర్చాలిగా!"
       }
     },
     {
@@ -2831,7 +2831,7 @@
       },
       "narration": {
         "en": "That math {writes}writes: find order, {forty}forty two. Your app {sends}sends it, {locked}locked, to your {server}MCP server, the program that {checks}looks up {database}orders.",
-        "te": "Math {writes}రాసింది: find order, {forty}forty two. App {sends}పంపుతుంది, {locked}lock వేసి, {server}MCP server కి: మీ shop orders {checks}వెతికే {database}program."
+        "te": "Math {writes}రాసింది: find order, {forty}forty two. App {sends}పంపుతుంది, {locked}lock వేసి, {server}MCP server కి: shop orders {checks}వెతికే {database}program."
       }
     },
     {
@@ -3316,7 +3316,7 @@
       },
       "narration": {
         "en": "[curious] So how did a {stranger}stranger hear your {words}words, yet {never}never read them?",
-        "te": "[curious] మరి {stranger}stranger మీ {words}మాటలు విన్నా, ఎందుకు {never}చదవలేకపోయాడు?"
+        "te": "[curious] {stranger}Stranger మీ {words}మాటలు విన్నా, ఎందుకు {never}చదవలేకపోయాడు?"
       }
     },
     {
@@ -3446,8 +3446,8 @@
         ]
       },
       "narration": {
-        "en": "[calm] Your phone {locked}locked your words with a {key}key that never travels. {radio}Radio and light carried them in a blink. The {stranger}stranger heard, but read no words. And {chips}chips did the math.",
-        "te": "[calm] Phone మాటలకి {locked}lock వేసింది, {key}key ఎక్కడికీ పోలేదు. {radio}Radio, light రెప్పపాటులో చేర్చాయి. {stranger}Stranger విన్నా, చదవలేకపోయాడు. {chips}Math చేసింది chips ఏ."
+        "en": "[calm] Your phone {locked}locked your words with a {key}key that never travels. {radio}Radio and light carried them in a blink. The {stranger}stranger heard, but read no words. {chips}Chips did the math.",
+        "te": "[calm] Phone మాటలకి {locked}lock వేసింది, {key}key ఎక్కడికీ వెళ్ళలేదు. {radio}Radio, light రెప్పపాటులో చేర్చాయి. {stranger}Stranger విన్నా, చదవలేకపోయాడు. {chips}Math చేసింది chips ఏ."
       }
     },
     {
@@ -3615,8 +3615,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] Want to know? [pause] Watch the next video: inside an MCP message. [warmly] Subscribe to Doctor Punch so you don't miss it.",
-        "te": "[curious] తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: ఒక MCP message లోపల. [warmly] miss కాకుండా Doctor Punch ని subscribe చేయండి."
+        "en": "[curious] Want to know? [pause] Watch the next video: inside an MCP message. [warmly] Subscribe to Akhil Reddy Danda so you don't miss it.",
+        "te": "[curious] తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: MCP message లోపల. [warmly] Miss అవ్వకుండా Akhil Reddy Danda channel subscribe చేయండి."
       }
     }
   ],
@@ -3637,7 +3637,7 @@
         "AI hardware",
         "how AI works",
         "system design",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",
@@ -3660,7 +3660,7 @@
         "CPU vs GPU",
         "AI in Telugu",
         "system design Telugu",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#systemdesign",

@@ -15,7 +15,7 @@ import {LANGUAGES, LANGUAGE_INFO, type Language} from './languages';
 import {DELIVERY_TAG_NAMES, DELIVERY_TAGS, codePointLength, isDeliveryTag, parseNarration, tagPauses, type ParsedNarration, type TagProblem} from './narration';
 import {isBigWord} from './build';
 import {BIG_WORD_CHARS} from './storyboard';
-import {keyedWords, RX_LINES_MOST} from './written';
+import {keyedWords, SUMMARY_LINES_MOST} from './written';
 import {resolveStoryboard, type RenderProps} from './resolve';
 import {
   cuedOf,
@@ -906,8 +906,8 @@ export const SHORT3_RULES = {
     seconds: {min: 165, max: 177},
     pace: 0.98,
     scenes: 21,
-    // Video 1 remade's next scene and outro say 69 and 105 spoken characters.
-    ending: {characters: 174, pauseSeconds: DELIVERY_TAGS.pause.pauseSeconds * 2 + DELIVERY_TAGS['long pause'].pauseSeconds},
+    // Video 1 remade's next scene and outro say 69 and 110 spoken characters.
+    ending: {characters: 179, pauseSeconds: DELIVERY_TAGS.pause.pauseSeconds * 2 + DELIVERY_TAGS['long pause'].pauseSeconds},
     step: 5,
     room: 40,
   },
@@ -987,20 +987,17 @@ export const SHORT3_RULES = {
     nextChars: {warning: {min: 55, max: 70}, error: {min: 45, max: 80}},
     /**
      * How long the outro's words are spoken for, as estimated at the pace its voice records at (before any tempo, and
-     * without the pauses of its tags), over the full subscribe card: a warning outside. The window of the owner's line
-     * of 15 December 2026 ("Want to know? Watch the next video: <the next topic>. Subscribe to Doctor Punch so you don't
-     * miss it.") with a topic of 7 to 24 characters, 92 to 109 spoken characters, at the pace the channel's English
-     * voice was measured to record at then (0.94), which is the pace its ending is heard at, played as recorded. Held
-     * at the pace the voice records at, it admits the same lines however fast the voice is played. It is a length of
-     * the subscribe card, so it is kept as the voice is measured anew: at 0.98 (20 December 2026) the line takes a topic
-     * of 11 to 24 characters, the shorter ones now said faster than the card plays.
+     * without the pauses of its tags), over the full subscribe card: a warning outside. The window is a length of
+     * the subscribe card, so it is kept as the voice is measured anew and however fast it is played. The owner's line
+     * ("Want to know? Watch the next video: <the next topic>. Subscribe to Akhil Reddy Danda so you don't miss it."),
+     * at the 0.98 the channel's English voice records at (20 December 2026), fits it with a topic of 6 to 23
+     * characters, 96 to 113 spoken characters in all.
      */
     outroSeconds: {min: 6.2, max: 7.3},
     /**
      * The most characters of the topic the outro names after "Watch the next video:", in English, the next lesson's
-     * title after the last video of a day among them: the most that kept the owner's line inside `outroSeconds`, 109
-     * spoken characters, at the pace of 0.94 the channel's English voice was measured at on 15 December 2026. At the 0.98
-     * measured on 20 December the window takes a few characters more, and the titles stay held to this.
+     * title after the last video of a day among them: one more than the owner's line holds inside `outroSeconds` at the
+     * voice's pace now, so a topic of exactly this many draws the warning of that window.
      */
     outroTopicChars: 24,
     /**
@@ -1164,14 +1161,14 @@ function checkTemplate(storyboard: StoryboardV2, add: (level: Issue['level'], p:
 
 /**
  * What a 3-minute Short writes on its case note (src/core/written.ts): the notes its recap writes in the strip are the
- * lines of the prescription, four at most, and the note of its next scene is the next case's question, so a next
+ * lines of the summary, four at most, and the note of its next scene is the next case's question, so a next
  * scene drawn as a diagram has one.
  */
 function checkCaseNotes(storyboard: StoryboardV2, add: (level: Issue['level'], p: string, m: string) => void): void {
   const stripNotes = (scene: StoryboardV2['scenes'][number]): number => (scene.visual.type === 'diagram' ? (scene.visual.steps ?? []).filter((step) => step.do === 'note' && step.near === undefined && !isBigWord(step)).length : 0);
   storyboard.scenes.forEach((scene, index) => {
-    if (scene.role === 'recap' && stripNotes(scene) > RX_LINES_MOST) {
-      add('warning', `scenes[${index}].visual.steps`, `the recap writes ${stripNotes(scene)} notes, and they are the lines of its prescription, which holds ${RX_LINES_MOST}: the notes after the fourth are not written. One short note for each sentence of the recap, four at most.`);
+    if (scene.role === 'recap' && stripNotes(scene) > SUMMARY_LINES_MOST) {
+      add('warning', `scenes[${index}].visual.steps`, `the recap writes ${stripNotes(scene)} notes, and they are the lines of its summary, which holds ${SUMMARY_LINES_MOST}: the notes after the fourth are not written. One short note for each sentence of the recap, four at most.`);
     }
     if (scene.role === 'next' && scene.visual.type === 'diagram' && stripNotes(scene) === 0) {
       add('warning', `scenes[${index}].visual.steps`, 'the next scene writes no note, and its note is the next case: the question written in marker under "NEXT CASE" as it is said. Add a note of a few words that asks it, on the question\'s first word ("Where did the time go?").');
@@ -1391,20 +1388,14 @@ export function openingOf(sentence: string): string {
   return sentence.trim().replace(LEADING, '').split(/\s+/u).slice(0, OPENING_WORDS).join(' ');
 }
 
-/** Titles a voice says in full that are often written short: the spoken name "Doctor Punch" is written "Dr. Punch". */
-const SHORT_TITLES: Readonly<Record<string, string>> = {doctor: 'dr', mister: 'mr', professor: 'prof', saint: 'st'};
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 const nameWords = (spokenName: string): string[] => spokenName.trim().split(/\s+/u).map(escapeRegExp);
 
 /**
  * The channel's name however narration may write it, from the name the voice says: its words in any case, with or
- * without what is between them ("DoctorPunch"), and a title also written short ("Dr. Punch", "Dr.Punch").
+ * without what is between them ("AkhilReddyDanda", "Akhilreddydanda").
  */
-function writtenName(spokenName: string): RegExp {
-  const [first = '', ...rest] = nameWords(spokenName);
-  const short = SHORT_TITLES[first.toLowerCase()];
-  return new RegExp(latinWords([short === undefined ? first : `(?:${first}|${short}\\.?)`, ...rest].join('[\\s.-]*')), 'iu');
-}
+const writtenName = (spokenName: string): RegExp => new RegExp(latinWords(nameWords(spokenName).join('[\\s.-]*')), 'iu');
 
 /** The channel's name as the voice says it: its words as they are, in any case, with spaces between them. */
 const saidName = (spokenName: string): string => nameWords(spokenName).join('\\s+');
@@ -1425,13 +1416,13 @@ export const outroNext = (topic: string): string => `${WATCH_NEXT} ${topic}.`;
 
 /**
  * The words the outro of every video of a series ends on, word for word, with the channel's name as the voice says it
- * (`brand.spokenName`): "Subscribe to Doctor Punch so you don't miss it."
+ * (`brand.spokenName`): "Subscribe to Akhil Reddy Danda so you don't miss it."
  */
 export const outroClose = (spokenName: string): string => `Subscribe to ${spokenName} so you don't miss it.`;
 
 /**
  * The outro of every video of a series, as a writer fills it in: the channel's ask (`brand.outroAsk`), what comes next,
- * and its close: "Want to know? Watch the next video: <the next topic>. Subscribe to Doctor Punch so you don't miss it."
+ * and its close: "Want to know? Watch the next video: <the next topic>. Subscribe to Akhil Reddy Danda so you don't miss it."
  * After the last video of a day, the topic is the next lesson's title. A placeholder is in angle brackets: square brackets
  * are delivery tags, and a narration that says "[the next topic]" is refused for it.
  */
@@ -2139,7 +2130,7 @@ type Find = (rule: string, level: RuleFinding['level'], path: string, message: s
  * answers the open question the next scene ends on; then what comes next, "Watch the next video: <the next topic>.",
  * the topic in a few plain words, and after the last video of a day the next lesson's title; then the close,
  * "Subscribe to <brand.spokenName> so you don't miss it." (`outroClose`), with the channel's name as the voice says it;
- * and nothing else: "Want to know? Watch the next video: where the seconds go. Subscribe to Doctor Punch so you don't
+ * and nothing else: "Want to know? Watch the next video: where the seconds go. Subscribe to Akhil Reddy Danda so you don't
  * miss it." (the owner's words of 15 December 2026). Its words are its spoken text: a delivery tag between them changes
  * none of them.
  *
@@ -2214,10 +2205,10 @@ function checkOutro(text: string, path: string, english: boolean, series: Spoken
   }
 
   if (name === undefined) return;
-  // The name may be in quotes, which the voice does not say: "Subscribe to “Doctor Punch” so you don't miss it."
+  // The name may be in quotes, which the voice does not say: "Subscribe to “Akhil Reddy Danda” so you don't miss it."
   const quoted = new RegExp(`["'](${saidName(name)})["']`, 'iu');
   if (!new RegExp(latinWords(`subscribe\\s+to\\s+["'\\u2018\\u201C]?${saidName(name)}["'\\u2019\\u201D]?`), 'iu').test(text)) {
-    // The name written another way ("Dr. Punch") is what the spoken name is there to keep the voice from misreading.
+    // The name written another way ("Akhilreddydanda") is what the spoken name is there to keep the voice from misreading.
     const written = writtenName(name).exec(text)?.[0];
     const misread = written !== undefined && !new RegExp(`^${saidName(name)}$`, 'iu').test(written);
     find(

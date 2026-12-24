@@ -71,7 +71,7 @@ afterEach(() => project.remove());
 /** The channel with the owner's settings: a series. */
 const asSeries = (config: Config): Config => ({
   ...config,
-  brand: {...config.brand, spokenName: 'Doctor Punch', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.', outroAsk: 'Want to know?'},
+  brand: {...config.brand, spokenName: 'Akhil Reddy Danda', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.', outroAsk: 'Want to know?'},
 });
 /**
  * And the owner's English voice as config/channel.json plays it (0.98 as recorded, 1.05 while it teaches, its ending as

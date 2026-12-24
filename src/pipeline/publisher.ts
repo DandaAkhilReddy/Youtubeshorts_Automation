@@ -54,8 +54,8 @@ import {credentialsFromEnv} from '../youtube/credentials';
 import {YoutubeError} from '../youtube/errors';
 import {shortUrl, type UploadDeps} from '../youtube/upload';
 import {SCHEDULE_CHANGE_UNITS, heldPrivateAdvice, readVisibility, setPublishTime, type ScheduleApi} from '../youtube/visibility';
-import {channelBurnsCaptions, slotCast, type Config} from './config';
-import {castMismatch, narratedInClone, uploadFailureMessage} from './daily';
+import {channelBurnsCaptions, type Config} from './config';
+import {narratedInClone, uploadFailureMessage} from './daily';
 import {currentStoryboard, matchesStoryboard} from './madeFrom';
 import {sha256File} from './produce';
 import {loadLedger, saveLedger, type Ledger, type Publication} from './topics';
@@ -550,11 +550,6 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
           refuse(
             `it was made ${slot.burnCaptions ? 'with' : 'without'} burned-in captions, and the channel has them ${channelBurnsCaptions(config) ? 'on' : 'off'} now (brand.burnCaptions). Run the weekly job for ${week} again to make it again.`,
           );
-          continue;
-        }
-        // The cast is part of the look too: its lane, and the shorter stage the diagrams are laid out on.
-        if (slot.cast !== slotCast(config)) {
-          refuse(`${castMismatch(slot.cast, slotCast(config))}. Run the weekly job for ${week} again to make it again.`);
           continue;
         }
 

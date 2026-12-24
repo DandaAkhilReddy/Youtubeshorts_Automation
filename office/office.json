@@ -1,5 +1,5 @@
 {
-  "about": "The Dr. Punch office: the series calendar, the branches, the delivery names, the boss and his daily schedules (times are the computer's own). Read by `npm run office` and the setup scripts. This repository is public: no names, addresses or personal paths here.",
+  "about": "The Akhilreddydanda office: the series calendar, the branches, the delivery names, the boss and his daily schedules (times are the computer's own). Read by `npm run office` and the setup scripts. This repository is public: no names but the channel's, no addresses or personal paths here.",
   "restart": "2026-12-23",
   "timezone": "Asia/Kolkata",
   "branch": "claude/confident-cori-lhocjj",
@@ -9,16 +9,16 @@
   "takesFolder": "_voice-takes",
   "creditsPerCharacter": 0.45,
   "boss": {
-    "about": "The office's boss: the app's orchestrator, whose id is always god. He is Dr. Punch, the channel's own host: the owner gives the orders and he runs the office. The seed writes this name and face into the office's hive/registry.json, where the app reads them at every start. character names a face of the app's cast: drpunch, his own, which office/patches/drpunch-avatar.patch adds to the app (setup builds the app with every patch in that folder). The app as its authors ship it draws its boss with its own boss face, michael, whatever is written here, so an app built without that patch shows that face. After a change here, seed again in the office account with the app closed: `node --import tsx scripts/office.ts seed` in the office's clone (setup -Role Office does the same).",
-    "name": "Dr. Punch",
-    "character": "drpunch"
+    "about": "The office's boss: the app's orchestrator, whose id is always god. It is named after the channel, Akhilreddydanda, and is an agent, not the owner: the owner gives the orders and he runs the office. The seed writes this name and face into the office's hive/registry.json, where the app reads the name at every start. character is a face of the app's cast: the app draws its boss with its own boss face, michael, whatever is written here. After a change here, seed again in the office account with the app closed: `node --import tsx scripts/office.ts seed` in the office's clone (setup -Role Office does the same).",
+    "name": "Akhilreddydanda",
+    "character": "michael"
   },
   "missions": [
     {
       "id": "open",
       "label": "Open the day",
       "minute": 547,
-      "body": "Open the day. Run `npm --prefix ~/DrPunch/channel run office -- sync`, then `npm --prefix ~/DrPunch/channel run office -- next`. Put the day's cards on the board, one per step, with dependsOn, and brief the team. Owner decisions go on Ask me. Never record, publish, push or delete."
+      "body": "Open the day. Run `npm --prefix ~/Akhilreddydanda/channel run office -- sync`, then `npm --prefix ~/Akhilreddydanda/channel run office -- next`. Put the day's cards on the board, one per step, with dependsOn, and brief the team. Owner decisions go on Ask me. Never record, publish, push or delete."
     },
     {
       "id": "check",
@@ -30,7 +30,7 @@
       "id": "wrap",
       "label": "Wrap up",
       "minute": 1147,
-      "body": "Wrap up. Run `npm --prefix ~/DrPunch/channel run office -- next`: it lists what Record day made, with each language's delivery folder, publish time and titles. For a day on that list with no Upload card yet, post the Upload card with those folders, titles and times. Then have the Fact Desk start the next day."
+      "body": "Wrap up. Run `npm --prefix ~/Akhilreddydanda/channel run office -- next`: it lists what Record day made, with each language's delivery folder, publish time and titles. For a day on that list with no Upload card yet, post the Upload card with those folders, titles and times. Then have the Fact Desk start the next day."
     }
   ]
 }

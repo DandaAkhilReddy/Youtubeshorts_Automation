@@ -213,7 +213,7 @@ export function sketchHeaderLayout(p: Pick<HeaderProps, 'kicker' | 'title' | 'ep
  * Nothing counts the parts: the episode number marks the series, and the title's underline says how far the video
  * has got.
  *
- * A video that draws the cast hands over `leaving` once its hook is over (chrome/headerExit.ts): everything but the
+ * A video with low captions hands over `leaving` once its hook is over (chrome/headerExit.ts): everything but the
  * mark then fades and rises away as one, by the look's `header.rise`, and the mark goes up to the middle of
  * `HEADER_MARK_ROW`, at the same right edge, where it stays.
  */
@@ -230,7 +230,7 @@ export const SketchHeader: React.FC<HeaderProps> = ({kicker, title, episode, acc
   const progress = clamp01(frame / (totalFrames - 1));
   const ring = number ? handRing({x: number.cx, y: number.cy}, number.ringW / 2 / RING_SPREAD, {seed: seed + 3, boil, turns: 1.12, open: 0.1, squash: RING_H / number.ringW}) : null;
 
-  // Once the hook is over in a video that draws the cast, everything but the mark leaves as one, and the mark goes up
+  // Once the hook is over in a video with low captions, everything but the mark leaves as one, and the mark goes up
   // to the top corner (chrome/headerExit.ts): its middle from the topic's line to the middle of `HEADER_MARK_ROW`.
   const left = headerLeft(leaving);
   const markBaseline =

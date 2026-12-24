@@ -16,8 +16,8 @@ import {withClipFrames} from './photos';
 import fs from 'node:fs';
 import {readWavMono} from '../audio/pcm';
 import {voicePauses} from '../audio/quiet';
-import type {CastDesignId, TemplateId} from '../core/brand';
-import {shapeOf, type FormatId} from '../core/format';
+import type {TemplateId} from '../core/brand';
+import {captionsOn, shapeOf, type FormatId} from '../core/format';
 import type {Language} from '../core/languages';
 import {resolveStoryboard, type RenderProps} from '../core/resolve';
 import type {AnyStoryboard} from '../core/storyboard';
@@ -37,8 +37,6 @@ export type PreviewOptions = {
   template?: TemplateId;
   /** Draw with burned-in captions, whatever the channel says. */
   captions?: boolean;
-  /** Draw the channel's cast in this design, whatever the channel says: a 3-minute Short only, never with captions. */
-  cast?: CastDesignId;
   /** The number in the header's circle: the topic's place in the curriculum, as produce writes it. */
   episode: number | null;
   /** The format previewed: the topic's 59-second storyboard unless another is named (content/shorts3 for the 3-minute Short). */
@@ -64,14 +62,10 @@ export type Preview = {
 
 export function previewOf(topicId: string, language: Language, config: Config, options: PreviewOptions): Preview {
   const format: FormatId = options.format ?? 'short59';
-  if (options.cast !== undefined) {
-    if (format !== 'short3') throw new Error('The cast plays in 3-minute Shorts only: preview it with --format short3.');
-  }
   const brand = {
     ...brandFor(config, language),
     ...(options.template ? {template: options.template} : {}),
-    ...(options.captions ? {burnCaptions: true} : {}),
-    ...(options.cast !== undefined ? {cast: {design: options.cast}} : {}),
+    ...(options.captions ? {burnCaptions: captionsOn(config.brand, format)} : {}),
   };
   const stage = stageFor(brand, format);
   // Nothing is voiced for a preview: a narration with a recorded take is held to that take, as a run would hold it.
@@ -88,10 +82,10 @@ export function previewOf(topicId: string, language: Language, config: Config, o
   // pages as the video places them.
   const recorded = timing.source === 'tts' && fs.existsSync(out.voice) ? readWavMono(out.voice) : null;
   const props = withClipFrames(resolveStoryboard(storyboard, timing, {brand, episode: options.episode, pauses: recorded !== null ? voicePauses(recorded) : []}));
-  // Frames in another template, with captions or with the cast, are kept apart from the ones in the channel's own look.
+  // Frames in another template or with captions are kept apart from the ones in the channel's own look.
   const sample =
-    options.template || options.captions || options.cast !== undefined
-      ? {sample: options.template ?? config.brand.template, captions: options.captions === true, ...(options.cast !== undefined ? {cast: options.cast} : {})}
+    options.template || options.captions
+      ? {sample: options.template ?? config.brand.template, captions: options.captions === true}
       : null;
   const shown = sample ? outputPaths(topicId, language, sample, format) : out;
   return {storyboard, props, warnings, stage, timing, reason, folder: shown.stills, sheets: shown.sheets};
@@ -159,7 +153,6 @@ export type StillsRequest = {
   frames?: number[];
   template?: TemplateId;
   captions?: boolean;
-  cast?: CastDesignId;
   /** The format previewed: the topic's 59-second storyboard unless another is named. */
   format?: FormatId;
   /** Draw contact sheets instead of one picture a frame: the frames asked for, or one after every cue, a dozen to a sheet. */
@@ -180,7 +173,7 @@ export type StillsDeps = {
  * line hands its options over as they are, so `--captions` and `--template` reach previewOf. Returns the files drawn.
  */
 export async function stills(topicId: string, request: StillsRequest, config: Config, episode: number | null, deps: StillsDeps): Promise<string[]> {
-  const {storyboard, props, warnings, timing, reason, folder, sheets} = previewOf(topicId, request.language, config, {template: request.template, captions: request.captions, cast: request.cast, episode, format: request.format});
+  const {storyboard, props, warnings, timing, reason, folder, sheets} = previewOf(topicId, request.language, config, {template: request.template, captions: request.captions, episode, format: request.format});
   for (const warning of warnings) deps.log(`warning: ${warning}`);
   for (const scene of props.scenes) {
     const steps = scene.visual.type === 'sequence' ? scene.visual.messages : scene.visual.steps;

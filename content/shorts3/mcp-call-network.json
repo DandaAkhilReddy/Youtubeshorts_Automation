@@ -50,7 +50,7 @@
         "load balancer",
         "AI agents",
         "system design",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",
@@ -74,7 +74,7 @@
         "idempotency",
         "AI agents",
         "system design Telugu",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",
@@ -247,7 +247,7 @@
       },
       "narration": {
         "en": "[curious] Can you {catch}catch who {stole}stole Priya's {two}two seconds? {day}Day one of learning AI, from zero to {hero}hero. {want}Want to know how? {here}Here's how.",
-        "te": "[curious] {catch}పట్టుకోగలరా, {stole}Priya రెండు {two}seconds కొట్టేసిన దొంగని? {day}Day one, AI ని zero to {hero}hero నేర్చుకుందాం. {want}ఎలాగో తెలుసుకోవాలా? {here}ఇదిగో ఇలా."
+        "te": "[curious] {catch}పట్టుకోగలరా, {stole}Priya దగ్గర రెండు {two}seconds కొట్టేసిన దొంగని? {day}Day one, AI ని zero to {hero}hero నేర్చుకుందాం. {want}ఎలాగో తెలుసుకోవాలా? {here}ఇదిగో ఇలా."
       }
     },
     {
@@ -429,8 +429,8 @@
         ]
       },
       "narration": {
-        "en": "{pic}Picture this. {priya}Priya asks where {order}order forty two is, and you {ask}ask your AI. {count}Count with me: {one}one... {two}two... {shipped}shipped! [serious] {someone}Someone stole most of that time.",
-        "te": "{pic}ఊహించుకోండి. {priya}Priya అడిగింది: నా {order}order forty two ఎక్కడ? మీరు {ask}AI ని అడిగారు. {count}లెక్కపెట్టండి: {one}ఒకటి... {two}రెండు... {shipped}ship అయింది! [serious] {someone}చాలా time ఎవరో కొట్టేశారు!"
+        "en": "{pic}Picture this. Your customer {priya}Priya asks where {order}order forty two is, and you {ask}ask your AI. {count}Count with me: {one}one... {two}two... {shipped}shipped! [serious] {someone}Someone stole most of that time.",
+        "te": "{pic}ఊహించుకోండి. Customer {priya}Priya అడిగింది: నా {order}order forty two ఎక్కడ? మీరు {ask}AI ని అడిగారు. {count}లెక్కపెట్టండి: {one}ఒకటి... {two}రెండు... {shipped}ship అయింది! [serious] {someone}చాలా time ఎవరో కొట్టేశారు!"
       },
       "part": "hunt"
     },
@@ -573,7 +573,7 @@
       },
       "narration": {
         "en": "[curious] So who's the time thief? The {radio}radio waves, the {cables}cables, your {db}database, or the {ai}AI model? {pick}Pick one, and {lock}lock it in. [pause] {keep}Remember your suspect.",
-        "te": "[curious] మరి time దొంగ ఎవరు? {radio}Radio ఆ, {cables}cables ఆ, {db}database ఆ, {ai}AI model ఆ? {pick}ఒకటి pick చేసి {lock}lock చేయండి. [pause] {keep}మీ suspect ని మర్చిపోకండి."
+        "te": "[curious] Time దొంగ ఎవరు? {radio}Radio ఆ, {cables}cables ఆ, {db}database ఆ, {ai}AI model ఆ? {pick}ఒకటి pick చేసి {lock}lock చేయండి. [pause] {keep}మీ suspect ని మర్చిపోకండి."
       },
       "part": "hunt"
     },
@@ -712,7 +712,7 @@
         ]
       },
       "narration": {
-        "en": "Here's a {clue}clue. The AI you're {chat}chatting with {isnt}isn't even in your phone. It's in a {data}data center: a {building}building full of computers.",
+        "en": "Here's a {clue}clue. The AI you're {chat}chatting with {isnt}isn't in your phone. It's in a {data}data center: a {building}building full of computers.",
         "te": "{clue}Clue: మీరు {chat}chat చేసే AI, {isnt}phone లోనే లేదు! {data}Data center లో ఉంది: {building}computers నిండిన building."
       },
       "part": "hunt"
@@ -905,7 +905,7 @@
       },
       "narration": {
         "en": "{start}Start the clock. Your question {flies}flies by radio to Wi-Fi or a {cell}cell tower. [serious] {else}Someone else is listening. {rem}Remember him. Then it {races}races as light through {glass}glass fiber. {whole}One whole second, or less than a {blink}blink? [pause]",
-        "te": "{start}Clock start! మీ question, {flies}radio waves గా ఎగురుతుంది, Wi-Fi కో, {cell}cell tower కో. [serious] {else}ఇంకెవడో వింటున్నాడు! {rem}వాణ్ణి మర్చిపోకండి. ఇక {races}light గా దూసుకెళ్తుంది, {glass}glass fiber లో. {whole}ఒక second ఆ, {blink}రెప్పపాటా? [pause]"
+        "te": "{start}Clock start! Question, {flies}radio waves గా ఎగురుతుంది, Wi-Fi కో, {cell}cell tower కో. [serious] {else}ఇంకెవడో వింటున్నాడు! {rem}వాణ్ణి మర్చిపోకండి. {races}Light waves గా దూసుకెళ్తుంది, {glass}glass fiber లో. {whole}ఒక second ఆ, {blink}రెప్పపాటా? [pause]"
       },
       "part": "hunt"
     },
@@ -1477,7 +1477,7 @@
       },
       "narration": {
         "en": "{that}Your app sends that request {again}over the internet to your shop's {server}MCP server, which {finds}finds orders. It's one web request, an {post}HTTP POST, {locked}locked with HTTPS. {tens}Tens of milliseconds.",
-        "te": "{that}App ఆ request {again}internet లో పంపుతుంది, మీ shop {server}MCP server కి. Orders {finds}వెతికేది అదే. ఇది web request: {post}HTTP POST, {locked}HTTPS lock తో. {tens}పదుల milliseconds."
+        "te": "{that}App ఆ request {again}internet లో పంపుతుంది, మీ shop {server}MCP server కి. Orders {finds}వెతికేది అదే. Web request: {post}HTTP POST, {locked}HTTPS lock తో. {tens}పదుల milliseconds."
       },
       "part": "shop"
     },
@@ -1956,7 +1956,7 @@
       },
       "narration": {
         "en": "[excited] {there}There's your thief: the model, and it struck {twice}twice! Once to {req}ask your shop, once to {rep}reply to you. All the trips took under {half}half a second. Did you {guess}guess right?",
-        "te": "[excited] {there}దొరికాడు దొంగ: model! అదీ {twice}రెండుసార్లు! Shop ని {req}అడగడానికి, మళ్ళీ మీకు {rep}చెప్పడానికి. Trips అన్నీ {half}half second లోపే! మీ {guess}guess నిజమైందా?"
+        "te": "[excited] {there}దొరికాడు దొంగ: model! {twice}రెండుసార్లు! Shop ని {req}అడగడానికి, మీకు {rep}చెప్పడానికి. Trips అన్నీ {half}half second లోపే! మీ {guess}guess నిజమైందా?"
       },
       "part": "shop"
     },
@@ -2134,8 +2134,8 @@
         ]
       },
       "narration": {
-        "en": "[serious] But the case isn't {closed}closed. {sometimes}Sometimes an {answer}answer never comes back. So your app hits a {timeout}timeout, a {limit}limit on waiting, and tries {again}again. {looking}Looking again is safe. {paying}Paying again isn't.",
-        "te": "[serious] కానీ case {closed}close కాలేదు. {sometimes}ఒక్కోసారి {answer}answer రాదు. App కి {timeout}timeout ఉంది: waiting కి {limit}limit. దాటితే {again}మళ్ళీ try. {looking}మళ్ళీ చూడటం safe. {paying}మళ్ళీ pay చేయడం కాదు!"
+        "en": "[serious] But the case isn't {closed}closed. {sometimes}Sometimes an {answer}answer never comes back. Your app hits a {timeout}timeout, a {limit}limit on waiting, and tries {again}again. {looking}Looking again is safe. {paying}Paying again isn't.",
+        "te": "[serious] Case {closed}close కాలేదు. {sometimes}ఒక్కోసారి {answer}answer రాదు. App కి {timeout}timeout ఉంది: waiting కి {limit}limit. దాటితే {again}మళ్ళీ try. {looking}మళ్ళీ చూడటం safe. {paying}మళ్ళీ pay చేయడం కాదు!"
       },
       "part": "fail"
     },
@@ -2894,7 +2894,7 @@
       },
       "narration": {
         "en": "[curious] So who {stole}stole most of Priya's {two}two seconds?",
-        "te": "[curious] మరి {stole}Priya రెండు {two}seconds కొట్టేసిన దొంగ ఎవరు?"
+        "te": "[curious] {stole}Priya రెండు {two}seconds కొట్టేసిన దొంగ ఎవరు?"
       }
     },
     {
@@ -3063,7 +3063,7 @@
         ]
       },
       "narration": {
-        "en": "[calm] {model}The model did! It worked twice: once to {ask}ask, once to {answer}answer. All the trips together {took}took under half a second. And every {refund}refund needs an {id}ID, so retries stay {safe}safe.",
+        "en": "[calm] {model}The model did! It worked twice: once to {ask}ask, once to {answer}answer. All the trips {took}took under half a second. And every {refund}refund needs an {id}ID, so retries stay {safe}safe.",
         "te": "[calm] {model}Model ఏ! రెండుసార్లు పనిచేసింది: {ask}అడగడానికి, {answer}చెప్పడానికి. Trips అన్నీ {took}half second లోపే. ప్రతి {refund}refund కి {id}ID ఉంటేనే retry {safe}safe."
       }
     },
@@ -3296,8 +3296,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {next}Want to know? [pause] Watch the next video: inside the hardware. [warmly] Subscribe to Doctor Punch so you don't miss it.",
-        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: hardware లోపలి కథ. [warmly] miss కాకుండా Doctor Punch ని subscribe చేయండి."
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: inside the hardware. [warmly] Subscribe to Akhil Reddy Danda so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: hardware లోపలి కథ. [warmly] Miss అవ్వకుండా Akhil Reddy Danda channel subscribe చేయండి."
       }
     }
   ]

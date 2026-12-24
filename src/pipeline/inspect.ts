@@ -23,7 +23,7 @@ import {endingTempoOf, paceOf, pacingOf, voiceTempoOf, withPersonaProblems} from
 import {lintIssues, lintStoryboard} from '../video/lint';
 import {TEMPLATES, type Tempo} from '../video/templates';
 import {stageFor, tempoOf, type Rect} from '../video/theme';
-import {castOf, loadConfig, spokenBrandOf} from './config';
+import {loadConfig, spokenBrandOf} from './config';
 import {PATHS, storyboardPath} from './paths';
 import {photoIssues} from './photos';
 import {handedOver, handedOverSpoken, isPublished, loadLedger, loadLessons, loadManualPosts} from './topics';
@@ -88,14 +88,10 @@ export type VoiceOptions = {pace?: undefined; voiceTempo?: undefined; endingTemp
 
 /**
  * The stage the channel's videos of a format draw diagrams on, as config/channel.json has it now: shorter when the
- * channel burns captions in, or when it has a cast and the format draws it (`stageFor` in src/video/theme.ts, which
- * the renderer uses too). The format is the storyboard's own, so a 59-second Short is never checked on the stage the
- * cast leaves.
+ * channel burns captions in (`stageFor` in src/video/theme.ts, which the renderer uses too). The format is the
+ * storyboard's own, so a 59-second Short is never checked on the stage of a 3-minute one.
  */
-export const channelStage = (format: VideoFormatId | undefined): Rect => {
-  const config = loadConfig();
-  return stageFor({burnCaptions: config.brand.burnCaptions, cast: castOf(config)}, format);
-};
+export const channelStage = (format: VideoFormatId | undefined): Rect => stageFor(loadConfig().brand, format);
 
 /**
  * The tempo the channel's look draws a storyboard's video at, as config/channel.json has it now: that of its

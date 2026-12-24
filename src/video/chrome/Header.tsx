@@ -28,7 +28,7 @@ export type HeaderProps = {
   /**
    * How far the header has left (chrome/headerExit.ts, `headerPresence`): 0, or left out, is the whole header; 1 is
    * the channel's mark alone, right-aligned in `HEADER_MARK_ROW`. Between, the rest fades and rises by the look's
-   * `header.rise` while the mark goes up. A video that draws the cast hands it over once its hook is over.
+   * `header.rise` while the mark goes up. A video with low captions hands it over once its hook is over.
    */
   leaving?: number;
 };

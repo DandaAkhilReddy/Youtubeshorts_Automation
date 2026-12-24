@@ -8,5 +8,5 @@ import React, {useContext} from 'react';
  */
 export const OnPhoto = React.createContext(false);
 
-/** True while drawing a scene over a photo. A piece drawn outside any scene (the header, the cast) is never on one. */
+/** True while drawing a scene over a photo. A piece drawn outside any scene (the header, the captions) is never on one. */
 export const useOnPhoto = (): boolean => useContext(OnPhoto);

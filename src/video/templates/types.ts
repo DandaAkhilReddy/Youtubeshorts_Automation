@@ -97,20 +97,10 @@ export type Look = {
    */
   highlighter: {color: string; strength: number};
   /**
-   * The band burned-in captions are written on in a video that draws the cast (`CAST_CAPTION_BAND` in theme.ts), as
-   * the first design draws it (the sketch design draws none, and rings the words in `captionInk` instead): the
-   * cast stands behind it, as behind a counter, and it covers the doctor's lower coat. Its fill as hex, laid on solid
-   * so that nothing of his coat shows through beside the words; the colour of its edge; its corner radius in px; and
-   * the colour of the soft shadow it lays on what is behind it, as "r, g, b", with its strength (0 to 1). `text` and
-   * the highlighter are read on it.
-   */
-  captionDesk: {fill: string; edge: string; radius: number; shadowRgb: string; shadow: number};
-  /**
    * How the words of burned-in captions are set off from what is behind them when a design writes them straight on
-   * the board, with no band or box under them (the sketch design with the cast): a crisp ring of `halo` (hex) round
+   * the board, with no band or box under them (the sketch design): a crisp ring of `halo` (hex) round
    * each letter, `width` px wide (as px of the board the words are laid out on), as strong as `alpha` (0 to 1), and a
-   * soft glow of the same colour `soft` px wide under it, so that a word reads over a line of the diagram or the
-   * doctor's coat as on the bare board. Drawn as text shadows, never as a CSS blur.
+   * soft glow of the same colour `soft` px wide under it, so that a word reads over a line of the diagram as on the bare board. Drawn as text shadows, never as a CSS blur.
    */
   captionInk: {halo: string; width: number; alpha: number; soft: number};
   /**
@@ -135,12 +125,6 @@ export type Look = {
    * `haloWidth` px wider than it, as strong as `haloAlpha`. The colours of what is drawn are the look's own.
    */
   overlay: {card: string; alpha: number; radius: number; shadowRgb: string; shadow: number; ink: string; halo: string; haloAlpha: number; haloWidth: number};
-  /**
-   * The channel's cast as this look draws it (src/video/cast), in a design that draws it from the look: the colours
-   * of the characters and the light and shade laid over them. See `CastLook`.
-   */
-  cast: CastLook;
-
   /**
    * Colour laid into the pictures, in a design that fills them (the "sketch" design): what the body of each kind of
    * box is filled with, the dark ink its outline is then drawn in, the numbered badges that say in which order
@@ -334,88 +318,9 @@ export type BoardMotion = {
   /** An underline under words is drawn over this many frames, easing out. */
   underline: number;
   /**
-   * The header of a video that draws the cast, once its hook is over: the title and the line under it leave over
+   * The header of a video with low captions, once its hook is over: the title and the line under it leave over
    * `leave` frames, rising `rise` px as they fade, while the channel's mark goes up to the top corner and the board
    * moves up and grows into the room they leave, along the same eased curve (chrome/headerExit.ts).
    */
   header: {leave: number; rise: number};
-};
-
-/**
- * The colours of the channel's cast, all hex: a baby macaque in his winter coat and the big plush orangutan he keeps
- * beside him, and the light that models them. A cast design draws every part of both in these, read while it draws,
- * so a look could light its cast otherwise; the looks today share one set (`CAST_LOOK` in cast.ts), since the
- * characters are the same on every board.
- */
-export type CastLook = {
-  /**
-   * The soft shadow the cast lays on what it stands on (its contact shadow), so that over a photo it stands in the
-   * picture rather than on it: its colour as "r, g, b", and how strong it is under the middle of him (0 to 1).
-   */
-  contact: {rgb: string; strength: number};
-  /**
-   * His long, wispy coat: the dark fringe that circles his bare face, the deep brown-grey of his crown, back and
-   * shoulders, its middle, a lighter grey-brown, the light grey of his chest, belly and inner arms, and the silver
-   * its tips take in the light.
-   */
-  fur: {fringe: string; deep: string; mid: string; light: string; chest: string; tip: string};
-  /**
-   * His bare skin: the face, its edge where the fur begins, its lit middle, the greyer skin round his eyes, the pinker
-   * nose (its light, its nostrils) and muzzle, the blush low on his cheeks, his ears and their inside, his lips, the
-   * inside of his mouth and its tongue, and the faint lines of the skin.
-   */
-  skin: {
-    face: string;
-    faceEdge: string;
-    faceLight: string;
-    socket: string;
-    nose: string;
-    noseLight: string;
-    nostril: string;
-    muzzle: string;
-    blush: string;
-    ear: string;
-    earIn: string;
-    lip: string;
-    mouth: string;
-    tongue: string;
-    crease: string;
-  };
-  /** His hands and feet, bare and grey: their skin, its light and its deep, the palms and soles, the nails, the outline. */
-  hand: {base: string; light: string; deep: string; palm: string; nail: string; line: string};
-  /** His eyes: the warm brown iris, the amber light in it, its dark rim, the pupil, the dark of the eye round the iris, the lid's edge and its fold. */
-  eye: {iris: string; amber: string; rim: string; pupil: string; ball: string; lid: string; fold: string};
-  /**
-   * The plush: its shaggy coat from the roots to the tips, its cream face and muzzle (their light, their deep, their
-   * edge), its small ears, its round eyes (the white rim, the line round it, the blue iris, its light and its deep,
-   * the pupil), its palms and soles, the stitches of its seams and fingers, and its stitched mouth.
-   */
-  plush: {
-    root: string;
-    deep: string;
-    mid: string;
-    light: string;
-    tip: string;
-    cream: string;
-    creamLight: string;
-    creamDeep: string;
-    creamLine: string;
-    ear: string;
-    earIn: string;
-    eyeWhite: string;
-    eyeRim: string;
-    iris: string;
-    irisLight: string;
-    irisDeep: string;
-    pupil: string;
-    palm: string;
-    palmLight: string;
-    palmDeep: string;
-    stitch: string;
-    mouth: string;
-  };
-  /** The doctor's small stethoscope: its tube, the tube's shade and its light, and the steel of its chest piece. */
-  scope: {tube: string; tubeDeep: string; tubeLight: string; steel: string; steelLight: string; steelDeep: string};
-  /** The light on both: its warm key, which the lit tips and highlights take, and the shade it leaves under and behind. */
-  light: {key: string; shade: string};
 };

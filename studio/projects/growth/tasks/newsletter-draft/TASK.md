@@ -6,7 +6,7 @@ project: growth
 recurring: true
 ---
 
-Draft this week's Dr. Punch newsletter and the pages for last week's episodes, for the owner to approve and publish. Follow your instructions and the drafts-for-approval skill.
+Draft this week's Akhilreddydanda newsletter and the pages for last week's episodes, for the owner to approve and publish. Follow your instructions and the drafts-for-approval skill.
 
 1. List last week's published videos from `content/ledger.json` and read their storyboards.
 2. Draft one page per episode as a task document named after the topic id: the idea, the diagram in words, the key points, the trade-off, the links to the Shorts in each language, and what to watch next.

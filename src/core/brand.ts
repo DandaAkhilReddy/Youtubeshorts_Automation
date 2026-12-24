@@ -5,25 +5,13 @@ export const TEMPLATE_IDS = ['midnight', 'blueprint', 'paper', 'sunset', 'termin
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 
 /**
- * The designs the channel's recurring characters (the doctor and his plush) can be drawn in. What each one is lives
- * with the renderer, in src/video/cast: a design draws the figures from the state the cast engine hands it, and never
- * moves or retimes them. `placeholder` is a plain stand-in of clean shapes, for seeing and testing the engine; the
- * finished designs are added beside it: `storybook` (drawn figures) and `photo` (a photo-real bust of the doctor and his
- * small plush helper, from pictures in public/cast/photo).
+ * Where a channel burns its captions in: true in every video; 'low' only in the formats that write them low on the frame,
+ * in one line at the foot of a larger board (`Format.lowCaptions`: the 3-minute Short and the lesson; the 59-second Short
+ * keeps its full stage and has none); false in none.
  */
-export const CAST_DESIGN_IDS = ['placeholder', 'storybook', 'photo'] as const;
-export type CastDesignId = (typeof CAST_DESIGN_IDS)[number];
-
-/** The channel's recurring characters, and the design they are drawn in. */
-export type CastSetting = {design: CastDesignId};
+export type CaptionSetting = boolean | 'low';
 
 /** The look-and-feel settings that stay the same for every video of a channel. */
-/**
- * Where a channel burns its captions in: true in every video, 'cast' only in the videos that draw its cast (the
- * 3-minute Short and the lesson, under the doctor; the 59-second Short keeps its full stage), false in none.
- */
-export type CaptionSetting = boolean | 'cast';
-
 export type Brand = {
   /**
    * The series label at the top of the header in the first five looks, e.g. "SYSTEM DESIGN · 59s". The `sketch`
@@ -36,8 +24,8 @@ export type Brand = {
   endCard: string;
   accent: ColorName;
   /**
-   * Draw word-by-word subtitles over the video (`CaptionSetting`): true in every video, 'cast' only in the videos that
-   * draw the channel's cast (written under the doctor), false in none. Off by default: the diagram is the content.
+   * Draw word-by-word subtitles over the video (`CaptionSetting`): true in every video, 'low' only in the
+   * formats that write them low on the frame, false in none. Off by default: the diagram is the content.
    * Whether a video of a format has them is `burnsCaptions` (src/core/format.ts).
    */
   burnCaptions: CaptionSetting;
@@ -51,16 +39,9 @@ export type Brand = {
    */
   footer: string | null;
   /**
-   * The channel's recurring characters, drawn in a lane of their own under the strip of a video whose format draws
-   * them (`drawsCast` in src/core/format.ts: the 3-minute Short and the lesson, never the 59-second Short). Its
-   * diagrams are then laid out on a shorter stage (`stageFor` in src/video/theme.ts). Absent: no cast, and the props
-   * of every video are what they were before there was one.
-   */
-  cast?: CastSetting;
-  /**
-   * The name the channel's doctor signs the prescription of a 3-minute Short's recap with, written as it is drawn
+   * The name the summary of a 3-minute Short's recap is signed with, written as it is drawn
    * (src/video/chrome/caseNote.ts): `brand.signature` in config/channel.json, or the channel's spoken name when it has
-   * none. Left out, the prescription is not signed. Plain Latin characters.
+   * none. Left out, the summary is not signed. Plain Latin characters.
    */
   signature?: string;
 };
@@ -76,8 +57,8 @@ export type Brand = {
  */
 export type SpokenBrand = {
   /**
-   * The channel's name written out as the voice says it: "Doctor Punch" for Dr. Punch, which a voice could misread at
-   * "Dr.". Every outro asks to subscribe to it, and no hook names it.
+   * The channel's name written out as the voice says it: "Akhil Reddy Danda" for Akhilreddydanda, which a voice
+   * could misread as one word. Every outro asks to subscribe to it, and no hook names it.
    */
   spokenName?: string;
   /**

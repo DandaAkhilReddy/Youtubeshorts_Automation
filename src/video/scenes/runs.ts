@@ -23,7 +23,7 @@ export type SceneRun = {
   /** Style 2: the scene after draws another picture and cross-dissolves over this one, which stays on while it does. */
   dissolveOut?: true;
   /**
-   * Style 2: a prescription from the scene before is still on the board as this scene starts, so this picture comes in
+   * Style 2: a summary from the scene before is still on the board as this scene starts, so this picture comes in
    * only this many frames on, as the paper goes (schedule.ts); the one before stays under the paper until then.
    */
   wait?: number;

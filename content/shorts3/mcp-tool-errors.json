@@ -516,7 +516,7 @@
       },
       "narration": {
         "en": "{say}Say Swiggy runs an {mcp}MCP server. {tool}It has a tool, {place}place order: {action}an action the model can ask for. {model}So the model {picks}picks it.",
-        "te": "{say}Swiggy కి ఒక {mcp}MCP server ఉంది అనుకోండి. {tool}అందులో ఒక tool, {place}place order: {action}model అడగగలిగే action. {model}Model {picks}దాన్ని pick చేస్తుంది."
+        "te": "{say}Swiggy కి ఒక {mcp}MCP server ఉందనుకోండి. {tool}అందులో ఒక tool, {place}place order: {action}model అడగగలిగే action. {model}Model {picks}దాన్ని pick చేస్తుంది."
       }
     },
     {
@@ -765,7 +765,7 @@
       },
       "narration": {
         "en": "[serious] {but}But Biryani House {closed}closed at nine. {lazy}A lazy server just fails: {code}a protocol error, a bare message, {internal}internal error. {nothing}Nothing says why.",
-        "te": "[serious] {but}కానీ Biryani House {closed}తొమ్మిదికే close. {lazy}Lazy server fail అవుతుంది: {code}protocol error, చిన్న message, {internal}internal error. {nothing}ఎందుకో చెప్పదు."
+        "te": "[serious] {but}Biryani House {closed}తొమ్మిదికే close. {lazy}Lazy server fail అవుతుంది: {code}protocol error, చిన్న message, {internal}internal error. {nothing}ఎందుకో చెప్పదు."
       }
     },
     {
@@ -925,7 +925,7 @@
       },
       "narration": {
         "en": "[curious] {so}So how should a failure sound? {waiter}Think of a waiter. {over}Biryani's over, {pulao}but the pulao is ready. {now}Now you can order.",
-        "te": "[curious] {so}మరి failure ఎలా చెప్పాలి? {waiter}ఒక waiter ని ఊహించండి. {over}Biryani అయిపోయింది, {pulao}pulao ready. {now}ఇప్పుడు order చేయొచ్చు."
+        "te": "[curious] {so}Failure ఎలా చెప్పాలి? {waiter}ఒక waiter ని ఊహించండి. {over}Biryani అయిపోయింది, {pulao}pulao ready. {now}ఇప్పుడు order చేయొచ్చు."
       }
     },
     {
@@ -1235,7 +1235,7 @@
       },
       "narration": {
         "en": "{that}That's a {exec}tool execution error. {flag}It's flagged is error, true. {text}Its text is written {fix}for the model to read and fix. {should}Your app should pass it to the model, {retry}so it can try again.",
-        "te": "{that}దీన్ని {exec}tool execution error అంటారు. {flag}అందులో is error, true. {text}దాని text, {fix}model చదివి fix చేయడానికే. {should}App దాన్ని model కి ఇవ్వాలి, {retry}మళ్ళీ try చేయడానికి."
+        "te": "{that}దీన్ని {exec}tool execution error అంటారు. {flag}Is error, true. {text}దాని text, {fix}model చదివి fix చేయడానికే. {should}App దాన్ని model కి ఇవ్వాలి, {retry}మళ్ళీ try చేయడానికి."
       }
     },
     {
@@ -1619,7 +1619,7 @@
       },
       "narration": {
         "en": "{app}This one usually stays with your app. {may}It may show it to the model, {less}but models are less likely to fix it. {bug}It's a bug in the request, {not}not a closed shop.",
-        "te": "{app}ఇది ఎక్కువగా app దగ్గరే ఆగుతుంది. {may}Model కి చూపించొచ్చు, {less}కానీ fix అయ్యే chance తక్కువ. {bug}ఇది request లో bug, {not}shop close అవ్వడం కాదు."
+        "te": "{app}ఇది ఎక్కువగా app దగ్గరే ఆగుతుంది. {may}Model కి చూపించొచ్చు, {less}fix అయ్యే chance తక్కువ. {bug}ఇది request లో bug, {not}shop close అవ్వడం కాదు."
       }
     },
     {
@@ -1918,7 +1918,7 @@
       },
       "narration": {
         "en": "{but}But your first order {still}still failed. [curious] {so}So how does {dinner}dinner get to you tonight? {watch}Watch what the model reads, {next}and what it does next.",
-        "te": "{but}కానీ మొదటి order {still}fail అయింది. [curious] {so}మరి ఈ రాత్రి {dinner}dinner ఎలా వస్తుంది? {watch}Model ఏం చదివి, {next}ఏం చేస్తుందో చూడండి."
+        "te": "{but}మొదటి order {still}fail అయింది. [curious] {so}ఈ రాత్రి {dinner}dinner ఎలా వస్తుంది? {watch}Model ఏం చదివి, {next}ఏం చేస్తుందో చూడండి."
       }
     },
     {
@@ -2172,7 +2172,7 @@
         ]
       },
       "narration": {
-        "en": "{check}Your app should check with you first: {new}a new restaurant, {same}the same dish. You tap yes, {goes}and it goes to the server {as}as a brand new request. {only}Only the restaurant changed.",
+        "en": "{check}Your app should check with you first: {new}a new restaurant, {same}the same dish. You tap yes, {goes}and it goes to the server {as}as a new request. {only}Only the restaurant changed.",
         "te": "{check}App ముందు మిమ్మల్ని అడగాలి: {new}కొత్త restaurant, {same}అదే dish. మీరు yes అంటారు. {goes}Server కి వెళ్తుంది, {as}కొత్త request గా. {only}మారింది restaurant ఒక్కటే."
       }
     },
@@ -2813,8 +2813,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {next}Want to know? [pause] Watch the next video: timeouts and retries. [warmly] Subscribe to Doctor Punch so you don't miss it.",
-        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: timeouts and retries. [warmly] miss కాకుండా Doctor Punch ని subscribe చేయండి."
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: timeouts and retries. [warmly] Subscribe to Akhil Reddy Danda so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: timeouts and retries. [warmly] Miss అవ్వకుండా Akhil Reddy Danda channel subscribe చేయండి."
       }
     }
   ],
@@ -2836,7 +2836,7 @@
         "MCP server",
         "AI agents",
         "system design",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",
@@ -2861,7 +2861,7 @@
         "MCP server",
         "AI agents",
         "system design Telugu",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",

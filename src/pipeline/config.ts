@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import {z} from 'zod';
-import {CAST_DESIGN_IDS, TEMPLATE_IDS, type Brand, type CastDesignId, type CastSetting, type SpokenBrand} from '../core/brand';
-import {burnsCaptions, castDrawnIn, type VideoFormatId} from '../core/format';
+import {TEMPLATE_IDS, type Brand, type SpokenBrand} from '../core/brand';
+import {burnsCaptions, type VideoFormatId} from '../core/format';
 import {LANGUAGES, type Language} from '../core/languages';
 import {colorSchema} from '../core/storyboard';
 import {modeSchema, quotaSchema, scheduleSchema, storageSchema} from '../schedule/settings';
@@ -27,10 +27,10 @@ export const configSchema = z.strictObject({
     endCard: z.string().max(34),
     accent: colorSchema,
     /**
-     * Burned-in captions: true in every video, "cast" only in the videos that draw the cast (the 3-minute Short and the
-     * lesson, written on a band under the doctor), false in none (`CaptionSetting` in src/core/brand.ts).
+     * Burned-in captions: true in every video, "low" only in the 3-minute Short and the lesson, in one line low on the
+     * frame under a larger board, false in none (`CaptionSetting` in src/core/brand.ts).
      */
-    burnCaptions: z.union([z.boolean(), z.literal('cast')]),
+    burnCaptions: z.union([z.boolean(), z.literal('low')]),
     /** The look of every video of the channel. `yts templates <topic>` renders one video in each of them. */
     template: z.enum(TEMPLATE_IDS).default('midnight'),
     /** Written small on every video, in the header: the channel's web address, for example. Plain Latin characters. */
@@ -38,15 +38,15 @@ export const configSchema = z.strictObject({
     /** Written small at the bottom of every video by the sketch design, under the hook and end-card strip. Plain Latin characters. */
     footer: z.string().min(1).max(24).nullable().default(null),
     /**
-     * The channel's name as the narration says it, in words, so that the voice cannot misread it: "Doctor Punch" for
-     * Dr. Punch. Every 3-minute Short ends asking to subscribe to it (`SpokenBrand` in src/core/brand.ts).
+     * The channel's name as the narration says it, in words, so that the voice cannot misread it: "Akhil Reddy Danda"
+     * for Akhilreddydanda. Every 3-minute Short ends asking to subscribe to it (`SpokenBrand` in src/core/brand.ts).
      * Optional: a channel with none of this, `hookLine`, `subscribeLine` and `outroAsk` holds its 3-minute Shorts to no
      * series.
      */
     spokenName: z
       .string()
       .max(40)
-      .regex(/^[\p{L}\p{N}]+(?:[ '-][\p{L}\p{N}]+)*$/u, 'the channel\'s name as the voice says it is words, one space between them, with no full stop to misread: "Doctor Punch", not "Dr.Punch"')
+      .regex(/^[\p{L}\p{N}]+(?:[ '-][\p{L}\p{N}]+)*$/u, 'the channel\'s name as the voice says it is words, one space between them, with no full stop to misread: "Akhil Reddy Danda", not "Akhil.Reddy"')
       .optional(),
     /** The line every hook of a 3-minute Short says right after its question, word for word: "Want to know how? Here's how." Optional. */
     hookLine: z.string().min(1).max(80).optional(),
@@ -55,15 +55,8 @@ export const configSchema = z.strictObject({
     /** The line every outro of a 3-minute Short opens with, word for word, after the next scene's open question: "Want to know?". Optional. */
     outroAsk: z.string().min(1).max(80).optional(),
     /**
-     * The channel's recurring characters, and the design they are drawn in (`CastSetting` in src/core/brand.ts):
-     * {"design": "<id>"} draws them in every 3-minute Short and lesson, on a shorter stage; false, or no key, draws
-     * none. With burned-in captions too, they are written on a band at the bottom of the cast's lane, which the
-     * doctor stands behind (`CAST_CAPTION_BAND` in src/video/theme.ts).
-     */
-    cast: z.union([z.literal(false), z.strictObject({design: z.enum(CAST_DESIGN_IDS)})]).optional(),
-    /**
-     * The name the channel's doctor signs the prescription of every 3-minute Short's recap with, as it is written on
-     * it (`Brand.signature`). Optional: without it the prescription is signed with `spokenName`. Plain Latin characters.
+     * The name the summary of every 3-minute Short's recap is signed with, as it is written on it
+     * (`Brand.signature`). Optional: without it the summary is signed with `spokenName`. Plain Latin characters.
      */
     signature: z
       .string()
@@ -144,33 +137,19 @@ export function loadConfig(file: string = PATHS.config): Config {
 /**
  * The brand as the renderer wants it, with the end-card handle of the language's own channel. What the narration says
  * (`spokenBrandOf`) is not drawn, and is left out: the props of a video are what they were before there was any. The
- * one thing of it a video writes is the doctor's signature on the prescription of a 3-minute Short: `signature`, or
+ * one thing of it a video writes is the signature on the summary of a 3-minute Short: `signature`, or
  * the spoken name when the channel gives none. The resolver hands it on to a 3-minute Short only, so the props of a
  * 59-second Short stay key for key what they were. Which name it is is the owner's choice, made in
  * config/channel.json alone: nothing else names it.
  */
 export const brandFor = (config: Config, language: Language): Brand => {
-  const {spokenName, hookLine: _hookLine, subscribeLine: _subscribeLine, outroAsk: _outroAsk, signature, cast, ...look} = config.brand;
+  const {spokenName, hookLine: _hookLine, subscribeLine: _subscribeLine, outroAsk: _outroAsk, signature, ...look} = config.brand;
   const signed = signature ?? spokenName;
-  // The cast is handed over only when the channel has one: without it the brand is key for key what it always was.
-  return {...look, ...(cast ? {cast} : {}), handle: config.youtube.channels[language].handle, ...(signed !== undefined ? {signature: signed} : {})};
+  return {...look, handle: config.youtube.channels[language].handle, ...(signed !== undefined ? {signature: signed} : {})};
 };
 
-/** The channel's cast, when it has one: `false` in config/channel.json, and no key, both mean none. */
-export const castOf = (config: Config): CastSetting | undefined => config.brand.cast || undefined;
-
-/**
- * The cast a video of the weekly schedule is drawn with now: the design, or null for none (`castDrawnIn`). The weekly
- * schedule makes 59-second Shorts, which never draw it, so this is null today; a slot records the cast of its video
- * (`cast` in src/schedule/manifest.ts), and the publish job refuses one made otherwise.
- */
 /** Whether the channel's video of a format has burned-in captions now (`burnsCaptions`): a weekly slot's is a 59-second Short's. */
-export const channelBurnsCaptions = (config: Config, format?: VideoFormatId): boolean => burnsCaptions({burnCaptions: config.brand.burnCaptions, cast: castOf(config)}, format);
-
-export const slotCast = (config: Config): CastDesignId | null => {
-  const cast = castOf(config);
-  return castDrawnIn(cast === undefined ? {} : {cast}, undefined);
-};
+export const channelBurnsCaptions = (config: Config, format?: VideoFormatId): boolean => burnsCaptions(config.brand, format);
 
 /** What the channel's narration says the same way in every 3-minute Short (`SpokenBrand` in src/core/brand.ts). */
 export const spokenBrandOf = (config: Config): SpokenBrand => ({

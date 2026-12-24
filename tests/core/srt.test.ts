@@ -1822,7 +1822,7 @@ describe('the caption track: when a line is up', () => {
   });
 
   it('brings a burned-in caption page up with its line of the track, not by the late alignment', () => {
-    // The same two sentences, as pages burned under the cast: the second comes up as the voice comes back at 2.5 s,
+    // The same two sentences, as pages burned in low on the frame: the second comes up as the voice comes back at 2.5 s,
     // as its cue does, and its first word is lit from then; the first page is gone by then.
     const sentences: VoiceTiming = {
       language: 'en',

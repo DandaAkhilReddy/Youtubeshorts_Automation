@@ -3,17 +3,14 @@
     "seriesName": "SYSTEM DESIGN · 59s",
     "endCard": "One concept a day. Follow.",
     "accent": "cyan",
-    "burnCaptions": "cast",
+    "burnCaptions": "low",
     "template": "sketch",
-    "cast": {
-      "design": "photo"
-    },
-    "watermark": "Dr.Punch",
-    "spokenName": "Doctor Punch",
+    "watermark": "Akhilreddydanda",
+    "spokenName": "Akhil Reddy Danda",
     "hookLine": "Want to know how? Here's how.",
     "subscribeLine": "If this is helping, tap subscribe.",
     "outroAsk": "Want to know?",
-    "signature": "Dr.Punch"
+    "signature": "Akhilreddydanda"
   },
   "languages": [
     "en"
@@ -34,7 +31,7 @@
       },
       "hi": {
         "id": "FZkK3TvQ0pjyDmT8fzIW",
-        "name": "Bunty - Punchy, Crisp and Reel King"
+        "name": "Bunty"
       },
       "te": {
         "id": "mpczT0cSl1ToZqjDaMcq",

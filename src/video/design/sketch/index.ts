@@ -38,7 +38,7 @@ import {SketchArrowLabel, SketchBadge, SketchBigWord, SketchBubble, SketchDataRo
  * a hand-drawn finger taps a Subscribe button where a video asks for it (Subscribe.tsx). A 3-minute Short adds the
  * cards of its agenda and recap (PartCard.tsx), a panel of code with a highlighter band (Code.tsx), and its case,
  * written on a sticky note at the top of the board: its question in marker word by word as it is said, the
- * prescription of its recap, and the next case (CaseNote.tsx). A lesson adds
+ * summary of its recap, and the next case (CaseNote.tsx). A lesson adds
  * the card between two chapters, a number circled and a title written on the board (ChapterCard.tsx). A scene with a photo is drawn over it, the
  * photo drifting slowly behind the board's pieces and the board's white kept behind the header and footer (Photo.tsx).
  * The hand itself is in hand.ts.

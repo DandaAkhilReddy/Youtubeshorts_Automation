@@ -259,7 +259,7 @@ describe('the delivery tags of a narration', () => {
     expect(errors(tagged('If a <b and c> d,'))).toContainEqual(expect.stringMatching(/"<b and c>" is a placeholder/));
     expect(errors(tagged('If a < b and c > d,')).filter((error) => error.includes('placeholder'))).toEqual([]);
     // The series' outro as the guide gives it, pasted as it is.
-    expect(errors(tagged(outroLine({outroAsk: 'Want to know?', spokenName: 'Doctor Punch'})))).toContainEqual(expect.stringMatching(/^scenes\[0\]\.narration\.en: "<the next topic>" is a placeholder of a template/));
+    expect(errors(tagged(outroLine({outroAsk: 'Want to know?', spokenName: 'Akhil Reddy Danda'})))).toContainEqual(expect.stringMatching(/^scenes\[0\]\.narration\.en: "<the next topic>" is a placeholder of a template/));
   });
 
   it('refuses a tag inside a cue marker or a word, and a bracket that closes none', () => {

@@ -52,9 +52,9 @@ afterAll(() => fs.rmSync(tmp, {recursive: true, force: true}));
 const template = (): StoryboardV2 => storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/the-template.json', 'utf8')));
 /** The pace voice D is heard at: 0.98 as recorded (measured on 20 December 2026), played at 1.05 while it teaches, and as recorded in its ending. */
 const VOICE_D = {pace: 1.029, ending: 0.98} as const;
-const BRAND = {...DEFAULT_BRAND, template: 'sketch' as const, signature: 'Dr. Example'};
-/** The stage the cast leaves the picture, 656 px tall, as tests/scenes/caseNote.test.ts has it. */
-const CAST_STAGE = {...STAGE, height: 656};
+const BRAND = {...DEFAULT_BRAND, template: 'sketch' as const, signature: 'Ann Example'};
+/** The stage low captions leave the picture, 656 px tall, as tests/scenes/caseNote.test.ts has it. */
+const LOW_STAGE = {...STAGE, height: 656};
 
 /** The same storyboard with every delivery tag taken out of its narration: the same words, cue markers and pictures. */
 function untagged(board: StoryboardV2): StoryboardV2 {
@@ -107,7 +107,7 @@ describe('the case notes of a narration with delivery tags', () => {
     // What is written is the hook line and the notes as they are written, never a tag.
     expect(notes.map((note) => `${note.kind} ${note.size}`)).toEqual(['question headline', 'question asked', 'next headline']);
     expect(notes.map((note) => note.words.map((word) => word.text).join(' '))).toEqual([tagged.hook, tagged.hook, 'Where did the time go?']);
-    expect(notes[1]!.rx!.lines.map((line) => line.text)).toEqual(['MCP: one shared plug']);
+    expect(notes[1]!.summary!.lines.map((line) => line.text)).toEqual(['MCP: one shared plug']);
     // Nothing of a tag is counted. With the same timing, the narration without its tags writes every word on the same
     // frame: in English, where the take's words time them...
     expect(caseNotesOf(plain, timing, props.scenes)).toEqual(notes);
@@ -158,7 +158,7 @@ describe("the case notes at the pace the voice is heard at, its ending at the en
     const [atTempo, heard] = [estimateTiming(board, 'en', VOICE_D.pace), estimateTiming(board, 'en', VOICE_D)];
     const [one, voiceD] = [atTempo, heard].map((timing) => notesOf(resolveStoryboard(board, timing, {brand: BRAND}))) as [CaseNote[], CaseNote[]];
     // Up to the ending the voice is heard at its tempo either way: the hook, the question asked back and its
-    // prescription are written on the same frames.
+    // summary are written on the same frames.
     expect(voiceD.slice(0, 2)).toEqual(one.slice(0, 2));
     // In the ending it is heard as recorded, slower: the next case is put on as the next scene starts, as before, and each
     // word is written later, as it is said, the stretch between two words longer by the ratio of the two paces.
@@ -279,8 +279,8 @@ describe.skipIf(!hasRubberband)('the case notes of a take played as voice D play
 describe("validate and the layout checks of a 3-minute Short, at the pace the voice is heard at and its ending's", () => {
   it("run the rules of the voice and of the case notes in one check, each estimate at the pace the voice is heard at, its ending at the ending's", () => {
     const board = template();
-    // A rule of each: a fourth tag in the next scene, five notes in the recap, and the stage the cast leaves, on which a
-    // prescription of four lines steps the picture back too far.
+    // A rule of each: a fourth tag in the next scene, five notes in the recap, and the stage low captions leave, on which a
+    // summary of four lines steps the picture back too far.
     const next = board.scenes.find((scene) => scene.role === 'next')!;
     next.narration.en = next.narration.en.replace('{back}came back', '[calm] {back}came back');
     const recap = board.scenes.find((scene) => scene.role === 'recap')!;
@@ -297,7 +297,7 @@ describe("validate and the layout checks of a 3-minute Short, at the pace the vo
       estimates.mockClear();
       const inspection = inspectStoryboard(board, ['en'], {
         format: 'short3',
-        stage: CAST_STAGE,
+        stage: LOW_STAGE,
         pace: () => VOICE_D.pace,
         voiceTempo: () => GUIDE3_VOICE.tempo,
         ...(endingTempo !== undefined ? {endingTempo: () => endingTempo} : {}),
@@ -313,11 +313,11 @@ describe("validate and the layout checks of a 3-minute Short, at the pace the vo
     const said = inspection.issues.map((issue) => `${issue.level} ${issue.path}: ${issue.message}`);
     const nextAt = board.scenes.indexOf(next);
     const recapAt = board.scenes.indexOf(recap);
-    // validate: the voice's rule of tags, and the case note's rule of the prescription...
+    // validate: the voice's rule of tags, and the case note's rule of the summary...
     expect(said).toContainEqual(expect.stringMatching(new RegExp(`^warning scenes\\[${nextAt}\\]\\.narration\\.en: the scene has 4 delivery tags`)));
     expect(said).toContainEqual(expect.stringMatching(new RegExp(`^warning scenes\\[${recapAt}\\]\\.visual\\.steps: the recap writes 5 notes`)));
     // ...and the layout checks of the case note, on the stage it is drawn on, where the picture is dimmed under the
-    // prescription instead of stepped back for it: nothing to say of how far it steps back.
+    // summary instead of stepped back for it: nothing to say of how far it steps back.
     expect(said.filter((message) => /the picture steps back to/.test(message))).toEqual([]);
     // Each estimate made for them, validate's and the layout checks' alike, is at the pace the voice is heard at: 0.987
     // while it teaches, and 0.94 in its ending, played as recorded.

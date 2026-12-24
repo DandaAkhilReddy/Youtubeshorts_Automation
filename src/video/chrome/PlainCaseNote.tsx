@@ -31,11 +31,11 @@ const PlainTick: React.FC<{box: Box; shown: number}> = ({box, shown}) => {
 /**
  * The case note of the first design: a card of the look's panels at the top of the stage, its question written in
  * the label font (its key words in the colour the video leads with), the stamp of a next case in the look's colour of
- * failure, and the prescription in that leading colour. A question written whole is on the card from the start, and a
+ * failure, and the summary in that leading colour. A question written whole is on the card from the start, and a
  * line in the leading colour is drawn under each word as the voice says it. It fades in and out where it stands.
  */
 export const PlainCaseNote: React.FC<CaseNoteProps> = ({layout, state, accent}) => {
-  const {paper, question, stamp, rx} = layout;
+  const {paper, question, stamp, summary} = layout;
   const height = state.height;
   const opacity = clamp01(state.landed) * (1 - easeIn(clamp01(state.gone)));
   if (opacity <= 0.001) return null;
@@ -63,17 +63,16 @@ export const PlainCaseNote: React.FC<CaseNoteProps> = ({layout, state, accent}) 
           <Written key={word.index} text={word.text} x={word.x} cy={word.cy} width={word.width} size={question.size} shown={state.words[word.index] ?? 0} color={word.key ? accent : theme.text} />
         ))}
         {question.tick ? <PlainTick box={question.tick} shown={state.tick} /> : null}
-        {rx && state.grown > 0.001 ? (
+        {summary && state.grown > 0.001 ? (
           <g>
-            <line x1={rx.rule.x0} y1={rx.rule.y} x2={rx.rule.x0 + (rx.rule.x1 - rx.rule.x0) * clamp01(state.rule)} y2={rx.rule.y} stroke={theme.textDim} strokeWidth={2} />
-            <Written text="Rx" x={rx.mark.box.cx - rx.mark.box.w / 2} cy={rx.mark.box.cy} width={rx.mark.box.w} size={rx.mark.size} shown={state.mark} color={accent} />
-            {rx.lines.map((line, index) => (
+            <line x1={summary.rule.x0} y1={summary.rule.y} x2={summary.rule.x0 + (summary.rule.x1 - summary.rule.x0) * clamp01(state.rule)} y2={summary.rule.y} stroke={theme.textDim} strokeWidth={2} />
+            {summary.lines.map((line, index) => (
               <g key={index}>
                 <PlainTick box={line.tick} shown={state.lines[index]?.tick ?? 0} />
-                <Written text={line.text} x={line.x} cy={line.cy} width={line.width} size={rx.size} shown={state.lines[index]?.text ?? 0} color={line.color ? COLOR_HEX[line.color] : theme.text} />
+                <Written text={line.text} x={line.x} cy={line.cy} width={line.width} size={summary.size} shown={state.lines[index]?.text ?? 0} color={line.color ? COLOR_HEX[line.color] : theme.text} />
               </g>
             ))}
-            {rx.signature ? <Written text={rx.signature.text} x={rx.signature.box.cx - rx.signature.box.w / 2} cy={rx.signature.box.cy} width={rx.signature.box.w} size={rx.signature.size} shown={state.signature} color={accent} italic /> : null}
+            {summary.signature ? <Written text={summary.signature.text} x={summary.signature.box.cx - summary.signature.box.w / 2} cy={summary.signature.box.cy} width={summary.signature.box.w} size={summary.signature.size} shown={state.signature} color={accent} italic /> : null}
           </g>
         ) : null}
       </svg>

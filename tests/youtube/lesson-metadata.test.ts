@@ -45,7 +45,7 @@ describe('the YouTube text of a lesson', () => {
     const youtube = {
       title: 'What is MCP, end to end: the idea, where the seconds go, and the hardware under one call',
       description: 'What MCP is, where the seconds of one MCP call go on the network, and what the hardware under it does, in one lesson.',
-      tags: ['MCP', 'Model Context Protocol', 'Dr. Punch'],
+      tags: ['MCP', 'Model Context Protocol', 'Akhilreddydanda'],
       hashtags: ['#mcp', '#aiagents'],
     };
     const meta = buildLessonMetadata({title: 'MCP, end to end', youtube, chapters}, 'en');
@@ -71,7 +71,7 @@ describe('the YouTube text of a lesson', () => {
     // The chapters' tags, each once, within the 500 characters of the list.
     expect(meta.tags).toEqual(expect.arrayContaining(['MCP', 'Model Context Protocol', 'what is MCP']));
     // The channel by the name it has now, as its Shorts are tagged, never by the one it had before 14 December.
-    expect(meta.tags).toContain('Dr. Punch');
+    expect(meta.tags).toContain('Akhilreddydanda');
     expect(oldNamesIn(meta.tags.join(', '))).toEqual([]);
     expect(new Set(meta.tags.map((tag) => tag.toLowerCase())).size).toBe(meta.tags.length);
     expect(countTagCharacters(meta.tags)).toBeLessThanOrEqual(YOUTUBE_LIMITS.tagChars);

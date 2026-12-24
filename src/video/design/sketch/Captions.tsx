@@ -10,9 +10,8 @@ const NEXT_INK = 0.5;
 
 /**
  * Burned-in captions on the whiteboard: the narration written in ink under the diagram, a page at a time, with no
- * panel, band or box behind it, also with the cast (where the words are written on the band the doctor stands
- * behind, `backing`, and nothing is laid on it). Each letter is ringed in the look's `captionInk`, the board's own
- * colour, so that a word reads over a marker line or the doctor's coat as on the bare board. The word being said is
+ * panel, band or box behind it. Each letter is ringed in the look's `captionInk`, the board's own
+ * colour, so that a word reads over a marker line as on the bare board. The word being said is
  * marked the way a presenter marks a word, with a highlighter pulled across it, and the mark moves on to the next
  * word as it is said; words already said are in full ink and the ones still to come a little lighter. English is
  * written in the board's handwriting; in Hindi and Telugu each word is written in a face that can draw it, so the

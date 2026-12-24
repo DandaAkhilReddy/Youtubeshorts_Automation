@@ -617,7 +617,7 @@
       },
       "narration": {
         "en": "[serious] {nothing}But nothing comes back. {no}No result, no error. {spin}The phone just spins. {ten}Ten seconds. {thirty}Thirty. {minute}A minute. {placed}Was it placed, {lost}or lost?",
-        "te": "[serious] {nothing}ఏమీ రాదు. {no}Result లేదు, error లేదు. {spin}Phone తిరుగుతోంది. {ten}పది seconds. {thirty}ముప్పై. {minute}ఒక నిమిషం. {placed}Order అయిందా, {lost}పోయిందా?"
+        "te": "[serious] {nothing}ఏమీ రాదు. {no}Result లేదు, error లేదు. {spin}Phone తిరుగుతోంది. {ten}పది seconds. {thirty}ముప్పై. {minute}నిమిషం. {placed}Order అయిందా, {lost}పోయిందా?"
       }
     },
     {
@@ -1322,7 +1322,7 @@
       },
       "narration": {
         "en": "[curious] {but}But Swiggy {still}never answered, and you're hungry. {so}So how does your AI {try}try again {without}without making it worse? {retry}It retries: {sends}sends the call again.",
-        "te": "[curious] {but}కానీ Swiggy {still}పలకలేదు, మీకేమో ఆకలి. {so}మరి మీ AI {try}మళ్ళీ ఎలా try చేయాలి, {without}ఇంకా పాడుచేయకుండా? {retry}Retry: {sends}call మళ్ళీ పంపుతుంది."
+        "te": "[curious] {but}Swiggy {still}పలకలేదు, మీకేమో ఆకలి. {so}మీ AI {try}మళ్ళీ ఎలా try చేయాలి, {without}ఇంకా పాడుచేయకుండా? {retry}Retry: {sends}call మళ్ళీ పంపుతుంది."
       }
     },
     {
@@ -1487,7 +1487,7 @@
       },
       "narration": {
         "en": "[serious] {but}But what if Swiggy is {swamped}swamped at dinner time? {thousands}Thousands of apps {retry}retry at once, {again}again and again. {more}More load {slow}on a server already slow.",
-        "te": "[serious] {but}కానీ dinner time లో Swiggy {swamped}busy గా ఉంటే? {thousands}వేల apps {retry}ఒకేసారి retry చేస్తాయి, {again}మళ్ళీ మళ్ళీ. {more}ఇంకా load, {slow}అసలే slow server మీద."
+        "te": "[serious] {but}Dinner time లో Swiggy {swamped}busy గా ఉంటే? {thousands}వేల apps {retry}ఒకేసారి retry చేస్తాయి, {again}మళ్ళీ మళ్ళీ. {more}ఇంకా load, {slow}అసలే slow server మీద."
       }
     },
     {
@@ -2082,7 +2082,7 @@
       },
       "narration": {
         "en": "[serious] {here}Here's the part most people miss. {closing}A closed stream asks the server to stop. {late}It may be too late: {kitchen}the restaurant has your order. {again}Send it again, {two}that's two biryanis, {paid}paid twice.",
-        "te": "[serious] {here}చాలామంది miss అయ్యేది ఇదే. {closing}Stream మూస్తే, ఆపమని అర్థం. {late}కానీ late కావచ్చు: {kitchen}order restaurant కి చేరింది. {again}మళ్ళీ పంపితే, {two}రెండు biryanis, {paid}రెండు payments."
+        "te": "[serious] {here}చాలామంది miss అయ్యేది ఇదే. {closing}Stream మూస్తే, ఆపమని అర్థం. {late}Late కావచ్చు: {kitchen}order restaurant కి చేరింది. {again}మళ్ళీ పంపితే, {two}రెండు biryanis, {paid}రెండు payments."
       }
     },
     {
@@ -2299,7 +2299,7 @@
         ]
       },
       "narration": {
-        "en": "{that}That's called idempotent: {twice}doing it twice has the same effect as once. {say}A tool can say so with a hint: {true}idempotent, true. {trust}It's a hint, not a promise.",
+        "en": "{that}That's called idempotent: {twice}doing it twice has the same effect as once. {say}A tool can say so with a hint: {true}idempotent, true. {trust}A hint, not a promise.",
         "te": "{that}దీన్నే idempotent అంటారు: {twice}రెండుసార్లు చేసినా ఒకసారి చేసినట్టే. {say}Tool hint తో చెప్పొచ్చు: {true}idempotent, true. {trust}hint మాత్రమే, promise కాదు."
       }
     },
@@ -2588,7 +2588,7 @@
       },
       "narration": {
         "en": "[curious] {so}So how did your AI {keep}keep trying when Swiggy {never}never answered, {yet}yet {once}order once?",
-        "te": "[curious] {so}మరి మీ AI {keep}మళ్ళీ try చేసి, {never}Swiggy పలకకపోయినా, {yet}ఒక్కసారే {once}ఆర్డర్ ఎలా చేసింది?"
+        "te": "[curious] {so}మీ AI {keep}మళ్ళీ try చేసి, {never}Swiggy పలకకపోయినా, {yet}ఒక్కసారే {once}ఆర్డర్ ఎలా చేసింది?"
       }
     },
     {
@@ -2893,8 +2893,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {next}Want to know? [pause] Watch the next video: what breaks physically. [warmly] Subscribe to Doctor Punch so you don't miss it.",
-        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: physical గా ఏం break అవుతుంది. [warmly] miss కాకుండా Doctor Punch ని subscribe చేయండి."
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: what breaks physically. [warmly] Subscribe to Akhil Reddy Danda so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: ఏ hardware break అవుతుంది. [warmly] Miss అవ్వకుండా Akhil Reddy Danda channel subscribe చేయండి."
       }
     }
   ],
@@ -2917,7 +2917,7 @@
         "Claude",
         "Swiggy",
         "system design",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",
@@ -2942,7 +2942,7 @@
         "AI agents",
         "Swiggy",
         "system design Telugu",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",

@@ -1,10 +1,9 @@
 /**
- * The widescreen lesson draws each chapter's board, cast and captions in places of its own, through a switch the Short
- * never turns (`BoardParts` in src/video/Short.tsx) and a lane the Short never has (the cast's ceiling and its lane
- * button in src/video/cast/acting.ts). None of it may change a Short: these are the hashes of the markup every Short
- * drew before the lesson went widescreen, at frames through the whole of it (the header leaving, the lane's subscribe
- * button, the captions, the close), for the 3-minute Shorts with the channel's cast and captions and for a 59-second
- * Short. The markup is the picture: what the browser draws from it is fixed by it, the fonts and the pictures.
+ * The widescreen lesson draws each chapter's board and captions in places of its own, through a switch the Short never
+ * turns (`OnShort` in src/video/Short.tsx). None of it may change a Short: these are the hashes of the markup of every
+ * Short here, at frames through the whole of it (the header leaving, the subscribe button, the captions, the close), for
+ * the 3-minute Shorts with the channel's low captions and for a 59-second Short. The markup is the picture: what the
+ * browser draws from it is fixed by it, the fonts and the pictures.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -34,8 +33,8 @@ vi.mock('../../src/video/fonts.gen', () => ({fontsLoaded: Promise.resolve([])}))
 
 afterAll(() => applyTemplate(DEFAULT_BRAND.template));
 
-/** The channel's brand as config/channel.json has it: the sketch look, the photo cast, captions with the cast, the mark. */
-const BRAND = {...DEFAULT_BRAND, template: 'sketch' as const, cast: {design: 'photo' as const}, burnCaptions: 'cast' as const, watermark: 'Dr.Punch', footer: null};
+/** The channel's brand as config/channel.json has it: the sketch look, captions low on the frame, the mark. */
+const BRAND = {...DEFAULT_BRAND, template: 'sketch' as const, burnCaptions: 'low' as const, watermark: 'Akhilreddydanda', footer: null};
 
 const hashOf = (props: Parameters<typeof Short>[0], frames: readonly number[]): string => {
   const hash = crypto.createHash('sha256');
@@ -47,21 +46,26 @@ const hashOf = (props: Parameters<typeof Short>[0], frames: readonly number[]): 
 };
 
 /**
- * The storyboards the hashes were taken of, copied from content/ as they were at f5e94f8 (three 3-minute Shorts and a
- * 59-second one), so that a later edit of a storyboard changes no hash: only a change to the code that draws a Short does.
+ * The storyboards the hashes are of, copied from content/ (three 3-minute Shorts and a 59-second one), so that a later
+ * edit of a storyboard changes no hash: only a change to the code that draws a Short does.
  */
 const FIXTURES = 'tests/fixtures/short-unchanged';
 
-/** The markup hashes every Short drew before the lesson went widescreen (commit f5e94f8). */
+/**
+ * The markup hashes, taken on 24 December 2026, when the channel took its name of now and no figure was drawn beside the
+ * 3-minute boards any more. Of the 59-second Short only the mark changed: with the mark of before it still hashed to what
+ * it had since the lesson went widescreen (commit f5e94f8). Of the 3-minute Shorts the last line and the mark changed,
+ * and the small subscribe button moved into the strip; their boards were compared with the ones of before, frame by frame.
+ */
 const BEFORE: Record<string, string> = {
-  'mcp-call-hardware': 'e3b723304234177f06c5daae7d5b4158b7ae61bbef880763c5864b157c6f361a',
-  'mcp-call-network': '1b00e3325c347519bdcf8170d42acfec46c640edcd3b0b3d1ea1dfe1c094299e',
-  'what-is-mcp': '2b09787724559502cc8145ce29460a14c93df0fd73327cd669f34cd71b08adbc',
-  'load-balancing (59 s)': '067c4361d50df7c10312c04cd9f823ec98f8295c8eaeaf4bb082d299c274e945',
+  'mcp-call-hardware': 'cb646d27311a77823048e5fcd3fc30225aead826b53cfb57558d106f5dfda44f',
+  'mcp-call-network': '8303cff3bb30b8cadb6853bd3ded213cbcb841641def5f9cc8221cc049524dc2',
+  'what-is-mcp': '1b5a0464e1c5562767b06c90751f324fb27cf56e02134d3064259a4495444604',
+  'load-balancing (59 s)': '92d73cef22600c3eae097331432f2268a3144265093092c292133ea625bb8b57',
 };
 
-describe('a Short, after the lesson went widescreen', () => {
-  it('draws every frame exactly as it did before: the 3-minute Shorts with the cast and captions, and a 59-second Short', () => {
+describe('a Short, beside the widescreen lesson', () => {
+  it('draws every frame exactly as it did before: the 3-minute Shorts with low captions, and a 59-second Short', () => {
     const now: Record<string, string> = {};
     for (const name of ['mcp-call-hardware', 'mcp-call-network', 'what-is-mcp']) {
       const storyboard = storyboardV2Schema.parse(JSON.parse(fs.readFileSync(`${FIXTURES}/${name}.json`, 'utf8')));
@@ -73,7 +77,7 @@ describe('a Short, after the lesson went widescreen', () => {
       now[name] = hashOf(props, frames);
     }
     const short = storyboardSchema.parse(JSON.parse(fs.readFileSync(`${FIXTURES}/load-balancing.json`, 'utf8')));
-    const props = resolveStoryboard(short, estimateTiming(short, 'en'), {brand: {...BRAND, cast: undefined, burnCaptions: false}, episode: 1});
+    const props = resolveStoryboard(short, estimateTiming(short, 'en'), {brand: {...BRAND, burnCaptions: false}, episode: 1});
     applyTemplate(BRAND.template, props.format);
     now['load-balancing (59 s)'] = hashOf(props, [0, 300, 900, 1500, 1769]);
     if (process.env.PRINT_SHORT_HASHES) console.log(JSON.stringify(now, null, 2));

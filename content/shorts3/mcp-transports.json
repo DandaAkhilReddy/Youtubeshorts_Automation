@@ -208,7 +208,7 @@
       },
       "narration": {
         "en": "[curious] {can}Can one tiny {note}note reach your {laptop}laptop and a server {across}across the {world}world? {day}Day two of learning AI, from zero to hero. {want}Want to know how? {heres}Here's how.",
-        "te": "[curious] {can}ఒక్క చిన్న {note}note, మీ {laptop}laptop కీ, {across}ప్రపంచం అవతలి server కీ {world}చేరగలదా? {day}Day two, AI ని zero to hero నేర్చుకుందాం. {want}ఎలాగో తెలుసుకోవాలనుందా? {heres}ఇదిగో ఇలా."
+        "te": "[curious] {can}ఒక్క చిన్న {note}note, మీ {laptop}laptop కీ, {across}ప్రపంచం అవతలి server కీ {world}చేరగలదా? {day}Day two, AI ని zero to hero నేర్చుకుందాం. {want}ఎలాగో తెలుసుకోవాలా? {heres}ఇదిగో ఇలా."
       }
     },
     {
@@ -326,8 +326,8 @@
         ]
       },
       "narration": {
-        "en": "{say}Say you ask Claude or ChatGPT: {free}am I free on Friday? {your}Your plans live in Google Calendar. {so}So the app writes one small note, {asking}asking a calendar server for Friday.",
-        "te": "{say}మీరు Claude నో ChatGPT నో అడిగారు అనుకోండి: {free}Friday నేను free నా? {your}మీ plans Google Calendar లో ఉంటాయి. {so}అందుకే app ఒక చిన్న note రాస్తుంది, {asking}calendar server ని Friday గురించి అడుగుతూ."
+        "en": "{say}Say you ask Claude or ChatGPT: {free}am I free on Friday? {your}Your plans live in Google Calendar. {so}So the app writes one small note, {asking}asking a calendar server for Friday's events.",
+        "te": "{say}Claude నో ChatGPT నో అడిగారు: {free}Friday నేను free నా? {your}మీ plans Google Calendar లో ఉంటాయి. {so}అందుకే app ఒక చిన్న note రాస్తుంది, {asking}calendar server ని Friday గురించి అడుగుతూ."
       }
     },
     {
@@ -450,8 +450,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {but}But where does that server run? {sometimes}Sometimes, {right}right on your laptop. {claude}The Claude desktop app {starts}starts it {own}as its own small program.",
-        "te": "[curious] {but}కానీ ఆ server ఎక్కడ run అవుతుంది? {sometimes}కొన్నిసార్లు {right}మీ laptop లోనే. {claude}Claude desktop app {starts}దాన్ని start చేస్తుంది, {own}తన సొంత చిన్న program గా."
+        "en": "[curious] {but}But where does that server run? {sometimes}Sometimes, {right}right there on your laptop. {claude}The Claude desktop app {starts}starts it {own}as its own small program, in the background.",
+        "te": "[curious] {but}ఆ server ఎక్కడ run అవుతుంది? {sometimes}కొన్నిసార్లు {right}మీ laptop లోనే. {claude}Claude desktop app {starts}దాన్ని start చేస్తుంది, {own}తన సొంత చిన్న program గా."
       }
     },
     {
@@ -590,7 +590,7 @@
         ]
       },
       "narration": {
-        "en": "{between}Between them runs a pipe: {text}text goes in one end {out}and out the other. {app}The app writes the note {in}into the server's input. The answer {comes}comes back on its output.",
+        "en": "{between}Between them runs a pipe: {text}text goes in one end {out}and out the other. {app}The app writes the note {in}into the server's input. The answer {comes}comes back on the server's output.",
         "te": "{between}వాటి మధ్య ఒక pipe: {text}text ఒక వైపు లోపలికి, {out}ఇంకో వైపు బయటికి. {app}App note ని {in}server input లోకి రాస్తుంది. Answer {comes}దాని output లో తిరిగొస్తుంది."
       }
     },
@@ -663,7 +663,7 @@
       },
       "narration": {
         "en": "{each}Each note is {one}one line of text, {a}and a new line {ends}ends it. {so}So a note never {holds}holds a line break inside. {this}This way of carrying notes is called stdio: {standard}standard input and output.",
-        "te": "{each}ప్రతి note {one}ఒకే line text, {a}new line {ends}దాన్ని ముగిస్తుంది. {so}అందుకే note లోపల {holds}line break ఉండకూడదు. {this}Notes ని ఇలా మోసే పద్ధతి పేరు stdio: {standard}standard input, output."
+        "te": "{each}ప్రతి note {one}ఒకే line text, {a}new line {ends}దాన్ని ముగిస్తుంది. {so}అందుకే note లోపల {holds}line break ఉండకూడదు. {this}ఈ పద్ధతి పేరు stdio: {standard}standard input, output."
       }
     },
     {
@@ -1060,8 +1060,8 @@
         ]
       },
       "narration": {
-        "en": "[serious] But what if the server {prints}prints one stray line? {expects}The app expects only notes, {breaks}and that line breaks it. {so}So the server {sends}sends its logs {down}down a separate {pipe}pipe.",
-        "te": "[serious] కానీ server ఒక్క {prints}stray line print చేస్తే? {expects}App notes మాత్రమే ఆశిస్తుంది, {breaks}ఆ line దాన్ని break చేస్తుంది. {so}అందుకే server {sends}logs ని {down}వేరే {pipe}pipe లో పంపుతుంది."
+        "en": "[serious] But what if the server {prints}prints one stray line? {expects}The app expects only notes on that pipe, {breaks}and that line breaks the conversation. {so}So the server {sends}sends its logs {down}down a separate {pipe}pipe.",
+        "te": "[serious] Server ఒక్క {prints}stray line print చేస్తే? {expects}App notes మాత్రమే ఆశిస్తుంది, {breaks}ఆ line దాన్ని break చేస్తుంది. {so}అందుకే server {sends}logs ని {down}వేరే {pipe}pipe లో పంపుతుంది."
       }
     },
     {
@@ -1192,8 +1192,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {but}But what about ChatGPT? {it}It runs in a data center, {not}not on your laptop. {so}So the calendar server {lives}lives on the web, {at}at one address.",
-        "te": "[curious] {but}మరి ChatGPT సంగతి? {it}అది data center లో run అవుతుంది, {not}మీ laptop లో కాదు. {so}అందుకే calendar server {lives}web లో ఉంటుంది, {at}ఒకే address దగ్గర."
+        "en": "[curious] {but}But what about ChatGPT? {it}It runs in a data center, {not}not on your laptop. {so}So no pipe can reach it: the calendar server {lives}lives on the web, {at}at one address.",
+        "te": "[curious] {but}మరి ChatGPT సంగతి? {it}అది data center లో run అవుతుంది, {not}మీ laptop లో కాదు. {so}అందుకే calendar server {lives}web లో ఉంటుంది, {at}ఒకే address లో."
       }
     },
     {
@@ -1400,7 +1400,7 @@
         ]
       },
       "narration": {
-        "en": "{on}On the outside, the request {repeats}repeats a few things: {version}the version, {method}the method, {tool}the tool. {so}So a load balancer can route it {without}without opening the note.",
+        "en": "{on}On the outside, the request {repeats}repeats a few things: {version}the version, {method}the method, {tool}the tool. {so}So a load balancer can pick the right server {without}without opening the note.",
         "te": "{on}బయట వైపు, request కొన్ని విషయాలు {repeats}మళ్ళీ రాస్తుంది: {version}version, {method}method, {tool}tool పేరు. {so}అందుకే load balancer note {without}తెరవకుండానే route చేయగలదు."
       }
     },
@@ -1485,7 +1485,7 @@
         ]
       },
       "narration": {
-        "en": "{the}The server answers in one of two {ways}ways. A short answer is {one}one JSON reply. {slow}A long job {opens}opens a stream: {progress}progress first, {then}then the answer. {that}That stream is SSE, {sent}server-sent events.",
+        "en": "{the}The server answers in one of two {ways}ways. A short answer is {one}one JSON reply. {slow}A long job {opens}opens a stream that stays open: {progress}progress first, {then}then the answer. {that}That stream is SSE, {sent}server-sent events.",
         "te": "{the}Server రెండు {ways}రకాలుగా answer ఇవ్వగలదు. చిన్న answer అయితే {one}ఒకే JSON reply. {slow}పెద్ద పని అయితే {opens}ఒక stream తెరుస్తుంది: {progress}ముందు progress, {then}తర్వాత answer. {that}ఆ stream పేరు SSE, {sent}server-sent events."
       }
     },
@@ -1633,8 +1633,8 @@
         ]
       },
       "narration": {
-        "en": "{both}Both ways are called transports. {stdio}Stdio on your laptop, {streamable}Streamable HTTP on the web. [excited] {inside}And the note inside {is}is exactly the same.",
-        "te": "{both}ఈ రెండు పద్ధతులనీ transports అంటారు. {stdio}Laptop లో stdio, {streamable}web లో Streamable HTTP. [excited] {inside}లోపలి note మాత్రం {is}అచ్చం అదే."
+        "en": "{both}Both ways are called transports. {stdio}Stdio on your laptop, {streamable}Streamable HTTP on the web. [excited] {inside}And the note inside {is}is exactly the same in both.",
+        "te": "{both}ఈ రెండు పద్ధతులనీ transports అంటారు. {stdio}Laptop లో stdio, {streamable}web లో Streamable HTTP. [excited] {inside}లోపలి note {is}అచ్చం అదే."
       }
     },
     {
@@ -1818,7 +1818,7 @@
       },
       "narration": {
         "en": "[curious] {so}So is the web way slow? {start}Start the clock. {each}Each POST goes {and}there and back. {in}Nearby, tens of milliseconds. {far}Across the world, a tenth of a second. {first}The first one {pays}also pays for setup: TCP and TLS.",
-        "te": "[curious] {so}మరి web పద్ధతి slow నా? {start}Clock start. {each}ప్రతి POST {and}వెళ్ళి వెనక్కి వస్తుంది. {in}దగ్గరైతే పదుల milliseconds. {far}ప్రపంచం అవతల అయితే second లో పదో వంతు. {first}మొదటి request కి {pays}setup trips కూడా, TCP, TLS."
+        "te": "[curious] {so}Web పద్ధతి slow నా? {start}Clock start. {each}ప్రతి POST {and}వెళ్ళి వెనక్కి వస్తుంది. {in}దగ్గరైతే పదుల milliseconds. {far}ప్రపంచం అవతల అయితే second లో పదో వంతు. {first}మొదటి request కి {pays}setup trips కూడా, TCP, TLS."
       }
     },
     {
@@ -1934,7 +1934,7 @@
       },
       "narration": {
         "en": "{side}Side by side: {pipe}the pipe, {under}under a millisecond. {web}The web, {about}a tenth of a second. [thoughtful] {both}Both are tiny {next}next to the {model}model's thinking time.",
-        "te": "{side}పక్కపక్కనే చూడండి: {pipe}pipe, {under}millisecond లోపే. {web}Web, {about}second లో పదో వంతు. [thoughtful] {both}రెండూ చిన్నవే, {next}model {model}ఆలోచించే time తో పోలిస్తే."
+        "te": "{side}పక్కపక్కనే: {pipe}pipe, {under}millisecond లోపే. {web}Web, {about}second లో పదో వంతు. [thoughtful] {both}రెండూ చిన్నవే, {next}model {model}ఆలోచించే time తో పోలిస్తే."
       }
     },
     {
@@ -2088,7 +2088,7 @@
         ]
       },
       "narration": {
-        "en": "{either}Either way, {the}the server {asks}asks Google for Friday {and}and sends back {one}one reply note. {your}Your AI says: [pause] {dentist}dentist at ten, {free}free after that.",
+        "en": "{either}Either way, {the}the server {asks}asks Google for Friday {and}and sends back {one}one reply note. {your}Your AI says: [pause] {dentist}dentist at ten, {free}and you're free after that.",
         "te": "{either}ఏ పద్ధతైనా, {the}server {asks}Google ని Friday గురించి అడిగి, {and}తిరిగి {one}ఒక reply note పంపుతుంది. {your}మీ AI చెబుతుంది: [pause] {dentist}పది గంటలకి dentist, {free}తర్వాత free."
       }
     },
@@ -2197,7 +2197,7 @@
       },
       "narration": {
         "en": "[curious] {so}So how did one note reach {your}your laptop {and}and across the {world}world?",
-        "te": "[curious] {so}మరి ఒక్క note {your}మీ laptop కీ, {and}ప్రపంచం అవతలికీ {world}ఎలా చేరింది?"
+        "te": "[curious] {so}ఒక్క note {your}మీ laptop కీ, {and}ప్రపంచం అవతలికీ {world}ఎలా చేరింది?"
       }
     },
     {
@@ -2345,8 +2345,8 @@
         ]
       },
       "narration": {
-        "en": "[calm] {same}The note itself never changed. On your laptop, {pipe}it ran down a pipe, {line}one line. On the web, {post}it rode its own HTTP POST. {transport}The transport changes; {note}the note stays the same.",
-        "te": "[calm] {same}Note మాత్రం ఎప్పుడూ మారలేదు. Laptop లో {pipe}pipe లో వెళ్ళింది, {line}ఒక line గా. Web లో {post}తన సొంత HTTP POST లో. {transport}Transport మారుతుంది, {note}note అలాగే ఉంటుంది."
+        "en": "[calm] {same}The note itself never changed. On your laptop, {pipe}it ran down a pipe, {line}one line of text. On the web, {post}it rode its own HTTP POST. {transport}The transport changes; {note}the note stays the same.",
+        "te": "[calm] {same}Note ఎప్పుడూ మారలేదు. Laptop లో {pipe}pipe లో వెళ్ళింది, {line}ఒక line గా. Web లో {post}తన సొంత HTTP POST లో. {transport}Transport మారుతుంది, {note}note అలాగే ఉంటుంది."
       }
     },
     {
@@ -2453,7 +2453,7 @@
       },
       "narration": {
         "en": "[thoughtful] {pipes}Pipes and {wires}wires don't carry {letters}letters. [pause] {so}So what does your note {become}become? [long pause]",
-        "te": "[thoughtful] {pipes}Pipes, {wires}wires ఎప్పుడూ {letters}letters ని మోయవు. [pause] {so}మరి మీ note {become}ఏమవుతుంది? [long pause]"
+        "te": "[thoughtful] {pipes}Pipes, {wires}wires ఎప్పుడూ {letters}letters ని మోయవు. [pause] {so}మీ note {become}ఏమవుతుంది? [long pause]"
       }
     },
     {
@@ -2501,8 +2501,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {next}Want to know? [pause] Watch the next video: a message as bytes. [warmly] Subscribe to Doctor Punch so you don't miss it.",
-        "te": "[curious] {next}తెలుసుకోవాలనుందా? [pause] తర్వాతి video చూడండి: bytes గా ఒక message. [warmly] miss అవ్వకుండా Doctor Punch ని subscribe చేయండి."
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: a message as bytes. [warmly] Subscribe to Akhil Reddy Danda so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: bytes గా ఒక message. [warmly] Miss అవ్వకుండా Akhil Reddy Danda channel subscribe చేయండి."
       }
     }
   ],
@@ -2525,7 +2525,7 @@
         "Claude",
         "ChatGPT",
         "system design",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",
@@ -2550,7 +2550,7 @@
         "SSE",
         "AI agents",
         "system design Telugu",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",

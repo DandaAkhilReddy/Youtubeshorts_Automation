@@ -16,9 +16,9 @@ import {validateStoryboard} from '../../src/core/validate';
 import {channelComesNext, channelTempo, inspectStoryboard, narrationFingerprint, publishedNarrations, spokenFingerprint} from '../../src/pipeline/inspect';
 import {loadManualPosts} from '../../src/pipeline/topics';
 import {lintStoryboard} from '../../src/video/lint';
-import {STAGE, STAGE_WITH_CAPTIONS, STAGE_WITH_CAST} from '../../src/video/theme';
+import {STAGE, STAGE_WITH_CAPTIONS, STAGE_LOW_CAPTIONS} from '../../src/video/theme';
 
-const SERIES: SpokenBrand = {spokenName: 'Doctor Punch', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.', outroAsk: 'Want to know?'};
+const SERIES: SpokenBrand = {spokenName: 'Akhil Reddy Danda', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.', outroAsk: 'Want to know?'};
 /** The pace of the owner's English voice as recorded, as config/channel.json has it. */
 const PACE = 0.94;
 /** Video 1 as handed over on 16 December, its ending leading into video 2. */
@@ -33,9 +33,9 @@ describe('video 1, remade with the line and the ending of 15 December', () => {
   const TEMPO = 1.05;
   /** The tempo its ending is played at: as recorded. */
   const ENDING_TEMPO = 1;
-  const OUTRO = "Want to know? Watch the next video: where the seconds go. Subscribe to Doctor Punch so you don't miss it.";
-  /** The stage the channel's cast leaves the picture where it is drawn, 656 px tall: video 1 lays out on it too. */
-  const CAST_STAGE = STAGE_WITH_CAST;
+  const OUTRO = "Want to know? Watch the next video: where the seconds go. Subscribe to Akhil Reddy Danda so you don't miss it.";
+  /** The stage low captions leave the picture, 656 px tall: video 1 lays out on it too. */
+  const LOW_STAGE = STAGE_LOW_CAPTIONS;
   const raw = (): unknown => JSON.parse(fs.readFileSync(VIDEO_1, 'utf8'));
   const video1 = (): StoryboardV2 => parse(VIDEO_1);
   const sceneOf = (board: StoryboardV2, role: SceneRole) => board.scenes.find((scene) => scene.role === role)!;
@@ -89,7 +89,7 @@ describe('video 1, remade with the line and the ending of 15 December', () => {
     // As the template's model does, the outro opens on its marker, and the step on it clears a picture whose boxes are
     // hidden and joined by nothing.
     const outro = sceneOf(board, 'outro');
-    expect(outro.narration.en).toBe("[curious] {next}Want to know? [pause] Watch the next video: where the seconds go. [warmly] Subscribe to Doctor Punch so you don't miss it.");
+    expect(outro.narration.en).toBe("[curious] {next}Want to know? [pause] Watch the next video: where the seconds go. [warmly] Subscribe to Akhil Reddy Danda so you don't miss it.");
     expect(sceneSays(board, 'outro')).toBe(OUTRO);
     expect(outro.visual).toEqual({
       type: 'diagram',
@@ -103,22 +103,24 @@ describe('video 1, remade with the line and the ending of 15 December', () => {
     });
   });
 
-  it('was a new narration until 16 December: only the post handed over that day records the words it says', () => {
+  it('is a new narration again since its last line says the channel\'s name of 24 December: no post records the words it says', () => {
     const spoken = spokenFingerprint(video1(), 'en')!;
     const posts = loadManualPosts().filter((post) => post.topicId === 'what-is-mcp' && post.format === 'short3');
     expect(posts.map((post) => [post.date, post.spokenSha256])).toEqual([
       ['2026-12-13', '27668a1d6e2f42d37485f43bf46d3b3cbcfb229fa86770d2d530583c235b9eb3'],
       ['2026-12-14', '7da06ce2446a16826ef2784968e48884c25b7591d1bbd10d2318fc2571bc6941'],
       ['2026-12-15', 'b96101ac003989b2ec73943540a604b616b589af65db83ce5524fff4674a501e'],
-      ['2026-12-16', spoken],
+      // The words of this fixture, with the last line of then.
+      ['2026-12-16', 'dee94e41988d94ca86e19f6cb43cef424c07b6bcfc4ced10a9736ef203ff2542'],
       // 18 December: remade as the everyday cab story, a new narration, so its own words.
       ['2026-12-18', '4cc9a8da44983e1e9f97da5977fa395cd6ba2ff6dc9a7f6130799ccb54a8e8c5'],
       // 19 December, Day 1: recorded again with the day line, in English and in Telugu.
       ['2026-12-19', '46a646bc69d3d0468639e2e5393985610dffd5c4b8bc36df2c6e68cea7530143'],
       ['2026-12-19', '41fa2cd7a19594e642a6b2cb20b09c04a53e7e13a93068ff00906ed2b21b2038'],
     ]);
-    expect(posts.slice(0, 3).map((post) => post.spokenSha256)).not.toContain(spoken);
-    expect(publishedNarrations()(video1(), 'en')).toBe(true);
+    expect(posts.map((post) => post.spokenSha256)).not.toContain(spoken);
+    // So it is held to what a new narration is held to, and voicing it would be a new take.
+    expect(publishedNarrations()(video1(), 'en')).toBe(false);
   });
 
   it('says the same words with its delivery tags or without them: a tag changes what the voice is sent, never the words', () => {
@@ -133,15 +135,18 @@ describe('video 1, remade with the line and the ending of 15 December', () => {
     expect(parseNarration(sceneOf(board, 'outro').narration.en).tags.map((tag) => tag.name)).toEqual(['curious', 'pause', 'warmly']);
   });
 
-  it("passes the line and the ending of 15 December, at the rate of English and at the owner's pace, and lays out with nothing to say, on a stage as short as the cast's too", () => {
+  it("passes the line and the ending of 15 December, at the rate of English and at the owner's pace, and lays out with nothing to say, on a stage as short as low captions leave too", () => {
     // The first video of the MCP day: no episode before it, and the day's next video after it.
     expect(channelComesNext()(video1())).toEqual({kind: 'video'});
-    // The owner's voice recorded at 0.94 and played at its tempo of 1.05, as new and as voiced: nothing to say. The next
+    // The owner's voice recorded at 0.94 and played at its tempo of 1.05, as new and as voiced: only that
+    // its last line, with the channel's name of 24 December in it, is said a tenth of a second over the card. The next
     // scene keeps the question's ellipsis, which the owner wrote, and asks after "the" seconds, at 70 characters.
     const pace = Number((PACE * TEMPO).toFixed(6));
     for (const voiced of [false, true]) {
       const result = validated(raw(), pace, voiced);
-      expect(result.issues.map((issue) => `${issue.level} ${issue.path}: ${issue.message}`), voiced ? 'voiced' : 'new').toEqual([]);
+      expect(result.issues.map((issue) => `${issue.level} ${issue.path}: ${issue.message}`), voiced ? 'voiced' : 'new').toEqual([
+        expect.stringMatching(/^warning scenes\[20\]\.narration\.en: the outro is spoken in 7\.9s .*, its words in 7\.4s .* takes 6\.2 to 7\.3s at that pace, .* Cut about 2 characters\./),
+      ]);
       expect(result.ok).toBe(true);
     }
     for (const lintPace of [1, pace]) {
@@ -149,21 +154,21 @@ describe('video 1, remade with the line and the ending of 15 December', () => {
       for (const tempo of [undefined, channelTempo(board)]) {
         const at = `pace ${lintPace}, ${tempo ? "the channel's tempo" : 'the steady tempo'}`;
         expect(lintStoryboard(board, {stage: STAGE, pace: () => lintPace, ...(tempo ? {tempo} : {})}), `${at}, a ${STAGE.height} px stage`).toEqual([]);
-        // On the stage the cast leaves, nothing either: the picture is dimmed under its prescription of four lines instead
+        // On the stage low captions leave, nothing either: the picture is dimmed under its summary of four lines instead
         // of stepped back for it (src/video/chrome/caseNote.ts).
-        expect(lintStoryboard(board, {stage: CAST_STAGE, pace: () => lintPace, ...(tempo ? {tempo} : {})}), `${at}, a ${CAST_STAGE.height} px stage`).toEqual([]);
+        expect(lintStoryboard(board, {stage: LOW_STAGE, pace: () => lintPace, ...(tempo ? {tempo} : {})}), `${at}, a ${LOW_STAGE.height} px stage`).toEqual([]);
         expect(lintStoryboard(board, {stage: STAGE_WITH_CAPTIONS, pace: () => lintPace, ...(tempo ? {tempo} : {})}).filter((issue) => issue.level === 'error'), at).toEqual([]);
       }
     }
-    // As `validate --format short3` checks it: the channel's series, pace, plan, stage and records. It was handed over
-    // and voiced before the day line of 19 December, which day one of the plan now asks of it: told once, as a warning.
-    // And at the owner's voice as the channel plays it, budgeted by how its takes played (21 December 2026, the four
-    // second takes of that day among them), it is short: its take played 2:41. A warning too, since it is voiced.
+    // As `validate --format short3` checks it: the channel's series, pace, plan, stage and records. It was written before
+    // the day line of 19 December and before the budget was measured by how the takes played (21 December), and with the
+    // channel's name of 24 December in its last line no take says it any more: so both are errors, as for any narration
+    // still to be voiced, where they were warnings while it was the words of a take.
     const inspection = inspectStoryboard(raw(), ['en'], {format: 'short3'});
-    expect(inspection.ok).toBe(true);
+    expect(inspection.ok).toBe(false);
     expect(inspection.issues.map((issue) => `${issue.level} ${issue.path}: ${issue.message}`)).toEqual([
-      'warning narration.en: English narration is 2531 spoken characters; a 3-minute Short of 21 scenes takes 2680 to 2710 from a voice played at a tempo of 1.05, its ending at 1. Add about 149. It is voiced already, and its take, not this estimate, says how it is: this matters only if it is voiced again.',
-      'warning scenes[0].narration.en: the hook does not say which day of the series this is: this video is in day 1 of content/lessons.json. Right after the hook\'s question, say the day line: "Day one of learning AI, from zero to hero." It is voiced already, as it was handed over: this matters only if the narration is written again.',
+      'error narration.en: English narration is 2536 spoken characters; a 3-minute Short of 21 scenes takes 2680 to 2710 from a voice played at a tempo of 1.05, its ending at 1. Add about 144.',
+      'error scenes[0].narration.en: the hook does not say which day of the series this is: this video is in day 1 of content/lessons.json. Right after the hook\'s question, say the day line: "Day one of learning AI, from zero to hero."',
     ]);
   }, 60_000);
 
@@ -179,7 +184,7 @@ describe('video 1, remade with the line and the ending of 15 December', () => {
       expect(errors, `pace ${pace}`).toEqual([
         expect.stringMatching(/^the outro opens with "Next episode: host, client, server\."/),
         'the outro says "Next episode: host, client, server."; the series says "Watch the next video: <the next topic>."',
-        expect.stringMatching(/^the outro does not say "Subscribe to Doctor Punch"\. /),
+        expect.stringMatching(/^the outro does not say "Subscribe to Akhil Reddy Danda"\. /),
       ]);
     }
     expect(inspectStoryboard(withOldOutro, ['en'], {format: 'short3'}).ok).toBe(false);

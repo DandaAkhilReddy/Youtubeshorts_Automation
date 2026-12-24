@@ -286,7 +286,7 @@
       },
       "narration": {
         "en": "{say}Say you tell {claude}Claude: {book}book me an Uber {to}to the airport. {the}The model picks a tool, {ride}book ride. {it}It writes its two inputs: pickup, home; {drop}drop, the airport.",
-        "te": "{say}మీరు {claude}Claude తో అంటారు: {book}airport కి ఒక Uber {to}book చెయ్. {the}Model ఒక tool ఎంచుకుంటుంది, {ride}book ride. {it}రెండు inputs రాస్తుంది: pickup, home; {drop}drop, airport."
+        "te": "{say}మీరు {claude}Claude తో: {book}airport కి ఒక Uber {to}book చెయ్. {the}Model ఒక tool ఎంచుకుంటుంది, {ride}book ride. {it}రెండు inputs రాస్తుంది: pickup, home; {drop}drop, airport."
       }
     },
     {
@@ -399,7 +399,7 @@
       },
       "narration": {
         "en": "{your}Your app sends it {over}over the internet {to}to a ride company's server, {in}in a data center. {there}There, it's just {bytes}a few hundred bytes of JSON.",
-        "te": "{your}మీ app దాన్ని {over}internet మీదుగా {to}ride company server కి పంపుతుంది, {in}data center లో. {there}అది {bytes}కొన్ని వందల bytes JSON అంతే."
+        "te": "{your}App దాన్ని {over}internet మీదుగా {to}ride company server కి పంపుతుంది, {in}data center లో. {there}అది {bytes}కొన్ని వందల bytes JSON అంతే."
       }
     },
     {
@@ -522,7 +522,7 @@
       },
       "narration": {
         "en": "{inside}Inside the server sits a {cpu}CPU, {chip}the chip that runs programs. {it}It reads the note and checks it {against}against the tool's {schema}schema: {rules}the rules for its inputs.",
-        "te": "{inside}Server లోపల ఒక {cpu}CPU, {chip}programs run చేసే chip. {it}అది note చదివి, {against}tool {schema}schema తో, అంటే {rules}inputs rules తో, check చేస్తుంది."
+        "te": "{inside}Server లోపల {cpu}CPU, {chip}programs run చేసే chip. {it}అది note చదివి, {against}tool {schema}schema తో, అంటే {rules}inputs rules తో, check చేస్తుంది."
       }
     },
     {
@@ -728,7 +728,7 @@
       },
       "narration": {
         "en": "{billions}It runs billions of steps a second, {so}so the check takes {under}under a millisecond. [serious] {but}But a checked note {still}still books nothing.",
-        "te": "{billions}అది second కి వందల కోట్ల steps చేస్తుంది, {so}check కి {under}ఒక millisecond కూడా పట్టదు. [serious] {but}కానీ ఆ note {still}ఇంకా ఏమీ book చేయలేదు."
+        "te": "{billions}అది second కి వందల కోట్ల steps చేస్తుంది, {so}check కి {under}ఒక millisecond కూడా పట్టదు. [serious] {but}ఆ note {still}ఇంకా ఏమీ book చేయలేదు."
       }
     },
     {
@@ -943,7 +943,7 @@
       },
       "narration": {
         "en": "[curious] {so}So where does your ride {live}live? Not in the AI. In a {database}database, {record}the company's record of every trip. The server {writes}writes a new row: {ride}home to airport, {waiting}waiting for a driver.",
-        "te": "[curious] {so}మరి మీ ride {live}ఎక్కడ ఉంటుంది? ఒక {database}database లో, {record}ప్రతి trip రాసుకునే record. Server {writes}కొత్త row రాస్తుంది: {ride}home నుంచి airport, {waiting}driver కోసం waiting."
+        "te": "[curious] {so}మీ ride {live}ఎక్కడ ఉంటుంది? {database}Database లో, {record}ప్రతి trip రాసుకునే record. Server {writes}కొత్త row రాస్తుంది: {ride}home నుంచి airport, {waiting}driver కోసం waiting."
       }
     },
     {
@@ -1070,7 +1070,7 @@
       },
       "narration": {
         "en": "{first}First, the row lands in {ram}RAM, {fast}the server's fast memory. {but}But RAM {forgets}forgets everything {when}the moment the power goes out.",
-        "te": "{first}ముందు row {ram}RAM లో పడుతుంది, {fast}server fast memory. {but}కానీ RAM {forgets}అంతా మర్చిపోతుంది, {when}power పోగానే."
+        "te": "{first}ముందు row {ram}RAM లో పడుతుంది, {fast}server fast memory. {but}RAM {forgets}అంతా మర్చిపోతుంది, {when}power పోగానే."
       }
     },
     {
@@ -1420,7 +1420,7 @@
       },
       "narration": {
         "en": "[curious] {but}But the AI only wrote words, {and}and a database only keeps them. {so}So how does a real car {find}find you?",
-        "te": "[curious] {but}కానీ AI రాసింది మాటలే, {and}database దాచుకునేదీ మాటలే. {so}మరి నిజమైన car మిమ్మల్ని {find}ఎలా కనుక్కుంటుంది?"
+        "te": "[curious] {but}AI రాసింది మాటలే, {and}database దాచుకునేదీ మాటలే. {so}నిజమైన car మిమ్మల్ని {find}ఎలా కనుక్కుంటుంది?"
       }
     },
     {
@@ -1531,7 +1531,7 @@
       },
       "narration": {
         "en": "{every}Every driver's phone has a {gps}GPS chip. It sends nothing. {it}It listens to {satellites}satellites {about}about twenty thousand kilometers up, {each}each sending the exact time.",
-        "te": "{every}ప్రతి driver phone లో ఒక {gps}GPS chip. {it}అది {satellites}satellites మాట వింటుంది, {about}ఇరవై వేల kilometers పైన, {each}ప్రతిదీ exact time పంపుతుంది."
+        "te": "{every}ప్రతి driver phone లో {gps}GPS chip. {it}అది {satellites}satellites మాట వింటుంది, {about}ఇరవై వేల kilometers పైన, {each}ప్రతిదీ exact time పంపుతుంది."
       }
     },
     {
@@ -2148,7 +2148,7 @@
       },
       "narration": {
         "en": "[curious] {so}So how did a few {words}words from an AI really {bring}bring a {car}car?",
-        "te": "[curious] {so}మరి AI రాసిన {words}కొన్ని మాటలు, {bring}నిజంగా ఒక {car}car ని ఎలా తెచ్చాయి?"
+        "te": "[curious] {so}AI రాసిన {words}కొన్ని మాటలు, {bring}నిజంగా ఒక {car}car ని ఎలా తెచ్చాయి?"
       }
     },
     {
@@ -2376,7 +2376,7 @@
       },
       "narration": {
         "en": "[thoughtful] {the}The tool booked {ride}a real ride. [pause] {but}But what if the AI {only}only needs to read? [long pause]",
-        "te": "[thoughtful] {the}Tool ఒక {ride}నిజమైన ride book చేసింది. [pause] {but}కానీ AI కేవలం {only}చదవాలి అంటే? [long pause]"
+        "te": "[thoughtful] {the}Tool ఒక {ride}నిజమైన ride book చేసింది. [pause] {but}AI కేవలం {only}చదవాలి అంటే? [long pause]"
       }
     },
     {
@@ -2426,8 +2426,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {next}Want to know? [pause] Watch the next video: resources and prompts. [warmly] Subscribe to Doctor Punch so you don't miss it.",
-        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: resources, prompts. [warmly] miss కాకుండా Doctor Punch ని subscribe చేయండి."
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: resources and prompts. [warmly] Subscribe to Akhil Reddy Danda so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: resources, prompts. [warmly] Miss అవ్వకుండా Akhil Reddy Danda channel subscribe చేయండి."
       }
     }
   ],
@@ -2450,7 +2450,7 @@
         "AI agents",
         "tool calling",
         "system design",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",
@@ -2475,7 +2475,7 @@
         "how the internet works",
         "AI agents",
         "system design Telugu",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",

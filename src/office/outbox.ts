@@ -1,5 +1,5 @@
 /**
- * The handoff, %PUBLIC%\DrPunch\outbox\day-NN: what the office made of a day, for the owner to watch and for Record
+ * The handoff, %PUBLIC%\Akhilreddydanda\outbox\day-NN: what the office made of a day, for the owner to watch and for Record
  * day to take. Written by the office account, so Record day treats every byte of it as data from someone else: only the
  * day's storyboards, its photos and its caption files are read, each must be a plain file inside the folder (no link),
  * and each is read once, checked against its SHA-256 and written from those same bytes.

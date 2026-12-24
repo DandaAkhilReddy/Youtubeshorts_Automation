@@ -12,7 +12,7 @@ import {storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
 import {checkStoryboard, dayInWords, dayLine, dayOfLine, isDayLine, type CheckOptions, type Issue} from '../../src/core/validate';
 
 const TEMPLATE = 'tests/fixtures/shorts3/the-template.json';
-const SERIES: SpokenBrand = {spokenName: 'Doctor Punch', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.', outroAsk: 'Want to know?'};
+const SERIES: SpokenBrand = {spokenName: 'Akhil Reddy Danda', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.', outroAsk: 'Want to know?'};
 const QUESTION = '[curious] {can}Can an AI that only {writes}writes words {find}find a real order in a {db}real database?';
 const AFTER = "{want}Want to know how? {here}Here's how.";
 const TELUGU_AFTER = '{want}ఎలాగో తెలుసుకోవాలా? {here}ఇదిగో ఇలా.';

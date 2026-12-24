@@ -14,8 +14,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import {FORMATS, FORMAT_IDS, burnsCaptions, castDrawnIn, formatFor} from '../core/format';
-import {DEFAULT_BRAND, type CaptionSetting, type CastSetting, type TemplateId} from '../core/brand';
+import {FORMATS, FORMAT_IDS, burnsCaptions, formatFor} from '../core/format';
+import {DEFAULT_BRAND, type CaptionSetting, type TemplateId} from '../core/brand';
 import {IDEAL_VOICE_S} from '../core/constants';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {storyboardSchema, type Storyboard} from '../core/storyboard';
@@ -25,7 +25,7 @@ import {verifyShort, formatReport} from '../render/verify';
 import {personaOf, publishDayOf, speaksInClone, todayFor, type PublishDay} from '../tts/persona';
 import type {YoutubeCredentials} from '../youtube/credentials';
 import type {UploadDeps} from '../youtube/upload';
-import {castOf, type Config} from './config';
+import type {Config} from './config';
 import {currentStoryboard, matchesStoryboard} from './madeFrom';
 import {voicedWith} from './inspect';
 import {PATHS, outputPaths, storyboardPath} from './paths';
@@ -92,12 +92,9 @@ export type Published = {
  * made with burned-in captions when the channel has them off, and the other
  * way round, given `burnCaptions`: the caption track is uploaded with every
  * video, so burned-in captions the owner turned off would show the narration
- * twice. And given the channel's cast (`cast`: its `brand.cast`, null for none),
- * a video whose cast is not the one its format draws for the channel now
- * (`castDrawnIn`) is refused as well: the cast's lane and its shorter stage are
- * part of how the video is drawn.
+ * twice.
  */
-export function unpublishableReason(topicId: string, language: Language, template?: TemplateId, burnCaptions?: CaptionSetting, cast?: CastSetting | null): string | null {
+export function unpublishableReason(topicId: string, language: Language, template?: TemplateId, burnCaptions?: CaptionSetting): string | null {
   const out = outputPaths(topicId, language);
   const otherFormat = otherFormatReason(topicId, language);
   if (otherFormat !== null) return otherFormat;
@@ -124,28 +121,15 @@ export function unpublishableReason(topicId: string, language: Language, templat
   }
   // A report that does not say was written before captions could be burned in, so the video has none.
   const burned = report.burnCaptions ?? false;
-  // What the channel burns in a video of this one's format now: "cast" burns them only where the cast is drawn.
-  const wantedCaptions = burnCaptions === undefined ? undefined : burnsCaptions({burnCaptions, ...(cast ? {cast} : {})}, report.format);
+  // What the channel burns in a video of this one's format now: "low" burns them only in the formats that write them low.
+  const wantedCaptions = burnCaptions === undefined ? undefined : burnsCaptions({burnCaptions}, report.format);
   if (wantedCaptions !== undefined && burned !== wantedCaptions) {
-    const setting = burnCaptions === 'cast' ? '"cast", in the videos that draw the cast only' : String(burnCaptions);
+    const setting = burnCaptions === 'low' ? '"low", in the 3-minute Shorts and the lesson only' : String(burnCaptions);
     return burned
       ? `the video has the narration burned in as captions, and the channel has them off now (brand.burnCaptions is ${setting})`
       : `the video has no burned-in captions, and the channel burns them in now (brand.burnCaptions is ${setting})`;
   }
-  if (cast !== undefined) {
-    // A report that does not say was written before there was a cast, so the video has none.
-    const drawn = report.cast ?? null;
-    const wanted = castDrawnIn(cast === null ? {} : {cast}, report.format);
-    if (drawn !== wanted) return castMismatch(drawn, wanted);
-  }
   return null;
-}
-
-/** Why a video drawn with the cast `drawn` (a design, or null for none) is not the one the channel draws now (`wanted`). */
-export function castMismatch(drawn: string | null, wanted: string | null): string {
-  if (drawn === null) return `the video is drawn without the cast, and the channel draws it in the "${wanted}" design now (brand.cast)`;
-  if (wanted === null) return `the video is drawn with the cast in the "${drawn}" design, and the channel draws no cast in it now (brand.cast)`;
-  return `the video draws the cast in the "${drawn}" design and the channel now uses "${wanted}" (brand.cast)`;
 }
 
 /**
@@ -215,7 +199,7 @@ export async function publishShort(options: PublishOptions, deps: Partial<Publis
   // Before anything else: a video in a format upload does not know is not helped by producing it again.
   const otherFormat = otherFormatReason(topicId, language);
   if (otherFormat !== null) throw new Error(`Refusing to upload "${topicId}" in ${languageName(language)}: ${otherFormat}. Nothing was sent.`);
-  const reason = unpublishableReason(topicId, language, config.brand.template, config.brand.burnCaptions, castOf(config) ?? null);
+  const reason = unpublishableReason(topicId, language, config.brand.template, config.brand.burnCaptions);
   if (reason !== null) {
     throw new Error(
       `Refusing to upload "${topicId}" in ${languageName(language)}: ${reason}.\n` +

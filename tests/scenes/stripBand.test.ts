@@ -1,22 +1,22 @@
 /**
  * What is drawn in the strip under the stage stays in the strip's band (`calloutCentre(stage).y` ± `STRIP_REACH`) on
  * every frame, on every stage: the hook's note as it peels off, a note of the diagram, the small subscribe animation.
- * In a video that draws the channel's cast, the cast's lane starts just under that band, so nothing of the strip
- * ever shares a pixel with the cast.
+ * In a video with low captions they are written under that band, so nothing of the strip ever shares a pixel with them.
  */
 import {describe, expect, it} from 'vitest';
 import {subscribeBox} from '../../src/video/chrome/Subscribe';
 import {HOOK_FRAMES} from '../../src/video/chrome/Hook';
 import {sketchHookPlace} from '../../src/video/design/sketch/Hook';
-import {SHADOW_BELOW} from '../../src/video/design/sketch/Sticky';
 import {noteBox} from '../../src/video/scenes/diagram/layout';
-import {CAST_LANE, STAGE, STAGE_WITH_CAPTIONS, STAGE_WITH_CAST, STRIP_REACH, calloutCentre, type Rect} from '../../src/video/theme';
+import {LOW_CAPTION_BAND, STAGE, STAGE_WITH_CAPTIONS, STAGE_LOW_CAPTIONS, STRIP_REACH, calloutCentre, type Rect} from '../../src/video/theme';
 
 const STAGES: Array<[string, Rect]> = [
   ['the full stage', STAGE],
   ['the stage with captions', STAGE_WITH_CAPTIONS],
-  ['the stage with the cast', STAGE_WITH_CAST],
+  ['the stage with low captions', STAGE_LOW_CAPTIONS],
 ];
+/** How far a sticky note's shadow reaches under its paper, in px (`StickyNote`: 16 down, 12 in, 14 of blur). */
+const SHADOW_BELOW = 18;
 /** Hooks of the length the schema allows, short and long. */
 const HOOKS = ['Why?', 'Poems, yes. Order 42, no. Why?', 'Order 42, yes. Whole chat? No.', 'One tiny change, huge outage!!'];
 
@@ -46,21 +46,17 @@ describe('the strip under the stage', () => {
     });
   }
 
-  it("keeps the hook's note and its shadow in the band when the cast stands under it, on every frame", () => {
-    const band = {top: calloutCentre(STAGE_WITH_CAST).y - STRIP_REACH, bottom: calloutCentre(STAGE_WITH_CAST).y + STRIP_REACH};
+  it("keeps the hook's note, its shadow too, above the low captions on every frame", () => {
     for (const text of [...HOOKS, 'Can an AI that only writes words find a real order?']) {
       for (let frame = 0; frame < HOOK_FRAMES; frame++) {
-        const ys = sketchHookPlace(text, STAGE_WITH_CAST, frame, true).corners.map((corner) => corner.y);
-        expect(Math.max(...ys) + SHADOW_BELOW, `${text} at frame ${frame}`).toBeLessThanOrEqual(band.bottom);
-        expect(Math.min(...ys), `${text} at frame ${frame}`).toBeGreaterThanOrEqual(band.top);
+        const ys = sketchHookPlace(text, STAGE_LOW_CAPTIONS, frame).corners.map((corner) => corner.y);
+        expect(Math.max(...ys) + SHADOW_BELOW, `${text} at frame ${frame}`).toBeLessThan(LOW_CAPTION_BAND.y);
       }
     }
-    // Without the cast the hook is where it always was.
-    expect(sketchHookPlace(HOOKS[1]!, STAGE_WITH_CAST, 0)).toEqual(sketchHookPlace(HOOKS[1]!, STAGE_WITH_CAST, 0, false));
   });
 
-  it("ends above the cast's lane on the stage the cast leaves", () => {
-    expect(calloutCentre(STAGE_WITH_CAST).y + STRIP_REACH).toBeLessThan(CAST_LANE.y);
+  it('ends far above the band low captions are written in', () => {
+    expect(calloutCentre(STAGE_LOW_CAPTIONS).y + STRIP_REACH).toBeLessThan(LOW_CAPTION_BAND.y - 200);
   });
 
   it('drops the peeling hook as far as it always did where the band has room for it', () => {

@@ -28,12 +28,12 @@ import {STRIP_HEIGHT} from '../../src/video/design/sketch/Sticky';
 import type {Box} from '../../src/video/kit/geometry';
 import {textWidth} from '../../src/video/kit/text';
 import {TEMPLATES} from '../../src/video/templates';
-import {CAPTIONS, FOOTER, SAFE, STAGE, STAGE_WITH_CAPTIONS, STAGE_WITH_CAST, TYPE, applyTemplate, calloutCentre, type Rect} from '../../src/video/theme';
+import {CAPTIONS, FOOTER, SAFE, STAGE, STAGE_WITH_CAPTIONS, STAGE_LOW_CAPTIONS, TYPE, applyTemplate, calloutCentre, type Rect} from '../../src/video/theme';
 
 afterAll(() => applyTemplate(DEFAULT_BRAND.template));
 
 const SIZES: SubscribeSize[] = ['small', 'full'];
-const STAGES: Rect[] = [STAGE, STAGE_WITH_CAPTIONS, STAGE_WITH_CAST];
+const STAGES: Rect[] = [STAGE, STAGE_WITH_CAPTIONS, STAGE_LOW_CAPTIONS];
 /** Lengths of window: the shortest it plays in, the usual ones, and a long one. */
 const LENGTHS = [SUBSCRIBE_LEAST, 60, SUBSCRIBE_FRAMES.small, SUBSCRIBE_FRAMES.full, 240];
 /** The looks drawn by the hand-drawn design, and one of the first design. */

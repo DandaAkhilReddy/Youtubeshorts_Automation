@@ -1,12 +1,12 @@
 /**
- * The board's schedule (src/video/scenes/schedule.ts) is what ShortBoard worked out inline before it was moved out
- * for the cast to read: the same runs, subscribe windows, strip windows, covers and part openings, for videos of
+ * The board's schedule (src/video/scenes/schedule.ts) is what ShortBoard worked out inline before it was moved out:
+ * the same runs, subscribe windows, strip windows, covers and part openings, for videos of
  * both formats, with and without a hook; and the case notes of a 3-minute Short, as ShortBoard planned them inline
  * when they came (the hook line written on the note instead of in the strip, and the strips of the scenes whose
  * notes the case notes write).
  *
  * Style 2 was added to the schedule itself, after the move: what it adds is worked out here from the same pieces, as
- * the board would have had to (the case notes planned in that style, a picture that waits for a prescription to go
+ * the board would have had to (the case notes planned in that style, a picture that waits for a summary to go
  * while the one before holds, the closing card under the next case's note, and how high a camera may show its
  * picture under a note), so that a storyboard of style 2 is held to the same comparison as any other.
  */
@@ -18,7 +18,7 @@ import {formatFor} from '../../src/core/format';
 import {resolveStoryboard, type RenderProps} from '../../src/core/resolve';
 import {anyStoryboardSchema, storyboardV2Schema} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
-import {CASE_FRAMES, RX_HOLD_MOST, casePlan, sceneTop, stripsWritten} from '../../src/video/chrome/caseNote';
+import {CASE_FRAMES, SUMMARY_HOLD_MOST, casePlan, sceneTop, stripsWritten} from '../../src/video/chrome/caseNote';
 import {END_CARD_DELAY} from '../../src/video/chrome/EndCard';
 import {HOOK_FRAMES} from '../../src/video/chrome/Hook';
 import {subscribeWindows} from '../../src/video/chrome/Subscribe';
@@ -26,7 +26,7 @@ import {hasCamera} from '../../src/video/scenes/diagram/camera';
 import {sceneRuns} from '../../src/video/scenes/runs';
 import {partOpenings, shortSchedule} from '../../src/video/scenes/schedule';
 import {CARRY_FRAMES, DISSOLVE_FRAMES} from '../../src/video/scenes/transition';
-import {STAGE, STAGE_WITH_CAST, stageFor} from '../../src/video/theme';
+import {STAGE, STAGE_LOW_CAPTIONS, stageFor} from '../../src/video/theme';
 
 /** What ShortBoard computed inline, as it read before the move, and what style 2 has added to it since. */
 function inline(props: RenderProps) {
@@ -36,13 +36,13 @@ function inline(props: RenderProps) {
     stage,
   );
   const {caseNotes, scenes, subscribe: windows, durationInFrames} = props;
-  // The case notes are planned in the video's style: style 2 lets a prescription go sooner and may lower the closing card.
+  // The case notes are planned in the video's style: style 2 lets a summary go sooner and may lower the closing card.
   const cases = caseNotes && caseNotes.length > 0 ? casePlan({caseNotes, scenes, subscribe: windows, durationInFrames, brand: {signature: props.brand.signature}, style: props.style}, stage) : null;
-  // Style 2: a scene that dissolves in over the one before it, while a prescription written there is still up and goes
+  // Style 2: a scene that dissolves in over the one before it, while a summary written there is still up and goes
   // within the longest one holds into the next scene, comes in as the paper goes; the scene before stays on that long.
   scenes.forEach((scene, index) => {
     if (!runs[index]!.dissolveIn) return;
-    const paper = cases?.notes.find(({note, rx, enter, leave}) => rx !== null && note.rx !== undefined && note.rx.from < scene.from && enter < scene.from && leave > scene.from && leave - scene.from <= RX_HOLD_MOST + CASE_FRAMES.leave);
+    const paper = cases?.notes.find(({note, summary, enter, leave}) => summary !== null && note.summary !== undefined && note.summary.from < scene.from && enter < scene.from && leave > scene.from && leave - scene.from <= SUMMARY_HOLD_MOST + CASE_FRAMES.leave);
     const wait = paper ? Math.min(paper.leave - scene.from, scene.durationInFrames - DISSOLVE_FRAMES) : 0;
     if (wait <= 0) return;
     runs[index] = {...runs[index]!, wait};
@@ -105,13 +105,13 @@ describe('shortSchedule', () => {
   });
 
   it('is what the board works out in style 2 for a fixture handed the style, with a camera in its hook', () => {
-    for (const cast of [false, true]) {
-      const props = resolveStoryboard(styled, estimateTiming(styled, 'en', 0.9), {brand: {...DEFAULT_BRAND, template: 'sketch', ...(cast ? {cast: {design: 'placeholder' as const}} : {})}, episode: 1});
+    for (const burnCaptions of [false, 'low'] as const) {
+      const props = resolveStoryboard(styled, estimateTiming(styled, 'en', 0.9), {brand: {...DEFAULT_BRAND, template: 'sketch', burnCaptions}, episode: 1});
       const stage = stageFor(props.brand, props.format);
       const schedule = shortSchedule(props, stage);
       expect(schedule).toEqual(inline(props));
       // Everything the style adds is there to be compared, on either stage: the pictures cross-dissolve, one waits for
-      // the recap's prescription while the recap holds, the closing card is lowered, and the hook's camera has a ceiling.
+      // the recap's summary while the recap holds, the closing card is lowered, and the hook's camera has a ceiling.
       const at = (id: string): number => props.scenes.findIndex((scene) => scene.id === id);
       expect(schedule.runs.filter((run) => run.dissolveIn).length, String(stage.height)).toBeGreaterThan(5);
       expect(schedule.runs[at('next')]!.wait, String(stage.height)).toBeGreaterThan(0);
@@ -160,7 +160,7 @@ describe('shortSchedule', () => {
   it('reads the stage it is handed: a picture carried on is decided where it is drawn', () => {
     const storyboard = anyStoryboardSchema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/handed-over/what-is-mcp.json', 'utf8')));
     const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en', 0.9), {brand: {...DEFAULT_BRAND, template: 'sketch'}, episode: 1});
-    for (const stage of [STAGE, STAGE_WITH_CAST]) {
+    for (const stage of [STAGE, STAGE_LOW_CAPTIONS]) {
       expect(shortSchedule(props, stage).runs).toEqual(sceneRuns(props.scenes.map((scene) => scene.visual), stage));
     }
   });

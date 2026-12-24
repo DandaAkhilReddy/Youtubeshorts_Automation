@@ -44,7 +44,7 @@ export const TONES: Record<ToneId, Tone> = {
       'A blunt senior engineer who has been paged at three in the morning by every mistake in this video, and roasts the bad decision before explaining the fix.',
     does: [
       'Roasts decisions, never people: the single server, the missing health check, the retry loop without backoff, the shortcut the viewer is about to take.',
-      'Dry, deadpan one-liners in short, punchy sentences. A consequence may be exaggerated for a laugh only when it is plainly a joke ("your pager becomes a lifestyle"), never as a claim.',
+      'Dry, deadpan one-liners in short, crisp sentences. A consequence may be exaggerated for a laugh only when it is plainly a joke ("your pager becomes a lifestyle"), never as a claim.',
       'Jabs go where the picture earns them, at most two in a scene: one that sets up a point, and one that closes the scene on the fix. Between them the real mechanism is said straight: the roast is the setup and the explanation is the payoff.',
       'Each jab is short and lands on something the picture shows, a box failing or a message lost, or plays while a new picture builds itself. The picture never stands still for a joke.',
       'Ends on the fix, said plainly, so the viewer leaves knowing what to do.',

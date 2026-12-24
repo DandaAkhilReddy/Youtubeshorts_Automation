@@ -1,6 +1,6 @@
 /**
  * Scenes over photos (src/core/photo.ts, src/video/chrome/ScenePhotos.tsx, the "sketch" design's Photo.tsx): the
- * photo is drawn under the header, the scenes and the cast, the scene over it is drawn as overlays in the same places,
+ * photo is drawn under the header and the scenes, the scene over it is drawn as overlays in the same places,
  * a video without photos is drawn exactly as before, and every template says how it draws over a photo.
  */
 import fs from 'node:fs';
@@ -98,17 +98,14 @@ describe('a scene over a photo', () => {
     expect(html).toContain('data-ambient="lights"');
   });
 
-  it('draws the photo under the header, the scenes and the cast, and the scene as cards with lines on halos', () => {
+  it('draws the photo under the header and the scenes, and the scene as cards with lines on halos', () => {
     const html = drawAt(props, wall!.from + 60);
     const photo = html.indexOf('/static/photos/photo-demo/street.webp');
     expect(photo).toBeGreaterThan(-1);
-    // Drawn before (under) the header (by now only its mark: its title leaves after the hook, tests/cast/headerExit.test.ts),
-    // and before the cast's pictures.
+    // Drawn before (under) the header (by now only its mark: its title leaves after the hook, tests/board/headerExit.test.ts).
     const header = html.indexOf(`viewBox="0 0 ${HEADER.width} ${HEADER.height}"`);
     expect(header).toBeGreaterThan(-1);
     expect(photo).toBeLessThan(header);
-    const cast = html.indexOf('/static/cast/');
-    if (cast > -1) expect(photo).toBeLessThan(cast);
     // The photo is cropped to cover the frame and moved by a transform only.
     expect(html).toMatch(/object-fit:cover/);
     // Every box sits on the look's overlay card, lifted by a soft shadow.

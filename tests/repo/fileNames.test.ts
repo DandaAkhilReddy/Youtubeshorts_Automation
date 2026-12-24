@@ -40,7 +40,7 @@ function caseTwins(files: readonly string[]): string[][] {
 describe('names that differ only by case', () => {
   it('are found between two files, and between a file and a folder, of one directory', () => {
     expect(caseTwins(['a/captions.ts', 'a/Captions.tsx'])).toEqual([['a/Captions', 'a/captions']]);
-    expect(caseTwins(['a/Cast/index.ts', 'a/cast.ts'])).toEqual([['a/Cast', 'a/cast']]);
+    expect(caseTwins(['a/Kit/index.ts', 'a/kit.ts'])).toEqual([['a/Kit', 'a/kit']]);
     expect(caseTwins(['README.md', 'readme.md'])).toEqual([['README.md', 'readme.md']]);
   });
 

@@ -2,15 +2,13 @@
  * When the board of a Short changes, worked out once from its props: which scenes carry a picture on, when the strip
  * under the stage is taken (by the hook, a small subscribe animation, the end card or a case note that writes a scene's
  * notes), when a full-size subscribe card covers the stage, which scenes open a new part, and the case notes of a
- * 3-minute Short (`casePlan` in chrome/caseNote.ts). `ShortBoard` draws from it, and the cast's plan of the board
- * (board.ts) reads it too, so the cast can never disagree with the picture about when a scene changes, when the strip
- * is busy or when the closing card comes.
+ * 3-minute Short (`casePlan` in chrome/caseNote.ts). `ShortBoard` draws from it.
  *
  * Pure: no React, no Node APIs.
  */
 import {formatFor} from '../../core/format';
 import type {RenderProps, SubscribeWindow} from '../../core/resolve';
-import {CASE_FRAMES, RX_HOLD_MOST, casePlan, sceneTop, stripsWritten, type CasePlan} from '../chrome/caseNote';
+import {CASE_FRAMES, SUMMARY_HOLD_MOST, casePlan, sceneTop, stripsWritten, type CasePlan} from '../chrome/caseNote';
 import {END_CARD_DELAY} from '../chrome/EndCard';
 import {HOOK_FRAMES} from '../chrome/Hook';
 import {subscribeWindows} from '../chrome/Subscribe';
@@ -53,9 +51,9 @@ export function shortSchedule(props: RenderProps, stage: Rect): ShortSchedule {
   const {caseNotes, scenes, subscribe: windows, durationInFrames} = props;
   const cases =
     caseNotes && caseNotes.length > 0 ? casePlan({caseNotes, scenes, subscribe: windows, durationInFrames, brand: {signature: props.brand.signature}, style: props.style}, stage) : null;
-  // Style 2: a picture does not come in under the prescription written before it while the paper is about to go: it
+  // Style 2: a picture does not come in under the summary written before it while the paper is about to go: it
   // waits for the paper, and the picture before stays under it until then.
-  const runs = waitingForPrescriptions(pictures, props.scenes, cases);
+  const runs = waitingForSummaries(pictures, props.scenes, cases);
   // Its question is the hook line, written there instead of in the strip.
   const written = cases?.notes.some(({note}) => note.kind === 'question' && note.size === 'headline') ?? false;
   const hook = props.hook && !written ? props.hook : null;
@@ -69,7 +67,7 @@ export function shortSchedule(props: RenderProps, stage: Rect): ShortSchedule {
   const below = cases?.cardBelow;
   const subscribe = below === undefined ? planned : planned.map((window) => (window.size === 'full' ? {...window, below} : window));
   // It takes the strip for its window. So does a case note for the scene whose notes it writes instead: the recap's are
-  // the lines of its prescription, and the next scene's is the next case's question.
+  // the lines of its summary, and the next scene's is the next case's question.
   const stripTaken: Array<[number, number]> = [
     ...(hook ? [[0, HOOK_FRAMES] as [number, number]] : []),
     ...subscribe.filter((window) => window.size === 'small').map((window) => [window.from, window.from + window.durationInFrames] as [number, number]),
@@ -90,22 +88,22 @@ export function shortSchedule(props: RenderProps, stage: Rect): ShortSchedule {
   return {runs, subscribe, stripTaken, covers, opens: partOpenings(props.scenes), cases, ...(ceilings.some((ceiling) => ceiling !== undefined) ? {ceilings} : {}), hook};
 }
 
-/** The most a picture waits for a prescription to go: as long as one may stay into the next scene. */
-const WAIT_MOST = RX_HOLD_MOST + CASE_FRAMES.leave;
+/** The most a picture waits for a summary to go: as long as one may stay into the next scene. */
+const WAIT_MOST = SUMMARY_HOLD_MOST + CASE_FRAMES.leave;
 
 /**
  * The runs of the scenes with the change-overs that wait: a scene of style 2 that dissolves over the one before it,
- * while a prescription written there is still on the board and about to go (it goes within `WAIT_MOST`), comes in as
- * the paper goes, and the scene before it stays on until then. A scene never waits for a prescription of its own,
- * which is written while it is on: the question asked back before a recap grows into the recap's prescription and
+ * while a summary written there is still on the board and about to go (it goes within `WAIT_MOST`), comes in as
+ * the paper goes, and the scene before it stays on until then. A scene never waits for a summary of its own,
+ * which is written while it is on: the question asked back before a recap grows into the recap's summary and
  * stays on to its end, and a recap that waited for it would miss its first moves.
  */
-export function waitingForPrescriptions(runs: readonly SceneRun[], scenes: ReadonlyArray<{from: number; durationInFrames: number}>, cases: CasePlan | null): SceneRun[] {
+export function waitingForSummaries(runs: readonly SceneRun[], scenes: ReadonlyArray<{from: number; durationInFrames: number}>, cases: CasePlan | null): SceneRun[] {
   const out = [...runs];
   scenes.forEach((scene, index) => {
     if (!out[index]!.dissolveIn) return;
     const over = cases?.notes.find(
-      ({note, rx, enter, leave}) => rx !== null && note.rx !== undefined && note.rx.from < scene.from && enter < scene.from && leave > scene.from && leave - scene.from <= WAIT_MOST,
+      ({note, summary, enter, leave}) => summary !== null && note.summary !== undefined && note.summary.from < scene.from && enter < scene.from && leave > scene.from && leave - scene.from <= WAIT_MOST,
     );
     if (!over) return;
     const wait = Math.min(over.leave - scene.from, scene.durationInFrames - DISSOLVE_FRAMES);

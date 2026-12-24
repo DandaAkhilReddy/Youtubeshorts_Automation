@@ -22,12 +22,12 @@ const f = (n: number): string => n.toFixed(2);
  * with a loop of the leading colour round it, over the middle of the stage. Every part is where
  * chrome/Subscribe.tsx puts it, in a layer clipped to its box.
  */
-export const SketchSubscribe: React.FC<SubscribeProps> = ({box, size, frame, durationInFrames, accent, seed, hold, hand, bell, tap}) => {
+export const SketchSubscribe: React.FC<SubscribeProps> = ({box, size, frame, durationInFrames, accent, seed, hold, tap}) => {
   const state = subscribeState(frame, durationInFrames, hold, tap);
   if (state.shown <= 0.001) return null;
   const boil = boilOf(frame);
   const face = faceFor(SUBSCRIBE_TEXT.after, 'heavy');
-  const parts = subscribeParts(box, size, face, hand !== false, bell);
+  const parts = subscribeParts(box, size, face);
   const left = box.cx - box.w / 2;
   const top = box.cy - box.h / 2;
   const b = parts.button;
@@ -49,8 +49,6 @@ export const SketchSubscribe: React.FC<SubscribeProps> = ({box, size, frame, dur
     return `M ${f(a.x)} ${f(a.y)} A ${f(radius)} ${f(radius)} 0 0 ${side > 0 ? 1 : 0} ${f(c.x)} ${f(c.y)}`;
   };
 
-  // Without a hand of its own (the cast presses it), only the bell and the button.
-  const handShown = hand === false ? 0 : state.hand;
   const {offset} = handAt(parts, state);
   const tilt = (Math.atan2(parts.along.y, parts.along.x) * 180) / Math.PI;
   const {finger, nail, creases, palm, curls} = HAND_SHAPE;
@@ -106,8 +104,8 @@ export const SketchSubscribe: React.FC<SubscribeProps> = ({box, size, frame, dur
         </g>
 
         {/* The hand, in its own frame: x from the fingertip back to the hand, the curled fingers below. */}
-        {handShown > 0.001 ? (
-          <g opacity={Number(handShown.toFixed(3))} transform={`translate(${f(parts.tip.x + offset)} ${f(parts.tip.y)}) rotate(${f(tilt)}) scale(${f(parts.handUnit)})`}>
+        {state.hand > 0.001 ? (
+          <g opacity={Number(state.hand.toFixed(3))} transform={`translate(${f(parts.tip.x + offset)} ${f(parts.tip.y)}) rotate(${f(tilt)}) scale(${f(parts.handUnit)})`}>
             <rect x={palm.from} y={palm.top} width={palm.to - palm.from} height={palm.bottom - palm.top} rx={palm.radius} fill={theme.chip} stroke={theme.text} strokeWidth={handStroke} strokeLinejoin="round" />
             {curls.map((x, index) => (
               <path

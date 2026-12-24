@@ -11,14 +11,8 @@ import {theme} from './theme';
 export const THUMBNAIL = {width: 1280, height: 720} as const;
 /** The room every side of the thumbnail that the title keeps from its edges. */
 export const THUMBNAIL_MARGIN = 56;
-/** Where the title is written: the left part of the thumbnail, clear of Dr. Punch on the right. */
-export const THUMBNAIL_TITLE = {x: THUMBNAIL_MARGIN, y: THUMBNAIL_MARGIN, width: 620, height: THUMBNAIL.height - 2 * THUMBNAIL_MARGIN} as const;
-/** Dr. Punch's picture (public/cast/photo/doctor.webp, 597 x 748), drawn this tall, standing on the bottom edge at the right. */
-export const THUMBNAIL_DOCTOR = (() => {
-  const height = 690;
-  const width = Math.round((597 / 748) * height);
-  return {x: THUMBNAIL.width - width - 8, y: THUMBNAIL.height - height, width, height};
-})();
+/** Where the title is written: the whole thumbnail inside its margins. */
+export const THUMBNAIL_TITLE = {x: THUMBNAIL_MARGIN, y: THUMBNAIL_MARGIN, width: THUMBNAIL.width - 2 * THUMBNAIL_MARGIN, height: THUMBNAIL.height - 2 * THUMBNAIL_MARGIN} as const;
 /** The largest and smallest the title is written, and at most how many lines. */
 const TITLE_MOST = 150;
 const TITLE_LEAST = 56;
@@ -56,7 +50,7 @@ export function thumbnailTitle(title: string, face: Face = thumbnailFace()): Thu
       if (left === 1) {
         const all = [...lines, words.slice(from).join(' ')];
         // A line that ends on a comma or a colon is where a reader pauses: such a break may make the longest line
-        // a little longer ("MCP," then "end to end", not "MCP, end" then "to end").
+        // a little longer ("Every request," then "from the app to").
         const pauses = all.slice(0, -1).filter((line) => /[,:;]$/u.test(line)).length;
         const widest = Math.max(...all.map(em)) * (1 - PAUSE_BREAK * pauses);
         if (!best || widest < best.widest - 1e-9) best = {lines: all, widest};

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Dr. Punch office, step 2, in the OFFICE Windows account (standard user, no sign-ins except Claude): the office's own
+Akhilreddydanda office, step 2, in the OFFICE Windows account (standard user, no sign-ins except Claude): the office's own
 copy of the channel on its own local branch, Munder Difflin built at a reviewed commit with every patch in
 office\patches, the seeded office and its shortcuts. Run it with Munder Difflin closed. Safe to run again: the app is
 built again only when the commit or a patch changed.
@@ -30,7 +30,7 @@ $settings = Get-OfficeSettings
 $channel = Join-Path $OfficeRoot "channel"
 $office = Join-Path $OfficeRoot "office"
 $app = Join-Path $OfficeRoot "munder-difflin"
-$publicDir = Join-Path $env:PUBLIC "DrPunch"
+$publicDir = Join-Path $env:PUBLIC "Akhilreddydanda"
 # The Munder Difflin commit that was reviewed and that the patches in office\patches apply to.
 $appCommit = "979d1cfbf935fe99e962d1cb1165cf6c83fe5693"
 # What the safety patch (md-harden.patch) leaves in the built app. Without it, an agent could start programs by writing a file.
@@ -77,7 +77,7 @@ try {
   } else {
     Invoke-Checked "git" @("checkout", "--quiet", "-b", $settings.officeBranch, "origin/$($settings.branch)")
   }
-  Invoke-Checked "git" @("config", "user.name", "Dr Punch Office")
+  Invoke-Checked "git" @("config", "user.name", "Akhilreddydanda Office")
   Invoke-Checked "git" @("config", "user.email", "office@localhost")
   # The office never pushes: a push from this clone has nowhere to go.
   Invoke-Checked "git" @("remote", "set-url", "--push", "origin", "DISABLED")
@@ -142,7 +142,7 @@ foreach ($guard in $guards) {
 }
 if ($code.Count -eq 0 -or $missing.Count -gt 0) {
   foreach ($folder in @([Environment]::GetFolderPath("Startup"), [Environment]::GetFolderPath("Desktop"))) {
-    if ($folder) { Remove-Item -LiteralPath (Join-Path $folder "Dr Punch Office.lnk") -ErrorAction SilentlyContinue }
+    if ($folder) { Remove-Item -LiteralPath (Join-Path $folder "Akhilreddydanda Office.lnk") -ErrorAction SilentlyContinue }
   }
   throw "The built app does not contain the safety patch (md-harden.patch). Its shortcuts were removed: do not start it."
 }
@@ -161,8 +161,8 @@ Write-Step "Shortcuts (the office starts when this account signs in)"
 $starter = Join-Path $OfficeRoot "Start-Office.cmd"
 Copy-Item -LiteralPath (Join-Path $channel "office\windows\Start-Office.cmd") -Destination $starter -Force
 foreach ($folder in @([Environment]::GetFolderPath("Startup"), [Environment]::GetFolderPath("Desktop"))) {
-  if ($folder) { New-Shortcut (Join-Path $folder "Dr Punch Office.lnk") $starter "" $app 7 }
+  if ($folder) { New-Shortcut (Join-Path $folder "Akhilreddydanda Office.lnk") $starter "" $app 7 }
 }
 
 Write-Host ""
-Write-Host "Done. Start it with 'Dr Punch Office' on the desktop, then do the free checks in office\README.md, step 4."
+Write-Host "Done. Start it with 'Akhilreddydanda Office' on the desktop, then do the free checks in office\README.md, step 4."

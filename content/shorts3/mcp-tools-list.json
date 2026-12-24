@@ -522,7 +522,7 @@
         ]
       },
       "narration": {
-        "en": "{inside}Inside the app is a {model}model, the AI that {writes}writes the replies. It {learned}learned from text, {months}months ago. [serious] {never}It never saw what your apps can do today.",
+        "en": "{inside}Inside the app is a {model}model, the AI that {writes}writes the replies. It {learned}learned from a lot of text, {months}months ago. [serious] {never}It never saw what your apps can do today.",
         "te": "{inside}App లోపల ఒక {model}model, {writes}reply రాసే AI. అది {learned}text నుంచి నేర్చుకుంది, {months}నెలల క్రితం. [serious] {never}మీ apps ఈరోజు ఏం చేయగలవో అది చూడలేదు."
       }
     },
@@ -851,7 +851,7 @@
         ]
       },
       "narration": {
-        "en": "{so}So the model could {guess}guess. It writes {cab}order cab, now. [serious] {but}But the server has {no}no action by that name. {error}Then back comes an error. {nothing}Nothing gets booked.",
+        "en": "{so}So the model could {guess}guess. It writes {cab}order cab, now. [serious] {but}But the server has {no}no action by that name. {error}Then back comes an error. {nothing}Nothing gets booked, and you're late.",
         "te": "{so}Model {guess}guess చేయొచ్చు: {cab}order cab, now. [serious] {but}కానీ server లో {no}ఆ పేరుతో action లేదు. {error}Error వస్తుంది. {nothing}ఏదీ book అవ్వదు."
       }
     },
@@ -995,7 +995,7 @@
         ]
       },
       "narration": {
-        "en": "[curious] {so}So how do you find out {what}what's possible? {think}Think of a restaurant. {you}You don't guess the dishes. {menu}You ask for the menu.",
+        "en": "[curious] {so}So how do you find out {what}what's possible? {think}Think of a restaurant. {you}You don't guess the dishes. {menu}You ask for the menu, and you pick from it.",
         "te": "[curious] {so}మరి {what}ఏం చేయొచ్చో ఎలా తెలుసుకోవాలి? {think}Restaurant లో {you}dishes ని guess చేయరు. {menu}Menu అడుగుతారు."
       }
     },
@@ -1141,7 +1141,7 @@
         ]
       },
       "narration": {
-        "en": "{your}Your app does the same. {before}Before the model writes a word, {asks}your app asks the server: {what}what can you do? {back}Back comes a menu {of}of actions.",
+        "en": "{your}Your app does the same. {before}Before the model writes a single word, {asks}your app asks the server: {what}what can you do? {back}Back comes a menu {of}of actions it can run.",
         "te": "{your}మీ app అదే చేస్తుంది. {before}Model రాయకముందే, {asks}app server ని అడుగుతుంది: {what}ఏం చేయగలవు? {back}ఒక menu వస్తుంది, {of}actions తో."
       }
     },
@@ -1398,7 +1398,7 @@
         ]
       },
       "narration": {
-        "en": "{each}Each action is a {tool}tool, {thing}one thing the server can do. {request}The request is {list}tools slash list. [pause] {menu}Its answer lists the tools {now}the server offers you right now.",
+        "en": "{each}Each action is a {tool}tool, {thing}one thing the server can do for you. {request}The request is {list}tools slash list. [pause] {menu}Its answer lists the tools {now}the server offers you right now.",
         "te": "{each}ప్రతి action ఒక {tool}tool, {thing}server చేసే ఒక పని. {request}ఆ request {list}tools slash list. [pause] {menu}Answer లో tools ఉంటాయి, {now}server ఇప్పుడు ఇచ్చేవన్నీ."
       }
     },
@@ -1641,7 +1641,7 @@
         ]
       },
       "narration": {
-        "en": "{here}Here's one tool from the list. {name}Its name: {book}book ride. {desc}Then a description, {plain}in plain English: book a car to a place. {that}That line tells the model {use}when to use it.",
+        "en": "{here}Here's one tool from the list. {name}Its name: {book}book ride. {desc}Then a description, {plain}in plain English: book a car to a place. {that}That one line tells the model {use}when to use it.",
         "te": "{here}List లో ఒక tool ఇదిగో. {name}Name: {book}book ride, server కి తెలిసిన పేరు. {desc}తర్వాత description, {plain}simple English లో: book a car to a place. {that}ఆ line model కి {use}ఎప్పుడు వాడాలో చెప్తుంది."
       }
     },
@@ -1737,7 +1737,7 @@
         ]
       },
       "narration": {
-        "en": "{then}Then its input schema, {form}the form to fill in. {json}It's written in JSON Schema, {standard}a standard way to describe inputs. {one}One field, {drop}drop off: {text}a string of text. {required}And it's required.",
+        "en": "{then}Then its input schema, {form}the form to fill in. {json}It's written in JSON Schema, {standard}a standard way to describe a tool's inputs. {one}One field, {drop}drop off: {text}a string of text. {required}And it's required: no place, no ride.",
         "te": "{then}తర్వాత input schema, {form}fill చేయాల్సిన form. {json}అది JSON Schema లో, {standard}inputs ని చెప్పే standard పద్ధతి. {one}ఒకే field, {drop}drop off: {text}ఒక text string. {required}అది required."
       }
     },
@@ -1912,7 +1912,7 @@
         ]
       },
       "narration": {
-        "en": "{your}Your app {hands}hands the whole menu {to}to the model {as}as plain text, {with}next to your words. [excited] {now}Now it sees {every}every tool, and what each one needs.",
+        "en": "{your}Your app {hands}hands the whole menu {to}to the model {as}as plain text, {with}next to your words. [excited] {now}Now it sees {every}every tool, what it does, and what it needs.",
         "te": "{your}మీ app {hands}మొత్తం menu ని {to}model కి {as}plain text గా ఇస్తుంది, {with}మీ మాటలతో పాటు. [excited] {now}ఇప్పుడు దానికి {every}ప్రతి tool, దానికి ఏం కావాలో కనిపిస్తుంది."
       }
     },
@@ -2057,7 +2057,7 @@
         ]
       },
       "narration": {
-        "en": "{it}It reads {your}your words: Uber to the airport. {menu}It reads the menu: {car}book a car to a place. {match}That matches. {picks}It picks book ride.",
+        "en": "{it}It reads {your}your words: Uber to the airport. {menu}It reads the menu: {car}book a car to a place. {match}That matches. {picks}So it picks book ride.",
         "te": "{it}అది {your}మీ మాటలు చదువుతుంది: airport కి Uber. {menu}Menu లో: {car}book a car to a place. {match}Match అయింది. {picks}book ride ని ఎంచుకుంటుంది."
       }
     },
@@ -2128,7 +2128,7 @@
         ]
       },
       "narration": {
-        "en": "{then}Then it fills in the form. {name}Name: book ride. {args}Its arguments: {drop}drop off, {airport}the airport. [pause] {runs}It runs nothing. {writes}It only writes.",
+        "en": "{then}Then it fills in the form. {name}Name: book ride. {args}Its arguments: {drop}drop off, {airport}the airport. [pause] {runs}It runs nothing itself. {writes}It only writes.",
         "te": "{then}తర్వాత form fill చేస్తుంది. {name}Name: book ride. {args}Arguments: {drop}drop off, {airport}airport. [pause] {runs}అది ఏదీ run చేయదు. {writes}రాస్తుంది, అంతే."
       }
     },
@@ -2300,7 +2300,7 @@
         ]
       },
       "narration": {
-        "en": "{your}Your app wraps it {as}as tools slash call. {should}It should check with you first. {yes}You say yes, {server}and off it goes to the server.",
+        "en": "{your}Your app wraps it {as}as tools slash call. {should}It should check with you first. {yes}You say yes, {server}and off it goes to Uber's server.",
         "te": "{your}మీ app దాన్ని {as}tools slash call లో పెడుతుంది. {should}ముందు మిమ్మల్ని ఒకసారి అడగాలి. {yes}మీరు yes అంటారు, {server}అది server కి వెళ్తుంది."
       }
     },
@@ -2492,7 +2492,7 @@
         ]
       },
       "narration": {
-        "en": "{the}The server {checks}checks the input {against}against its schema, {books}then books the ride {with}with Uber. {result}Back comes the result, {model}and your app hands it to the model. {tells}Your AI tells you: [pause] {four}your Uber arrives {in}in four minutes.",
+        "en": "{the}The server {checks}checks the input {against}against its own schema, {books}then books the ride {with}with Uber. {result}Back comes the result, {model}and your app hands it to the model. {tells}Your AI tells you: [pause] {four}your Uber arrives {in}in four minutes.",
         "te": "{the}Server {checks}input ని {against}schema తో check చేసి, {books}ride ని {with}Uber తో book చేస్తుంది. {result}Result తిరిగొస్తుంది, {model}app దాన్ని model కి ఇస్తుంది. {tells}మీ AI చెప్తుంది: [pause] {four}మీ Uber {in}నాలుగు నిమిషాల్లో వస్తుంది."
       }
     },
@@ -2787,7 +2787,7 @@
         ]
       },
       "narration": {
-        "en": "[calm] {asked}It asked for the menu first. {list}Tools slash list {gave}gave each tool a name, {desc}a description {and}and an input form. {picked}The model picked one {filled}and filled it in. {call}Your app ran it {with}with tools slash call.",
+        "en": "[calm] {asked}It asked for the menu first. {list}Tools slash list {gave}gave each tool a name, {desc}a description {and}and an input form. {picked}The model picked one {filled}and filled in its form. {call}Your app ran it {with}with tools slash call.",
         "te": "[calm] {asked}ముందు menu అడిగింది. {list}Tools slash list {gave}ప్రతి tool కి name, {desc}description, {and}input form ఇచ్చింది. {picked}Model ఒకటి ఎంచుకుని {filled}fill చేసింది. {call}మీ app దాన్ని {with}tools slash call తో run చేసింది."
       }
     },
@@ -2912,8 +2912,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {next}Want to know? [pause] Watch the next video: the cost of a tool list. [warmly] Subscribe to Doctor Punch so you don't miss it.",
-        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: ఒక tool list ఖర్చు. [warmly] miss కాకుండా Doctor Punch ని subscribe చేయండి."
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: the cost of a tool list. [warmly] Subscribe to Akhil Reddy Danda so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: ఒక tool list ఖర్చు. [warmly] Miss అవ్వకుండా Akhil Reddy Danda channel subscribe చేయండి."
       }
     }
   ],
@@ -2935,7 +2935,7 @@
         "MCP server",
         "AI agents",
         "system design",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",
@@ -2959,7 +2959,7 @@
         "MCP server",
         "AI agents",
         "system design Telugu",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",

@@ -481,7 +481,7 @@
       },
       "narration": {
         "en": "{radio}Radio waves carry it {to}to a cell tower nearby. [serious] {but}But a lift is {steel}a steel box, {block}and steel blocks most radio waves. {bars}Your bars drop to zero.",
-        "te": "{radio}Radio waves దాన్ని {to}దగ్గరి cell tower కి చేరుస్తాయి. [serious] {but}కానీ lift ఒక {steel}steel box. {block}Steel, radio waves ని ఆపేస్తుంది. {bars}Signal సున్నా."
+        "te": "{radio}Radio waves దాన్ని {to}దగ్గరి cell tower కి చేరుస్తాయి. [serious] {but}Lift ఒక {steel}steel box. {block}Steel, radio waves ని ఆపేస్తుంది. {bars}Signal సున్నా."
       }
     },
     {
@@ -1188,7 +1188,7 @@
       },
       "narration": {
         "en": "{swiggy}Swiggy's server treats {closed}the closed stream {as}as cancelled. [curious] {so}So how does your biryani {ever}get ordered? {like}Like a dropped phone call: {you}you call back. {mcp}With signal back, the app must send it again. {new}A new request, with a new ID.",
-        "te": "{swiggy}Swiggy server {closed}close అయిన stream ని {as}cancel అనుకుంటుంది. [curious] {so}మరి biryani {ever}ఎలా? {like}Phone call cut అయితే, {you}మళ్ళీ call చేస్తాం. {mcp}Signal వచ్చాక, app మళ్ళీ పంపాలి, {new}కొత్త ID తో, కొత్త request గా."
+        "te": "{swiggy}Swiggy server {closed}close అయిన stream ని {as}cancel అనుకుంటుంది. [curious] {so}Biryani {ever}ఎలా? {like}Phone call cut అయితే, {you}మళ్ళీ call చేస్తాం. {mcp}Signal వచ్చాక, app మళ్ళీ పంపాలి, {new}కొత్త ID తో, కొత్త request గా."
       }
     },
     {
@@ -1298,7 +1298,7 @@
       },
       "narration": {
         "en": "[curious] {but}But say your signal {one}is fine. {so}What can still break {at}at Swiggy's end, {inside}inside its data center?",
-        "te": "[curious] {but}కానీ signal {one}బాగానే ఉన్నా, {so}మరి Swiggy {at}data center {inside}లోపల ఏం break అవ్వచ్చు?"
+        "te": "[curious] {but}కానీ signal {one}బాగానే ఉన్నా, {so}Swiggy {at}data center {inside}లోపల ఏం break అవ్వచ్చు?"
       }
     },
     {
@@ -1433,7 +1433,7 @@
       },
       "narration": {
         "en": "{its}Its servers are machines {in}in long racks. [serious] {say}Say one machine's {power}power supply {burns}burns out. {dark}It goes dark, {lost}and every call on it is just lost.",
-        "te": "{its}వాళ్ళ servers {in}racks లో machines. [serious] {say}ఒక machine {power}power supply {burns}కాలిపోతే? {dark}అది ఆగిపోతుంది, {lost}దానిపై ఉన్న calls పోతాయి."
+        "te": "{its}వాళ్ళ servers {in}racks లో machines. [serious] {say}ఒక machine {power}power supply {burns}కాలిపోతే? {dark}అది ఆగిపోతుంది, {lost}దాని calls పోతాయి."
       }
     },
     {
@@ -2503,7 +2503,7 @@
       },
       "narration": {
         "en": "[curious] {so}So how did a ride {lift}in a lift break {order}your AI's biryani order?",
-        "te": "[curious] {so}మరి lift లో {lift}ఒక్క ride, {order}biryani order ని ఎలా break చేసింది?"
+        "te": "[curious] {so}Lift లో {lift}ఒక్క ride, {order}biryani order ని ఎలా break చేసింది?"
       }
     },
     {
@@ -2732,7 +2732,7 @@
       },
       "narration": {
         "en": "[thoughtful] {your}Your biryani {is}is on its way. [pause] {but}But who let Claude {order}order for you? [long pause]",
-        "te": "[thoughtful] {your}మీ biryani {is}దారిలో ఉంది. [pause] {but}కానీ Claude కి {order}order permission ఎవరిచ్చారు? [long pause]"
+        "te": "[thoughtful] {your}మీ biryani {is}దారిలో ఉంది. [pause] {but}Claude కి {order}order permission ఎవరిచ్చారు? [long pause]"
       }
     },
     {
@@ -2783,8 +2783,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {next}Want to know? [pause] Watch the next video: who said you could. [warmly] Subscribe to Doctor Punch so you don't miss it.",
-        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: ఎవరు permission ఇచ్చారు. [warmly] miss కాకుండా Doctor Punch ని subscribe చేయండి."
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: who said you could. [warmly] Subscribe to Akhil Reddy Danda so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: ఎవరి permission. [warmly] Miss అవ్వకుండా Akhil Reddy Danda channel subscribe చేయండి."
       }
     }
   ],
@@ -2806,7 +2806,7 @@
         "Swiggy",
         "AI agents",
         "system design",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",
@@ -2831,7 +2831,7 @@
         "Swiggy",
         "AI agents",
         "system design Telugu",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",

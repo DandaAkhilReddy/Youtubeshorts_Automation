@@ -57,8 +57,8 @@ describe('seeding the office', () => {
     expect(roster.every((card) => registry.agents[card.id]!.sleeping === true)).toBe(true);
 
     expect(read(office('hive/agents/god/memory.md'))).toContain('## \u{1F4CF} Rules (never moved)');
-    expect(read(office('hive/agents/god/memory.md'))).toContain('office/agents/drpunch.md');
-    expect(json<{ticket: {prefix: string}}>(office('hive/tasks.json')).ticket.prefix).toBe('DRP');
+    expect(read(office('hive/agents/god/memory.md'))).toContain('office/agents/akhilreddydanda.md');
+    expect(json<{ticket: {prefix: string}}>(office('hive/tasks.json')).ticket.prefix).toBe('ARD');
 
     for (const file of written) {
       expect(read(file), file).not.toMatch(/__[A-Z_]+__/);
@@ -139,7 +139,7 @@ describe('seeding the office', () => {
     expect(rules().allow).toEqual(expect.arrayContaining(['Bash(ls)', ...template.allow]));
 
     // An office seeded from an earlier version of the rules: it wrote one for every agent's outbox at once.
-    const old = 'Edit(~/DrPunch/office/hive/agents/*/outbox/**)';
+    const old = 'Edit(~/Akhilreddydanda/office/hive/agents/*/outbox/**)';
     const settings = json<{permissions: {allow: string[]}}>(options.claudeSettings);
     settings.permissions.allow.push(old);
     fs.writeFileSync(options.claudeSettings, JSON.stringify(settings));
@@ -166,7 +166,7 @@ describe('seeding the office', () => {
   });
 
   it('writes Windows paths the way the app and the permission rules read them', () => {
-    expect(rulePath('C:\\Users\\Public\\DrPunch')).toBe('//c/Users/Public/DrPunch');
+    expect(rulePath('C:\\Users\\Public\\Akhilreddydanda')).toBe('//c/Users/Public/Akhilreddydanda');
     expect(rulePath('/srv/shared/')).toBe('//srv/shared');
     expect(() => rulePath('relative')).toThrow();
     expect(fill('{"a": "__OFFICE__", "b": "__NOW_MS__"}', {OFFICE: 'C:/x "y"', NOW_MS: '5'}, true)).toBe('{"a": "C:/x \\"y\\"", "b": 5}');
@@ -175,8 +175,8 @@ describe('seeding the office', () => {
 });
 
 /**
- * The office's boss is Dr. Punch, the channel's own host, and not the app's Michael. The app has no card of his to
- * seed: at every start it builds one from his entry in hive/registry.json, and every screen names him from that card.
+ * The office's boss is named after the channel, Akhilreddydanda, and not the app's Michael. The app has no card of the
+ * boss to seed: at every start it builds one from the entry in hive/registry.json, and every screen takes the name from it.
  */
 describe('the boss', () => {
   const boss = loadOfficeSettings().boss;
@@ -184,13 +184,13 @@ describe('the boss', () => {
   const registry = (): {agents: Record<string, Agent>} => json(registryFile());
   const repo = (file: string): string => read(path.join(ROOT, file));
 
-  it('is Dr. Punch where the app reads his name, with the face office.json gives him', () => {
+  it('is Akhilreddydanda where the app reads the name, with the face office.json gives', () => {
     seedOffice(options);
-    expect(boss.name).toBe('Dr. Punch');
-    expect(registry().agents.god).toMatchObject({id: 'god', isGod: true, name: 'Dr. Punch', character: boss.character});
-    // A card of ours for him would be thrown away: the app makes his at every start.
+    expect(boss.name).toBe('Akhilreddydanda');
+    expect(registry().agents.god).toMatchObject({id: 'god', isGod: true, name: 'Akhilreddydanda', character: boss.character});
+    // A card of ours for the boss would be thrown away: the app makes its own at every start.
     expect(json<{agents: Card[]}>(path.join(options.officeDir, 'roster.json')).agents.some((card) => card.id === 'god')).toBe(false);
-    expect(read(path.join(options.officeDir, 'hive', 'agents', 'god', 'memory.md'))).toContain('# Memory — Dr. Punch (god)');
+    expect(read(path.join(options.officeDir, 'hive', 'agents', 'god', 'memory.md'))).toContain('# Memory — Akhilreddydanda (god)');
   });
 
   it('is named again in an office that has run, and nothing else of it changes', () => {
@@ -205,45 +205,45 @@ describe('the boss', () => {
     const lines: string[] = [];
     const again = seedOffice({...options, now: new Date('2026-12-25T12:00:00Z'), log: (line) => lines.push(line)});
     expect(again.written).toEqual([registryFile()]);
-    expect(registry().agents.god).toEqual({...ran.agents.god, name: 'Dr. Punch', character: boss.character});
+    expect(registry().agents.god).toEqual({...ran.agents.god, name: 'Akhilreddydanda', character: boss.character});
     expect(registry().agents.story).toEqual(ran.agents.story);
     expect(Object.keys(registry().agents)).toEqual(Object.keys(ran.agents));
-    expect(lines.join('\n')).toContain('The boss was "Michael" with the face null: now "Dr. Punch"');
+    expect(lines.join('\n')).toContain('The boss was "Michael" with the face null: now "Akhilreddydanda"');
 
     // The same values as the app lays them out are no change, so a start of the app does not make the next run write.
     fs.writeFileSync(registryFile(), JSON.stringify(registry(), null, 2));
     expect(seedOffice({...options, now: new Date('2026-12-26T12:00:00Z')}).written).toEqual([]);
   });
 
-  it('has his name and face in one place, office.json, and his own brief', () => {
+  it('has its name and face in one place, office.json, and its own brief', () => {
     const template = repo('office/templates/registry.json');
     expect(template).toContain('"name": "__BOSS_NAME__"');
     expect(template).toContain('"character": "__BOSS_CHARACTER__"');
-    expect(briefName('god')).toBe('drpunch');
-    const brief = repo('office/agents/drpunch.md');
-    expect(brief).toContain('You are Dr. Punch, the host of the channel Doctor Punch');
+    expect(briefName('god')).toBe('akhilreddydanda');
+    const brief = repo('office/agents/akhilreddydanda.md');
+    expect(brief).toContain('You are Akhilreddydanda, the lead agent of the office');
+    // The office carries the channel's name, and the owner is a person apart from it.
+    expect(brief).toContain('you are not the owner');
     expect(brief).toContain('The owner gives the orders.');
     for (const id of ['facts', 'story', 'visual', 'telugu', 'captions', 'producer']) expect(brief, id).toContain(`| \`${id}\` |`);
   });
 
   it('has a face the app can draw, as has every card', () => {
-    // The cast of Munder Difflin at the reviewed commit (its src/renderer/src/scene/office/castRoster.ts). A face of
-    // any other name is one a patch in office/patches adds to that cast.
-    const cast = ['michael', 'jim', 'pam', 'dwight', 'kevin', 'angela', 'oscar', 'stanley', 'phyllis', 'andy', 'kelly', 'ryan', 'toby', 'creed', 'meredith'];
+    // The faces of Munder Difflin at the reviewed commit (its src/renderer/src/scene/office/castRoster.ts). A face of
+    // any other name is one a patch in office/patches adds to them.
+    const faces = ['michael', 'jim', 'pam', 'dwight', 'kevin', 'angela', 'oscar', 'stanley', 'phyllis', 'andy', 'kelly', 'ryan', 'toby', 'creed', 'meredith'];
     const patches = fs.readdirSync(path.join(ROOT, 'office', 'patches')).map((name) => repo(`office/patches/${name}`)).join('\n');
-    const drawn = (face: string): boolean => cast.includes(face) || /^preset:\d+$/.test(face) || new RegExp(`^\\+.*\\bname: '${face}'`, 'm').test(patches);
+    const drawn = (face: string): boolean => faces.includes(face) || /^preset:\d+$/.test(face) || new RegExp(`^\\+.*\\bname: '${face}'`, 'm').test(patches);
     expect(drawn(boss.character), boss.character).toBe(true);
     for (const card of (JSON.parse(repo('office/templates/roster.json')) as {agents: Card[]}).agents) expect(drawn(card.character), `${card.id}: ${card.character}`).toBe(true);
     expect(drawn('nobody')).toBe(false);
 
-    // The owner asked for Dr. Punch's own face. The app as reviewed draws its boss as michael whatever the registry
-    // says, so that is what the seeds say; once a patch gives the app his face, the seeds have to ask for it.
-    const own = drawn('drpunch');
-    expect(boss.character, own ? 'a patch in office/patches adds the face "drpunch": set boss.character to it in office/office.json' : 'no patch in office/patches adds a Dr. Punch face').toBe(own ? 'drpunch' : 'michael');
+    // The app as reviewed draws its boss as michael whatever the registry says, so that is what the seeds say.
+    expect(boss.character).toBe('michael');
   });
 
-  it("is called Dr. Punch in every file of the office: the app's own name for him stays where the seeds explain it", () => {
-    const explained = new Set(['office/office.json', 'office/agents/drpunch.md', 'src/office/seed.ts', 'src/office/project.ts']);
+  it("is called Akhilreddydanda in every file of the office: the app's own name for the boss stays where the seeds explain it", () => {
+    const explained = new Set(['office/office.json', 'office/agents/akhilreddydanda.md', 'src/office/seed.ts', 'src/office/project.ts']);
     const under = (folder: string): string[] => (fs.readdirSync(path.join(ROOT, folder), {recursive: true}) as string[]).map((name) => `${folder}/${name.replace(/\\/g, '/')}`);
     // The patches are the app's own source, which calls its orchestrator what it likes.
     const files = ['scripts/office.ts', ...under('src/office'), ...under('office').filter((file) => !file.startsWith('office/patches/'))];

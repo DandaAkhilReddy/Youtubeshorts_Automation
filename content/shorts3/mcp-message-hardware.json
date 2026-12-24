@@ -291,8 +291,8 @@
         ]
       },
       "narration": {
-        "en": "{say}Say you ask {claude}Claude on your laptop: {what}what's on my calendar {friday}Friday? {the}The app writes {one}one small JSON note, {list}list events, {to}to a Google Calendar server.",
-        "te": "{say}మీ laptop లో {claude}Claude ని అడిగారు అనుకోండి: {what}Friday నా calendar లో {friday}ఏముంది? {the}App {to}ఒక Google Calendar server కి {one}ఒక చిన్న JSON note రాస్తుంది: {list}list events."
+        "en": "{say}Say you ask {claude}Claude on your laptop: {what}what's on my calendar this {friday}Friday? {the}The app writes {one}one small JSON note, {list}list events, {to}to a Google Calendar server.",
+        "te": "{say}Laptop లో {claude}Claude ని అడిగారు: {what}Friday నా calendar లో {friday}ఏముంది? {the}App {to}Google Calendar server కి {one}ఒక చిన్న JSON note రాస్తుంది: {list}list events."
       }
     },
     {
@@ -401,8 +401,8 @@
         ]
       },
       "narration": {
-        "en": "[serious] {but}But inside, your {laptop}laptop stores {no}no letters. {only}Only numbers, {kept}kept as ones and zeros: {bits}bits.",
-        "te": "[serious] {but}కానీ లోపల, మీ {laptop}laptop {no}అక్షరాలు దాచుకోదు. {only}Numbers మాత్రమే, {kept}ones and zeros గా: {bits}bits."
+        "en": "[serious] {but}But inside, your {laptop}laptop stores {no}no letters at all. {only}Only numbers, {kept}kept as ones and zeros: {bits}bits.",
+        "te": "[serious] {but}లోపల, మీ {laptop}laptop {no}అక్షరాలు దాచుకోదు. {only}Numbers మాత్రమే, {kept}ones and zeros గా: {bits}bits."
       }
     },
     {
@@ -499,7 +499,7 @@
         ]
       },
       "narration": {
-        "en": "{every}Every letter {has}has a number {in}in one shared code. {capital}Capital F is {seventy}seventy: {eight}eight bits, {byte}one byte. {that}That code is {utf}UTF-8, {mcp}and MCP requires it.",
+        "en": "{every}Every letter {has}has a number {in}in one code that computers share. {capital}Capital F is {seventy}seventy: {eight}eight bits, {byte}one byte. {that}That code is {utf}UTF-8, {mcp}and MCP requires it.",
         "te": "{every}ప్రతి అక్షరానికి {has}ఒక number, {in}అందరూ వాడే ఒకే code లో. {capital}Capital F అంటే {seventy}seventy: {eight}eight bits, {byte}ఒక byte. {that}ఆ code {utf}UTF-8, {mcp}MCP కి అదే కావాలి."
       }
     },
@@ -569,7 +569,7 @@
         ]
       },
       "narration": {
-        "en": "{plain}An English letter {takes}takes one byte, {telugu}most Telugu characters {takes3}three. {whole}Your whole note: {about}about three hundred.",
+        "en": "{plain}An English letter {takes}takes one byte, {telugu}most Telugu characters {takes3}three. {whole}Your whole note: {about}about three hundred bytes.",
         "te": "{plain}English అక్షరానికి {takes}ఒక byte, {telugu}చాలా తెలుగు characters కి {takes3}మూడు. {whole}మొత్తం note: {about}దాదాపు మూడు వందలు."
       }
     },
@@ -698,8 +698,8 @@
         ]
       },
       "narration": {
-        "en": "{if}If the server {runs}runs on your laptop, {the}the bytes go {down}down a pipe. {first}They never leave {ram}RAM, {fast}the laptop's fast working memory.",
-        "te": "{if}Server మీ laptop లోనే {runs}run అయితే, {the}bytes {down}pipe లో వెళ్తాయి. {first}అవి {ram}RAM ని వదలవు, {fast}laptop లోని fast working memory."
+        "en": "{if}If the server {runs}runs on your laptop, {the}the bytes go {down}down a pipe. {first}They never leave {ram}RAM, {fast}the laptop's fast, short-term working memory.",
+        "te": "{if}Server laptop లోనే {runs}run అయితే, {the}bytes {down}pipe లో వెళ్తాయి. {first}అవి {ram}RAM ని వదలవు, {fast}laptop fast working memory."
       }
     },
     {
@@ -824,8 +824,8 @@
         ]
       },
       "narration": {
-        "en": "{the}The system {copies}copies them {into}into a small buffer, {then}then {out}out to the server. {it}It reads them {back}back as letters: {same}the same note.",
-        "te": "{the}System వాటిని {copies}copy చేసి {into}చిన్న buffer లో పెట్టి, {then}తర్వాత {out}server కి ఇస్తుంది. {it}Server {back}మళ్ళీ అక్షరాలుగా చదువుతుంది: {same}అదే note."
+        "en": "{the}The system {copies}copies them {into}into a small buffer, a waiting spot, {then}then {out}out to the server. {it}The server reads them {back}back as letters: {same}the same note.",
+        "te": "{the}System వాటిని {copies}copy చేసి {into}చిన్న buffer లో పెట్టి, {then}ఆపై {out}server కి ఇస్తుంది. {it}Server {back}అక్షరాలుగా చదువుతుంది: {same}అదే note."
       }
     },
     {
@@ -1141,8 +1141,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {but}But what if the calendar server {lives}lives on the web, {far}far away? {so}So how do your bytes {get}get there?",
-        "te": "[curious] {but}కానీ calendar server {lives}web లో, {far}ఎక్కడో దూరంగా ఉంటే? {so}మరి మీ bytes {get}అక్కడికి ఎలా వెళ్తాయి?"
+        "en": "[curious] {but}But what if the calendar server {lives}lives on the web, {far}in a data center far away? {so}So how do your bytes {get}get there?",
+        "te": "[curious] {but}Calendar server {lives}web లో, {far}దూరంగా ఉంటే? {so}మీ bytes {get}అక్కడికి ఎలా వెళ్తాయి?"
       }
     },
     {
@@ -1260,8 +1260,8 @@
         ]
       },
       "narration": {
-        "en": "{first}First, {https}HTTPS locks them. {the}Your laptop's CPU {scrambles}scrambles every byte, usually with {aes}AES, {a}a standard lock. {built}Built-in AES instructions do it {in}in under a millionth of a second.",
-        "te": "{first}ముందు {https}HTTPS వాటిని lock చేస్తుంది. {the}మీ laptop CPU {scrambles}ప్రతి byte ని గజిబిజి చేస్తుంది, సాధారణంగా {aes}AES తో, {a}ఒక standard lock. {built}Built-in AES instructions {in}ఒక microsecond లోపే ఇది చేస్తాయి."
+        "en": "{first}First, {https}HTTPS locks them, so a snoop can't read them. {the}Your laptop's CPU {scrambles}scrambles every byte, usually with {aes}AES, {a}a standard lock. {built}Built-in AES instructions do it {in}in under a millionth of a second.",
+        "te": "{first}ముందు {https}HTTPS వాటిని lock చేస్తుంది. {the}Laptop CPU {scrambles}ప్రతి byte ని గజిబిజి చేస్తుంది, సాధారణంగా {aes}AES తో, {a}standard lock. {built}Built-in AES instructions {in}microsecond లోపే చేస్తాయి."
       }
     },
     {
@@ -1408,8 +1408,8 @@
         ]
       },
       "narration": {
-        "en": "{then}Then the locked bytes {are}are cut into {packets}packets: {small}small pieces, {each}each with an address. {up}Each holds about {fifteen}fifteen hundred bytes at most. {short}A short note {fits}fits in one. {a}A long answer needs many, {numbered}numbered in order.",
-        "te": "{then}తర్వాత locked bytes {are}ముక్కలు అవుతాయి: {packets}packets. {small}చిన్న ముక్కలు, {each}ప్రతి దానిపై ఒక address. {up}ఒక్కో దానిలో దాదాపు {fifteen}పదిహేను వందల bytes వరకే. {short}చిన్న note {fits}ఒక్క packet లో పడుతుంది. {a}పెద్ద answer కి చాలా కావాలి, {numbered}వరుస numbers తో."
+        "en": "{then}Then the locked bytes {are}are cut into {packets}packets: {small}small pieces, {each}each with an address. {up}Each holds about {fifteen}fifteen hundred bytes at most. {short}A short note {fits}fits in one. {a}A long answer needs many, {numbered}numbered so they go back in order.",
+        "te": "{then}తర్వాత locked bytes {are}ముక్కలు అవుతాయి: {packets}packets. {small}చిన్నవి, {each}ప్రతి దానిపై address. {up}ఒక్కో దానిలో దాదాపు {fifteen}పదిహేను వందల bytes వరకే. {short}చిన్న note {fits}ఒక్క packet లో పడుతుంది. {a}పెద్ద answer కి చాలా కావాలి, {numbered}వరుస numbers తో."
       }
     },
     {
@@ -1596,8 +1596,8 @@
         ]
       },
       "narration": {
-        "en": "{now}Now your laptop's {wifi}Wi-Fi chip {sends}sends each packet {as}as radio waves. {its}Its bits {ride}ride the waves {to}to your home {router}router. {bill}Those waves {wiggle}wiggle {billions}billions of times a second.",
-        "te": "{now}ఇప్పుడు laptop లోని {wifi}Wi-Fi chip {sends}ప్రతి packet ని {as}radio waves గా పంపుతుంది. {its}దాని bits {ride}waves మీద {to}మీ ఇంటి {router}router కి వెళ్తాయి. {bill}ఆ waves {billions}ఒక second కి వందల కోట్ల సార్లు {wiggle}ఊగుతాయి."
+        "en": "{now}Now your laptop's {wifi}Wi-Fi chip {sends}sends each packet through the air {as}as radio waves. {its}Its bits {ride}ride the waves {to}to your home {router}router. {bill}Those waves {wiggle}wiggle {billions}billions of times a second.",
+        "te": "{now}ఇప్పుడు laptop {wifi}Wi-Fi chip {sends}ప్రతి packet ని {as}radio waves గా పంపుతుంది. {its}దాని bits {ride}waves మీద {to}ఇంటి {router}router కి వెళ్తాయి. {bill}ఆ waves {billions}second కి వందల కోట్ల సార్లు {wiggle}ఊగుతాయి."
       }
     },
     {
@@ -1749,8 +1749,8 @@
         ]
       },
       "narration": {
-        "en": "{the}The router {passes}passes it on. {soon}Soon a laser {flashes}flashes it {down}down glass {fiber}fiber. {light}In glass, light covers {two}two hundred kilometers {in}in a millisecond.",
-        "te": "{the}Router {passes}దాన్ని ముందుకు పంపుతుంది. {soon}ఆ తర్వాత ఒక laser {flashes}దాన్ని flash చేస్తుంది, {down}glass {fiber}fiber లో. {light}Glass లో light {two}రెండు వందల kilometers {in}ఒక millisecond లో వెళ్తుంది."
+        "en": "{the}The router {passes}passes it on. {soon}Soon a laser {flashes}flashes it {down}down glass {fiber}fiber, as pulses of light. {light}In glass, light covers {two}two hundred kilometers {in}in a millisecond.",
+        "te": "{the}Router {passes}ముందుకు పంపుతుంది. {soon}తర్వాత laser {flashes}దాన్ని flash చేస్తుంది, {down}glass {fiber}fiber లో. {light}Glass లో light {two}రెండు వందల kilometers {in}millisecond లో వెళ్తుంది."
       }
     },
     {
@@ -1909,7 +1909,7 @@
       },
       "narration": {
         "en": "{routers}Routers {read}read each packet's address {and}and pass it on. {about}A few tens of milliseconds later, {it}it reaches {the}the calendar server. {only}Not one letter on the way, only bits.",
-        "te": "{routers}Routers {read}ప్రతి packet address చదివి {and}ముందుకు పంపుతాయి. {about}కొన్ని పదుల milliseconds లో, {it}అవి {the}calendar server కి చేరతాయి. {only}దారిలో ఒక్క అక్షరం కూడా లేదు, bits మాత్రమే."
+        "te": "{routers}Routers {read}ప్రతి packet address చదివి {and}ముందుకు పంపుతాయి. {about}కొన్ని పదుల milliseconds లో, {it}అవి {the}calendar server కి చేరతాయి. {only}దారిలో అక్షరాలు లేవు, bits మాత్రమే."
       }
     },
     {
@@ -2053,8 +2053,8 @@
         ]
       },
       "narration": {
-        "en": "{its}Its CPU {puts}puts the packets {in}in order {unlocks}and unlocks them {with}with AES. {reads}It reads the bytes as UTF-8. {same}Same note, {letter}letter for letter.",
-        "te": "{its}దాని CPU {puts}packets ని {in}వరుసలో పెడుతుంది, {with}AES తో {unlocks}unlock చేస్తుంది, {reads}bytes ని UTF-8 గా చదువుతుంది. {same}అదే note, {letter}అక్షరం అక్షరం అలాగే."
+        "en": "{its}Its CPU {puts}puts the packets {in}in order {unlocks}and unlocks them {with}with AES. {reads}It reads the bytes as UTF-8, number by number. {same}Same note, {letter}letter for letter.",
+        "te": "{its}దాని CPU {puts}packets ని {in}వరుసలో పెట్టి, {with}AES తో {unlocks}unlock చేసి, {reads}bytes ని UTF-8 గా చదువుతుంది. {same}అదే note, {letter}ప్రతి అక్షరం."
       }
     },
     {
@@ -2191,7 +2191,7 @@
         ]
       },
       "narration": {
-        "en": "{the}The calendar's answer {races}races back {same}the same way. {your}Your AI tells you: [pause] {friday}Friday, dentist at ten.",
+        "en": "{the}The calendar's answer {races}races back {same}the same way, as light and then as radio. {your}Your AI tells you: [pause] {friday}Friday, dentist at ten.",
         "te": "{the}Calendar answer {same}అదే దారిలో {races}దూసుకొస్తుంది. {your}మీ AI చెప్తుంది: [pause] {friday}Friday, ten కి dentist."
       }
     },
@@ -2288,7 +2288,7 @@
       },
       "narration": {
         "en": "[curious] {so}So how did your {calendar}calendar question {cross}cross wires {letters}with no letters?",
-        "te": "[curious] {so}మరి మీ {calendar}calendar question, {letters}అక్షరాలు మోయని wires ని {cross}ఎలా దాటింది?"
+        "te": "[curious] {so}మీ {calendar}calendar question, {letters}అక్షరాలు మోయని wires ని {cross}ఎలా దాటింది?"
       }
     },
     {
@@ -2431,7 +2431,7 @@
       },
       "narration": {
         "en": "[calm] {it}It became numbers: {utf}UTF-8 bytes. {pipe}On your laptop, {ram}a pipe copied them through RAM. {web}To the web, {locked}they went locked, {in}in packets, {radio}as radio, then light. {letters}At the end, {back}bytes became letters again.",
-        "te": "[calm] {it}అది numbers అయింది: {utf}UTF-8 bytes. {pipe}మీ laptop లో, {ram}pipe వాటిని RAM ద్వారా copy చేసింది. {web}Web కి, {locked}lock అయ్యి, {in}packets గా, {radio}radio గా, తర్వాత light గా వెళ్ళాయి. {letters}చివర్లో, {back}bytes మళ్ళీ అక్షరాలు అయ్యాయి."
+        "te": "[calm] {it}అది numbers అయింది: {utf}UTF-8 bytes. {pipe}Laptop లో, {ram}pipe వాటిని RAM ద్వారా copy చేసింది. {web}Web కి, {locked}lock అయ్యి, {in}packets గా, {radio}radio గా, light గా వెళ్ళాయి. {letters}చివర్లో, {back}bytes మళ్ళీ అక్షరాలు అయ్యాయి."
       }
     },
     {
@@ -2567,8 +2567,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {next}Want to know? [pause] Watch the next video: tools AI can use. [warmly] Subscribe to Doctor Punch so you don't miss it.",
-        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: AI వాడుకోగలిగే tools. [warmly] miss కాకుండా Doctor Punch ని subscribe చేయండి."
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: tools AI can use. [warmly] Subscribe to Akhil Reddy Danda so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: AI వాడుకోగలిగే tools. [warmly] Miss అవ్వకుండా Akhil Reddy Danda channel subscribe చేయండి."
       }
     }
   ],
@@ -2590,7 +2590,7 @@
         "fiber optics",
         "AI agents",
         "system design",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",
@@ -2615,7 +2615,7 @@
         "fiber optics",
         "AI agents",
         "system design Telugu",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",

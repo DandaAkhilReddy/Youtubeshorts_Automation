@@ -1,4 +1,3 @@
-import {CAST_LOOK} from './cast';
 import {BOARD_TEMPO} from './tempo';
 import type {Look} from './types';
 
@@ -50,10 +49,8 @@ export const sketch: Look = {
   // Yellow sticky notes and a highlighter of the same yellow, the one colour on the board that is not a marker's.
   paper: {fill: '#FFE45E', ink: '#1D2228', mark: '#1E5ED0', shadowRgb: '60, 50, 0', shadow: 1, highlight: {color: '#FF9A3C', strength: 0.6}},
   highlighter: {color: '#FFE45E', strength: 0.88},
-  // The counter the first design would lay under captions with the cast; this design writes them on the bare board.
-  captionDesk: {fill: '#FFFFFF', edge: 'rgba(29, 34, 40, 0.22)', radius: 30, shadowRgb: '29, 34, 40', shadow: 0.12},
-  // Captions written straight on the board with the cast: the board's own white rings every letter, so a word reads
-  // over a marker line or the doctor's coat as on the bare board.
+  // Captions written straight on the board: the board's own white rings every letter, so a word reads
+  // over a marker line as on the bare board.
   captionInk: {halo: '#F6F8FA', width: 3, alpha: 1, soft: 10},
   ground: {grain: 0.22, residue: '#6F7D8A', smudge: 0.065},
   // Over a photo: the board's white fades in behind the header and the footer, the photo is a little darkened, and
@@ -61,7 +58,6 @@ export const sketch: Look = {
   // Lines and messages get a white halo, so that black marker reads on a dark street as on a bright sky.
   photo: {scrim: '#F6F8FA', top: 0.94, bottom: 0.82, veil: '#0B0F14', dim: 0.22, ambient: {rain: '222, 232, 242', light: '255, 224, 176', glow: '160, 205, 255', dust: '255, 244, 226', strength: 0.9}},
   overlay: {card: '#FFFFFF', alpha: 0.96, radius: 26, shadowRgb: '10, 14, 20', shadow: 0.34, ink: '#1D2228', halo: '#FFFFFF', haloAlpha: 0.88, haloWidth: 7},
-  cast: CAST_LOOK,
   // Filled pictures in the spirit of a clean, colourful system-design diagram: warm yellow databases with a light
   // top, pastel bodies by role, dark outlines, numbered purple (and, coming back, yellow) step badges, and dashed
   // group frames with a black title tab.

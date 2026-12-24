@@ -45,7 +45,7 @@ function model(): StoryboardV2 {
 function ending(next: string): StoryboardV2 {
   const board = model();
   const at = board.scenes.findIndex((scene) => scene.role === 'outro');
-  board.scenes[at]!.narration.en = `{next}Want to know? ${next} Subscribe to Doctor Punch so you don't miss it.`;
+  board.scenes[at]!.narration.en = `{next}Want to know? ${next} Subscribe to Akhil Reddy Danda so you don't miss it.`;
   return board;
 }
 const written = (topic: string): boolean => fs.existsSync(storyboardPath(topic, 'short3'));
@@ -125,7 +125,7 @@ describe('the days of the series as content/lessons.json plans them', () => {
     // The last video of the day, it names the next day by its title. The model is checked at the channel's English voice
     // as config/channel.json has it since 20 December 2026: 0.98 as recorded, played at 1.05 while it teaches and as
     // recorded in its ending, whose budget it was lengthened to then. Its pictures are laid out on the full stage they
-    // were drawn for: the shorter stage of the channel's cast is `validate`'s to check on a storyboard written for it.
+    // were drawn for: the shorter stage low captions leave is `validate`'s to check on a storyboard written for it.
     // Its day line, day one's, is said, and at that pace the hook still starts the teaching by 10 s.
     const inspection = inspectStoryboard({...ending(`Watch the next video: ${lessons.lessons[1]!.title}.`), topicId: 'mcp-call-hardware'}, ['en'], {format: 'short3', pace: () => 1.029, voiceTempo: () => 1.05, endingTempo: () => 1, stage: STAGE});
     expect(inspection.issues).toEqual([]);

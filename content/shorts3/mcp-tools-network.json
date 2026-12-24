@@ -1083,7 +1083,7 @@
       },
       "narration": {
         "en": "{but}But what if Uber {adds}adds a tool? {listen}If your app is listening, {says}the server says the list changed. {old}The old copy, even with minutes left, {thrown}is thrown away, {new}and a new one fetched.",
-        "te": "{but}కానీ Uber కొత్త tool {adds}add చేస్తే? {listen}App వింటూ ఉంటే, {says}list మారిందని server చెబుతుంది. {old}పాత copy {thrown}పోతుంది, {new}కొత్తది వస్తుంది."
+        "te": "{but}Uber కొత్త tool {adds}add చేస్తే? {listen}App వింటూ ఉంటే, {says}list మారిందని server చెబుతుంది. {old}పాత copy {thrown}పోతుంది, {new}కొత్తది వస్తుంది."
       }
     },
     {
@@ -2597,8 +2597,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {next}Want to know? [pause] Watch the next video: where a tool really runs. [warmly] Subscribe to Doctor Punch so you don't miss it.",
-        "te": "[curious] {next}తెలుసుకోవాలనుందా? [pause] తర్వాతి video చూడండి: tool అసలు ఎక్కడ run అవుతుంది. [warmly] miss అవ్వకుండా Doctor Punch ని subscribe చేయండి."
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: where a tool runs. [warmly] Subscribe to Akhil Reddy Danda so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: tool ఎక్కడ run అవుతుంది. [warmly] Miss అవ్వకుండా Akhil Reddy Danda channel subscribe చేయండి."
       }
     }
   ],
@@ -2621,7 +2621,7 @@
         "ChatGPT",
         "Claude",
         "system design",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",
@@ -2645,7 +2645,7 @@
         "ttlMs",
         "AI agents",
         "system design Telugu",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",

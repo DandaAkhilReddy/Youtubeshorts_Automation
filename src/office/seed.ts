@@ -14,13 +14,11 @@
  *   - the boss's name and face, as follows.
  *
  * The boss's name and face are `boss` in office/office.json. The boss is the app's orchestrator (id `god`), and the
- * app has no card of his to seed: at every start it builds his card from his entry in
+ * app has no card of the boss to seed: at every start it builds that card from the boss's entry in
  * hive/registry.json (the app's src/renderer/src/hooks/useHive.ts reads `agents.god.name` there, and its
- * src/shared/godIdentity.ts calls him Michael only when that is empty), and its screens name him from that card or
- * from the same entry. So the registry is where he is named, in a new office and in one that has run. His face is
- * written beside his name (`character`): the app as its authors ship it draws its boss with its own boss face whatever
- * that says; built with office/patches/drpunch-avatar.patch, as setup builds it, it reads the face from there, and that
- * patch adds his own (`drpunch`).
+ * src/shared/godIdentity.ts calls the boss Michael only when that is empty), and its screens take the name from that card or
+ * from the same entry. So the registry is where the boss is named, in a new office and in one that has run. The face is
+ * written beside the name (`character`): the app draws its boss with its own boss face whatever that says.
  *
  * File formats: Munder Difflin 0.6.1 at commit 979d1cfbf935fe99e962d1cb1165cf6c83fe5693 (src/main/config.ts,
  * src/main/roster.ts, src/main/hive.ts, src/shared/weeklySchedule.ts). The app reads JSON without a byte order mark.
@@ -92,10 +90,10 @@ const sameJson = (one: string, other: string): boolean => {
   }
 };
 
-/** The app's orchestrator, the office's boss. The app fixes his id. */
+/** The app's orchestrator, the office's boss. The app fixes its id. */
 export const BOSS_ID = 'god';
 
-/** The boss's entry in the registry: what is there stays, and his name and face are office.json's. */
+/** The boss's entry in the registry: what is there stays, and its name and face are office.json's. */
 const bossEntry = (entry: Json, boss: OfficeSettings['boss']): Json => ({...entry, name: boss.name, character: boss.character});
 
 export function missionsOf(settings: OfficeSettings, now: Date): Json[] {
@@ -130,7 +128,7 @@ const RULE_KINDS = ['allow', 'ask', 'deny'] as const;
 type RuleKind = (typeof RULE_KINDS)[number];
 
 /** Where the seed keeps the list of the permission rules it wrote: beside the Claude Code settings they are in. */
-export const seededRulesFile = (claudeSettings: string): string => path.join(path.dirname(claudeSettings), 'drpunch-office-rules.json');
+export const seededRulesFile = (claudeSettings: string): string => path.join(path.dirname(claudeSettings), 'akhilreddydanda-office-rules.json');
 
 /** The rules an earlier seed wrote (`seededBefore`) that the office's rules no longer have. */
 const droppedRules = (seededBefore: Json, want: Json, kind: RuleKind): unknown[] => list(seededBefore[kind]).filter((rule) => !list(want[kind]).includes(rule));
@@ -239,7 +237,7 @@ export function seedOffice(options: SeedOptions): {written: string[]; kept: stri
   write(
     seededFile,
     pretty({
-      about: "The permission rules the Dr. Punch office's seed wrote into settings.json beside this file (npm run office -- seed). The next seed takes out of settings.json a rule listed here that the office's rules no longer have. Rules of your own are not listed here and stay.",
+      about: "The permission rules the Akhilreddydanda office's seed wrote into settings.json beside this file (npm run office -- seed). The next seed takes out of settings.json a rule listed here that the office's rules no longer have. Rules of your own are not listed here and stay.",
       ...Object.fromEntries(RULE_KINDS.map((kind) => [kind, list(ours[kind])])),
     }),
   );
@@ -258,7 +256,7 @@ export function seedOffice(options: SeedOptions): {written: string[]; kept: stri
     const was = BOSS_ID in there ? object(there[BOSS_ID]) : null;
     const boss = bossEntry(was ?? object(agents[BOSS_ID]), settings.boss);
     if (was !== null && (was.name !== boss.name || was.character !== boss.character)) {
-      log(`The boss was ${JSON.stringify(was.name ?? null)} with the face ${JSON.stringify(was.character ?? null)}: now ${JSON.stringify(boss.name)} with ${JSON.stringify(boss.character)}, as office/office.json has him.`);
+      log(`The boss was ${JSON.stringify(was.name ?? null)} with the face ${JSON.stringify(was.character ?? null)}: now ${JSON.stringify(boss.name)} with ${JSON.stringify(boss.character)}, as office/office.json has it.`);
     }
     const missing = Object.fromEntries(Object.entries(agents).filter(([id]) => !(id in there) && !removed.has(id)));
     write(registryFile, pretty({...registryBefore, agents: {...there, ...missing, [BOSS_ID]: boss}}));
@@ -297,7 +295,7 @@ export function seedOffice(options: SeedOptions): {written: string[]; kept: stri
 }
 
 /** The file of an agent's brief in office/agents: its id, but for the boss, whose id the app fixes. */
-export const briefName = (id: string): string => (id === BOSS_ID ? 'drpunch' : id);
+export const briefName = (id: string): string => (id === BOSS_ID ? 'akhilreddydanda' : id);
 
 function brief(id: string): string {
   return fs.readFileSync(path.join(repoOfficeDir(), 'agents', `${briefName(id)}.md`), 'utf8').trim();

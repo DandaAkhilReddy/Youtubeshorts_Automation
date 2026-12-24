@@ -142,18 +142,18 @@ describe('short3Guide', () => {
       '| Follow the example | 4 or 5 `teach` | 1:31 to 2:14: `list`, `tool`, `request`, `consent` |',
       '| Why | `why` | 2:28 to 2:32: `why` | The hook, asked back: 40 to 80 characters |',
       '| Next | `next` | 2:43 to 2:48: `next` | What the example just did, the twist, a short question: 55 to 70 characters, then a [long pause]; with the outro, heard for 13 s or more |',
-      '| Outro | `outro` | 2:49 to 2:56: `outro` | The ask, the next video, then subscribe: its words spoken for 6.2 to 7.3 s as recorded, which is how the ending is heard |',
+      '| Outro | `outro` | 2:49 to 2:57: `outro` | The ask, the next video, then subscribe: its words spoken for 6.2 to 7.3 s as recorded, which is how the ending is heard |',
     ]) {
       expect(guide, row).toContain(row);
     }
     // Each scene of video 1 with its spoken characters, its tags not counted, and its start, as the template's table of video 1 has them.
     const estimate = video1Estimate(GUIDE3_PACING);
     const {scenes} = estimate;
-    expect(scenes.map((scene) => scene.characters).reduce((sum, characters) => sum + characters, 0)).toBe(2688);
+    expect(scenes.map((scene) => scene.characters).reduce((sum, characters) => sum + characters, 0)).toBe(2693);
     // Its ending, as the standard ending has it: heard for 13 s or more.
     expect(estimate.ending).toBeGreaterThanOrEqual(SHORT3_RULES.series.endingSeconds.warning);
     expect(guide).toContain(`and its ending, the next scene and the outro, is heard for about ${estimate.ending.toFixed(1)} s.`);
-    for (const [id, characters, start] of [['hook', 100, '0:00.3'], ['model', 94, '0:07.3'], ['ask', 34, '0:52.9'], ['rehook', 144, '1:22.0'], ['why', 58, '2:28.5'], ['outro', 105, '2:49.5']] as const) {
+    for (const [id, characters, start] of [['hook', 100, '0:00.3'], ['model', 94, '0:07.3'], ['ask', 34, '0:52.9'], ['rehook', 144, '1:22.0'], ['why', 58, '2:28.5'], ['outro', 110, '2:49.5']] as const) {
       const entry = GUIDE3_FLOW.find((scene) => scene.id === id)!;
       expect(guide, id).toContain(`| ${entry.says} | ${characters} | ${start} |`);
     }
@@ -207,8 +207,8 @@ describe('short3Guide', () => {
       '| A tag is written between words, never inside a word or a cue marker, and every bracket opens or closes a tag | error |',
       '| No delivery tag in on-screen text: labels, notes, the title, the kicker, the written hook line, part titles | error |',
       `| At most ${TAG_RULES.mostPerScene} delivery tags in a scene, and at most ${TAG_RULES.mostPerSceneOverall} a scene over the narration | warning |`,
-      '| The outro says the phrase "Subscribe to Doctor Punch": `brand.spokenName` right after "Subscribe to", in quotes or not (English); in Hindi and Telugu, it says `brand.spokenName` | error, a warning once voiced |',
-      '| It ends on "Subscribe to Doctor Punch so you don\'t miss it.", word for word, and says nothing between the ask, what comes next and that close (English) | error, a warning once voiced |',
+      '| The outro says the phrase "Subscribe to Akhil Reddy Danda": `brand.spokenName` right after "Subscribe to", in quotes or not (English); in Hindi and Telugu, it says `brand.spokenName` | error, a warning once voiced |',
+      '| It ends on "Subscribe to Akhil Reddy Danda so you don\'t miss it.", word for word, and says nothing between the ask, what comes next and that close (English) | error, a warning once voiced |',
     ]) {
       expect(guide, row).toContain(row);
     }
@@ -225,7 +225,7 @@ describe('short3Guide', () => {
       outroAsk: brand.outroAsk,
     });
     expect(guide).toContain(`> **${GUIDE3_CHANNEL.outroAsk} Watch the next video: <the next topic>. Subscribe to ${GUIDE3_CHANNEL.spokenName} so you don't miss it.**`);
-    expect(outroLine(GUIDE3_CHANNEL)).toBe("Want to know? Watch the next video: <the next topic>. Subscribe to Doctor Punch so you don't miss it.");
+    expect(outroLine(GUIDE3_CHANNEL)).toBe("Want to know? Watch the next video: <the next topic>. Subscribe to Akhil Reddy Danda so you don't miss it.");
     expect(guide).toContain(`The channel's line, word for word: "${GUIDE3_CHANNEL.subscribeLine}"`);
     // Video 1 says them.
     expect(GUIDE3_SERIES.hook.endsWith(` ${GUIDE3_CHANNEL.hookLine}`)).toBe(true);
@@ -234,7 +234,7 @@ describe('short3Guide', () => {
     expect(GUIDE3_SERIES.outro).toBe(`[curious] ${GUIDE3_CHANNEL.outroAsk} [pause] ${outroNext('where the seconds go')} [warmly] ${outroClose(GUIDE3_CHANNEL.spokenName)}`);
     expect(GUIDE3_SERIES.next).toBe('[thoughtful] Order forty two came back in seconds. [pause] But where did those seconds go? [long pause]');
     // The channel's name as it is written is never one to say.
-    expect(guide).toContain('never "Dr. Punch" or "Dr.Punch", which a voice could misread at "Dr."');
+    expect(guide).toContain('never "Akhilreddydanda", as it is written on screen, which a voice could misread as one word');
   });
 
   it("is written for the channel's English voice as config/channel.json has it: its pace as recorded, the tempo it teaches at and the tempo of its ending", () => {
@@ -261,7 +261,7 @@ describe('short3Guide', () => {
     for (const name of DELIVERY_TAG_NAMES) expect(guide, name).toContain(`| \`[${name}]\` |`);
     expect(guide).toContain(`never more than ${TAG_RULES.mostPerScene} in a scene`);
     // The standard ending, with what a writer fills in in angle brackets, apart from the tags.
-    expect(GUIDE3_ENDING).toBe("[thoughtful] <the cliffhanger>. [pause] <the open question>? [long pause] [curious] Want to know? [pause] Watch the next video: <the next topic>. [warmly] Subscribe to Doctor Punch so you don't miss it.");
+    expect(GUIDE3_ENDING).toBe("[thoughtful] <the cliffhanger>. [pause] <the open question>? [long pause] [curious] Want to know? [pause] Watch the next video: <the next topic>. [warmly] Subscribe to Akhil Reddy Danda so you don't miss it.");
     expect(guide).toContain(`> **${GUIDE3_ENDING}**`);
     expect(parseNarration(GUIDE3_ENDING).tagProblems).toEqual([]);
     // Video 1 ends on it, and is heard for 13 s or more there.
@@ -279,11 +279,11 @@ describe('short3Guide', () => {
     const voice = {pace: (): number => GUIDE3_PACE, voiceTempo: (): number => GUIDE3_VOICE.tempo, endingTempo: (): number => GUIDE3_VOICE.endingTempo};
     const rate = LANGUAGE_INFO.en.charsPerSecond * GUIDE3_VOICE.pace;
     const topics = outroTopics(rate);
-    // The window is a length of the subscribe card, 6.2 to 7.3 s. At the pace measured on 20 December 2026 (0.98) it
-    // takes a topic of 11 to 24 characters, where it took 7 to 24 at 0.94: a shorter line is now said faster than the card.
-    expect(topics).toEqual({least: 11, most: 24});
-    expect(SHORT3_RULES.series.outroTopicChars).toBe(topics.most);
-    expect(guide).toContain('the line with a topic of 11 to 24 characters');
+    // The window is a length of the subscribe card, 6.2 to 7.3 s. At the pace measured on 20 December 2026 (0.98), with
+    // the channel's name of 24 December in the line, it takes a topic of 6 to 23 characters: one under the topic's own limit.
+    expect(topics).toEqual({least: 6, most: 23});
+    expect(SHORT3_RULES.series.outroTopicChars).toBe(topics.most + 1);
+    expect(guide).toContain('the line with a topic of 6 to 23 characters');
     /** What validate says of video 1's outro naming a topic of `count` characters. */
     const outroWith = (count: number): string[] => {
       const board = remade();
@@ -294,10 +294,10 @@ describe('short3Guide', () => {
     const {least, most} = topics;
     expect(outroWith(least), `${least}`).toEqual([]);
     expect(outroWith(most), `${most}`).toEqual([]);
-    // One character fewer is said in less than the window; one more is past the most the series takes.
+    // One character fewer is said in less than the window, one more in more; two more are past the topic's own limit too.
     expect(outroWith(least - 1), `${least - 1}`).toEqual([expect.stringMatching(/^the outro is spoken in 6\.1s \(estimated at its voice's pace of 1\.029, 0\.98 in its ending\); the series' outro takes 6\.2 to 7\.3s, .* Add about 2 characters\.$/)]);
-    // At 0.98 a topic one over the most still fits the card (7.1 s); it is the topic's own limit that refuses it.
-    expect(outroWith(most + 1), `${most + 1}`).toEqual([expect.stringMatching(new RegExp(`^the outro names the next video in ${most + 1} characters .* the series names it in ${most} or fewer`))]);
+    expect(outroWith(most + 1), `${most + 1}`).toEqual([expect.stringMatching(/^the outro is spoken in 7\.4s .* the series' outro takes 6\.2 to 7\.3s, .* Cut about \d+ characters\.$/)]);
+    expect(outroWith(most + 2)[0], `${most + 2}`).toMatch(new RegExp(`^the outro names the next video in ${most + 2} characters .* the series names it in ${most + 1} or fewer`));
   });
 
   it('quotes video 1 remade scene by scene, as its storyboard says it, and shows its hook and recap as it draws them', () => {

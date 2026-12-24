@@ -14,13 +14,13 @@ import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard} from '../../src/core/validate';
 import {brandFor, loadConfig} from '../../src/pipeline/config';
 import {Short} from '../../src/video/Short';
-import {planBoard, boardAt} from '../../src/video/scenes/board';
 import {CAMERA, SHAKE, SOFT_EDGE, cameraAt, cameraBounds, cameraPlan, cameraWindow, fitScale, focusOf, framingAt, seenBox, type CameraBounds, type CameraPlan} from '../../src/video/scenes/diagram/camera';
 import {bubbleBox, layoutDiagram, noteBox, type DiagramLayout} from '../../src/video/scenes/diagram/layout';
 import {sendLandings} from '../../src/video/scenes/diagram/state';
 import {shortSchedule} from '../../src/video/scenes/schedule';
 import {CARRY_FRAMES} from '../../src/video/scenes/transition';
-import {CAST_COLUMN, CAST_LANE, CAST_SAFE_RIGHT, HEADER, STAGE_WITH_CAST, applyTemplate, theme} from '../../src/video/theme';
+import {GROWN_COLUMN, GROWN_SAFE_RIGHT, HEADER, STAGE_LOW_CAPTIONS, applyTemplate, theme} from '../../src/video/theme';
+import {boardBoxes, type BoardBox} from './boardBoxes';
 
 const clock = vi.hoisted(() => ({frame: 0}));
 vi.mock('remotion', async (importOriginal) => {
@@ -40,7 +40,7 @@ vi.mock('../../src/video/fonts.gen', () => ({fontsLoaded: Promise.resolve([])}))
 beforeAll(() => applyTemplate('sketch', 'short3'));
 afterAll(() => applyTemplate(DEFAULT_BRAND.template));
 
-const STAGE = STAGE_WITH_CAST;
+const STAGE = STAGE_LOW_CAPTIONS;
 const visualOf = (steps: ResolvedDiagramStep[]): ResolvedDiagram => ({
   type: 'diagram',
   layout: 'rows',
@@ -160,12 +160,12 @@ describe('the camera of a diagram', () => {
   });
 
   it('keeps the corner under the player\'s button column while the header is up', () => {
-    const column = {until: 90, ...CAST_COLUMN};
+    const column = {until: 90, ...GROWN_COLUMN};
     const {plan} = planOf(visualOf([zoom(20, ['files'])]), {...cameraBounds(300, 0), column});
-    expect(CAST_COLUMN.x).toBe(CAST_SAFE_RIGHT);
+    expect(GROWN_COLUMN.x).toBe(GROWN_SAFE_RIGHT);
     const up = cameraAt(plan, 60).clip!;
-    expect(up).toContainEqual([CAST_COLUMN.x, CAST_COLUMN.y]);
-    expect(up.filter(([x, y]) => x > CAST_COLUMN.x && y > CAST_COLUMN.y)).toEqual([]);
+    expect(up).toContainEqual([GROWN_COLUMN.x, GROWN_COLUMN.y]);
+    expect(up.filter(([x, y]) => x > GROWN_COLUMN.x && y > GROWN_COLUMN.y)).toEqual([]);
     expect(cameraAt(plan, 90).clip).toHaveLength(4);
   });
 
@@ -188,7 +188,7 @@ describe('the camera of a diagram', () => {
       expect(Math.abs(cameraAt(plan, at).x)).toBe(SHAKE.reach);
       expect(Math.abs(cameraAt(plan, at + SHAKE.frames - 1).x)).toBeLessThan(1);
       expect(cameraAt(plan, at + SHAKE.frames)).toMatchObject({x: 0, y: 0});
-      // The cast does not feel it.
+      // Read still, it is left out.
       expect(cameraAt(plan, at, true)).toMatchObject({x: 0, y: 0});
     }
     // A send without one lands without a jolt.
@@ -314,22 +314,22 @@ describe('a zoomed scene, drawn', () => {
     expect(validateStoryboard(board, {format: 'short3'}).issues.filter((issue) => issue.level === 'error').map((issue) => issue.message)).toEqual([expect.stringContaining('"nothing"')]);
   });
 
-  it('is what the cast looks at: the things a step names where the camera draws them', () => {
+  it('is drawn larger inside the stage: the things a step names, where the camera draws them', () => {
     const props = drawn(zoomed());
-    const plan = planBoard(props, {stage: STAGE, lane: CAST_LANE, tempo: theme.tempo});
-    const plain = planBoard(drawn(mcp()), {stage: STAGE, lane: CAST_LANE, tempo: theme.tempo});
-    const cue = cueOf(props);
-    const db = (list: typeof plan) => list.scenes[1]!.targets.find((target) => target.id === 'box:db')!.box;
-    // What the scene lays out stays as the layout places it; what is seen at a frame is where the camera draws it.
-    expect(db(plan)).toEqual(db(plain));
-    const seen = boardAt(plan, cue + 20, props, theme.tempo).shown.find((target) => target.id === 'box:db')!;
-    expect(seen.box.w).toBeGreaterThan(db(plan).w * 1.2);
-    expect(seen.box.cx - seen.box.w / 2).toBeGreaterThanOrEqual(STAGE.x);
-    expect(seen.box.cx + seen.box.w / 2).toBeLessThanOrEqual(STAGE.x + STAGE.width);
-    const pulse = (list: typeof plan) => list.beats.find((beat) => beat.scene === 1 && beat.does === 'pulse' && beat.frame > cue && beat.targets.some((target) => target.id === 'box:db'))!;
-    expect(pulse(plan).targets.find((target) => target.id === 'box:db')!.box.w).toBeGreaterThan(db(plain).w * 1.2);
-    // Every beat of the zoomed scene names things on the stage or in the strip under it.
-    for (const beat of plan.beats.filter((each) => each.scene === 1)) for (const target of beat.targets) expect(target.box.cy).toBeGreaterThanOrEqual(STAGE.y - 40);
+    const of = (board: RenderProps) => boardBoxes(board, STAGE, theme.tempo).filter((entry) => entry.scene === 1);
+    const db = (board: RenderProps, where: BoardBox['where']) => of(board).filter((entry) => entry.id === 'box:db' && entry.where === where).map((entry) => entry.box);
+    // What the scene lays out stays as the layout places it; what is seen is where the camera draws it.
+    const [laid] = db(props, 'stage');
+    expect(laid).toEqual(db(drawn(mcp()), 'stage')[0]);
+    const seen = db(props, 'zoomed').filter((box) => box.w > laid!.w * 1.2);
+    expect(seen.length).toBeGreaterThan(0);
+    for (const box of seen) {
+      expect(box.cx - box.w / 2).toBeGreaterThanOrEqual(STAGE.x);
+      expect(box.cx + box.w / 2).toBeLessThanOrEqual(STAGE.x + STAGE.width);
+    }
+    expect(db(drawn(mcp()), 'zoomed')).toEqual([]);
+    // Everything of the zoomed scene is on the stage or in the strip under it.
+    for (const entry of of(props)) expect(entry.box.cy, entry.id).toBeGreaterThanOrEqual(STAGE.y - 40);
     expect(shortSchedule(props, STAGE).ceilings?.[1]).toBeUndefined();
   });
 });

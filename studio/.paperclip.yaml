@@ -1,4 +1,4 @@
-# Paperclip settings for the Dr. Punch Studio package.
+# Paperclip settings for the Akhilreddydanda Studio package.
 # Tools that do not understand this file ignore it; the markdown files are the package.
 # Paperclip reads this file with a small YAML reader of its own: keep two-space
 # indentation, lists two spaces under their key, one value per line, no block
@@ -138,7 +138,7 @@ agents:
       schemaVersion: 1
       characterVersion: cap-v1
       paletteId: flamingo-jade
-    capabilities: Drafts the Dr. Punch episode pages and the weekly newsletter from the week's videos, for the owner to approve and publish. Drafts only.
+    capabilities: Drafts the Akhilreddydanda episode pages and the weekly newsletter from the week's videos, for the owner to approve and publish. Drafts only.
     budgetMonthlyCents: 1200
     adapter:
       type: claude_local

@@ -1,7 +1,7 @@
 /**
  * Preview frames of any storyboard file, using estimated timing (no voice needed).
  *
- *   npx tsx scripts/stills.ts <storyboard.json> [language] [frames] [outDir] [--captions] [--template=<name>] [--cast=<design>] [--sheet]
+ *   npx tsx scripts/stills.ts <storyboard.json> [language] [frames] [outDir] [--captions] [--template=<name>] [--sheet]
  *   npx tsx scripts/stills.ts content/storyboards/load-balancing.json en 0,150,700 out/stills
  *   npx tsx scripts/stills.ts tests/fixtures/shorts3/load-balancing.json en 300,1500,4400 out/stills --sheet
  *
@@ -11,9 +11,7 @@
  * The frames are drawn as the channel's videos are: in its template, with its
  * mark and end card (config/channel.json). --template=<name> draws them in
  * another template. --captions turns burned-in subtitles on, which also
- * shortens the stage. --cast=<design> draws the channel's cast in that design
- * (a 3-minute storyboard only, never with --captions), which shortens the
- * stage too. --sheet tiles them, a dozen to a picture, each with its
+ * shortens the stage. --sheet tiles them, a dozen to a picture, each with its
  * scene, its cue and its frame number; without frames, one frame 12 frames
  * after every cue (of a 3-minute storyboard that is several sheets).
  *
@@ -22,7 +20,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import {CAST_DESIGN_IDS, TEMPLATE_IDS} from '../src/core/brand';
+import {TEMPLATE_IDS} from '../src/core/brand';
+import {captionsOn} from '../src/core/format';
 import {isLanguage} from '../src/core/languages';
 import {resolveStoryboard} from '../src/core/resolve';
 import {estimateTiming, formatOf} from '../src/core/timing';
@@ -45,16 +44,9 @@ if (templateArg !== undefined && template === undefined) {
   console.error(`Unknown template "${templateArg}". Use one of: ${TEMPLATE_IDS.join(', ')}`);
   process.exit(2);
 }
-// --cast=<design> draws the channel's cast in that design, whatever the channel says.
-const castArg = process.argv.find((arg) => arg.startsWith('--cast='))?.slice('--cast='.length);
-const cast = CAST_DESIGN_IDS.find((id) => id === castArg);
-if (castArg !== undefined && cast === undefined) {
-  console.error(`Unknown cast design "${castArg}". Use one of: ${CAST_DESIGN_IDS.join(', ')}`);
-  process.exit(2);
-}
 const [file, language = 'en', framesArg = '', outDir = 'out/stills'] = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
 if (!file) {
-  console.error('Usage: npx tsx scripts/stills.ts <storyboard.json> [language] [frames] [outDir] [--captions] [--template=<name>] [--cast=<design>] [--sheet]');
+  console.error('Usage: npx tsx scripts/stills.ts <storyboard.json> [language] [frames] [outDir] [--captions] [--template=<name>] [--sheet]');
   process.exit(2);
 }
 if (!isLanguage(language)) {
@@ -68,12 +60,8 @@ const config = loadConfig();
 const result = checkPreviewFileOfAnyFormat(JSON.parse(fs.readFileSync(file, 'utf8')), language, config);
 if (result.issues.length > 0) console.log(formatIssues(result.issues));
 if (!result.ok) process.exit(1);
-if (cast !== undefined && result.storyboard.schemaVersion !== 2) {
-  console.error('The cast plays in 3-minute Shorts only: draw a storyboard with "schemaVersion": 2.');
-  process.exit(2);
-}
 const channel = brandFor(config, language);
-const brand = {...channel, burnCaptions: captions ? true : channel.burnCaptions, template: template ?? channel.template, ...(cast !== undefined ? {cast: {design: cast}} : {})};
+const brand = {...channel, burnCaptions: captions ? captionsOn(channel, formatOf(result.storyboard).id) : channel.burnCaptions, template: template ?? channel.template};
 console.log(`Template: ${brand.template}${template ? '' : ", the channel's (config/channel.json)"}`);
 // Whatever does not fit its place is worth knowing before looking at the frames, but does not stop them being drawn.
 // It is laid out on the stage these frames are drawn on, the shorter one when captions are burned in, and played at

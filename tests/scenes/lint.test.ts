@@ -13,12 +13,12 @@ import {LIT_HEAD, barbs, headLength, headSideReach} from '../../src/video/design
 import {badgeBox, fitCardText} from '../../src/video/kit/card';
 import {angleOn, arrowHeadCorners, distanceToSegment, route, segmentDistance, type Point} from '../../src/video/kit/geometry';
 import {unit} from '../../src/video/kit/seed';
-import {CAST_STAGE_ROWS, HEADER_BOTTOM, lintStoryboard} from '../../src/video/lint';
+import {LOW_CAPTION_ROWS, HEADER_BOTTOM, lintStoryboard} from '../../src/video/lint';
 import {ARROW_HEAD, bubbleBox, bubbleTail, layoutDiagram, noteBox} from '../../src/video/scenes/diagram/layout';
 import {HEAD_REACH, headInk, headStrokeEnds, inkDistance} from '../../src/video/scenes/diagram/overlaps';
 import {computeDiagramState} from '../../src/video/scenes/diagram/state';
 import {TEMPLATES} from '../../src/video/templates';
-import {HEADER, STAGE, STAGE_WITH_CAPTIONS, STAGE_WITH_CAST, applyTemplate, stageFor, tempoOf} from '../../src/video/theme';
+import {HEADER, STAGE, STAGE_WITH_CAPTIONS, STAGE_LOW_CAPTIONS, applyTemplate, stageFor, tempoOf} from '../../src/video/theme';
 
 type Visual = Storyboard['scenes'][number]['visual'];
 
@@ -1357,7 +1357,7 @@ describe('lintStoryboard: a scene that repeats the boxes of the one before', () 
     expect(found[0]).toMatch(/: its boxes are not the size of those before \("t\d" is \d+\.\d px tall and was \d+\.\d\), because the label "Refund Orders" takes two lines in this scene\. Use that label in both scenes, or shorten it until it fits on one line\.$/);
   });
 
-  it('says in numbers why a sequence, a ring or a log that keeps its cast is built again, and the advice works', () => {
+  it('says in numbers why a sequence, a ring or a log that keeps its boxes is built again, and the advice works', () => {
     const actors = (label: string): Visual => ({
       type: 'sequence',
       actors: [
@@ -1538,7 +1538,7 @@ describe('lintStoryboard: a note against the header', () => {
     let lowest = -Infinity;
     for (const [index, topic] of topics.entries()) {
       for (const language of LANGUAGES) {
-        const layout = sketchHeaderLayout({title: topic.title, kicker: topic.kicker, episode: index + 1, watermark: 'punchdoctor.ai', language});
+        const layout = sketchHeaderLayout({title: topic.title, kicker: topic.kicker, episode: index + 1, watermark: 'Akhilreddydanda', language});
         const {tag, line} = layout;
         const inks = [line.baseline + 0.3 * line.size];
         if (tag) {
@@ -1624,15 +1624,15 @@ describe('lintStoryboard: on the stage of a channel that burns captions in', () 
 
   // The channel's storyboards are held to the stage it draws on (above), never to one it does not: a storyboard
   // that is right for the channel must not be refused because of captions it does not burn in.
-  it('says that the stage the cast leaves holds three rows, on that stage alone', () => {
+  it('says that the stage above low captions holds three rows, on that stage alone', () => {
     const rows = [['a'], ['b'], ['c'], ['d']];
     const picture = around({type: 'diagram', rows, nodes: rows.flat().map((id) => ({id, kind: 'server', label: id.toUpperCase()}))});
-    const said = (stage: typeof STAGE): string[] => lintStoryboard(picture, {stage}).filter((issue) => /the stage the cast leaves/.test(issue.message)).map((issue) => `${issue.path}: ${issue.message}`);
-    expect(said(STAGE_WITH_CAST)).toEqual([`scenes[0].visual.rows: the stage the cast leaves has room for ${CAST_STAGE_ROWS} rows at a size that reads, and this picture has 4. Lay it out in ${CAST_STAGE_ROWS} rows.`]);
+    const said = (stage: typeof STAGE): string[] => lintStoryboard(picture, {stage}).filter((issue) => /the stage above low captions/.test(issue.message)).map((issue) => `${issue.path}: ${issue.message}`);
+    expect(said(STAGE_LOW_CAPTIONS)).toEqual([`scenes[0].visual.rows: the stage above low captions has room for ${LOW_CAPTION_ROWS} rows at a size that reads, and this picture has 4. Lay it out in ${LOW_CAPTION_ROWS} rows.`]);
     expect(said(STAGE)).toEqual([]);
     expect(said(STAGE_WITH_CAPTIONS)).toEqual([]);
     const three = around({type: 'diagram', rows: rows.slice(0, 3), nodes: rows.slice(0, 3).flat().map((id) => ({id, kind: 'server', label: id.toUpperCase()}))});
-    expect(lintStoryboard(three, {stage: STAGE_WITH_CAST}).filter((issue) => /the stage the cast leaves/.test(issue.message))).toEqual([]);
+    expect(lintStoryboard(three, {stage: STAGE_LOW_CAPTIONS}).filter((issue) => /the stage above low captions/.test(issue.message))).toEqual([]);
   });
 
   it('refuses on the shorter stage a picture the full stage holds', () => {
@@ -1656,7 +1656,7 @@ describe('lintStoryboard: on the stage of a channel that burns captions in', () 
     for (const [stage, most] of [
       [STAGE, 10],
       [STAGE_WITH_CAPTIONS, 8],
-      [STAGE_WITH_CAST, 5],
+      [STAGE_LOW_CAPTIONS, 5],
     ] as const) {
       const found = new Map<number, string | undefined>();
       const crowded = (count: number): string | undefined => {
@@ -1702,7 +1702,7 @@ const big = (at: string, text: string): unknown => ({at, do: 'note', text, big: 
 /** What a 3-minute Short's checks say about one of its steps, errors and warnings alike. */
 const saidOf = (board: StoryboardV2, fragment: RegExp): string[] => {
   const validated = validateStoryboard(board, {format: 'short3'});
-  const all = [...validated.issues, ...(validated.ok ? lintStoryboard(validated.storyboard, {stage: STAGE_WITH_CAST}) : [])];
+  const all = [...validated.issues, ...(validated.ok ? lintStoryboard(validated.storyboard, {stage: STAGE_LOW_CAPTIONS}) : [])];
   return all.filter((issue) => fragment.test(issue.message)).map((issue) => `${issue.level} ${issue.path}: ${issue.message}`);
 };
 
@@ -1723,17 +1723,17 @@ describe('lintStoryboard: big words ("style 2")', () => {
     expect(saidOf(withSteps(1, [big('@50%', '50,000'), big('@60%', '99.9%')]), /big word/)).toEqual([expect.stringMatching(/^warning .*"99\.9%" comes less than 5 s after "50,000"/)]);
   });
 
-  it('keeps a big word out of the prescription and the next case: it is no note of the strip', () => {
+  it('keeps a big word out of the summary and the next case: it is no note of the strip', () => {
     const plain = mcpShort();
     const board = withSteps(recap(), [big('@10%', 'MCP')], plain);
     const linesOf = (storyboard: StoryboardV2) => {
       const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: DEFAULT_BRAND});
-      return caseNotesOf(storyboard, estimateTiming(storyboard, 'en'), props.scenes).flatMap((note) => note.rx?.lines.map((line) => line.text) ?? []);
+      return caseNotesOf(storyboard, estimateTiming(storyboard, 'en'), props.scenes).flatMap((note) => note.summary?.lines.map((line) => line.text) ?? []);
     };
     expect(linesOf(plain)).toHaveLength(4);
     expect(linesOf(board)).toEqual(linesOf(plain));
-    // Four notes of the recap and a big word are still a prescription of four lines: nothing is over its four.
-    expect(saidOf(board, /prescription, which holds/)).toEqual([]);
+    // Four notes of the recap and a big word are still a summary of four lines: nothing is over its four.
+    expect(saidOf(board, /summary, which holds/)).toEqual([]);
   });
 });
 
@@ -1820,7 +1820,7 @@ describe('lintStoryboard: the moves ("style 2")', () => {
     const drawn = (board: StoryboardV2): string[] => {
       const validated = validateStoryboard(board, {format: 'short3'});
       if (!validated.ok) return validated.issues.map((issue) => issue.message);
-      return lintStoryboard(validated.storyboard, {stage: STAGE_WITH_CAST, tempo: tempoOf(TEMPLATES.sketch, 'short3')})
+      return lintStoryboard(validated.storyboard, {stage: STAGE_LOW_CAPTIONS, tempo: tempoOf(TEMPLATES.sketch, 'short3')})
         .filter((issue) => /not seen/.test(issue.message))
         .map((issue) => `${issue.level} ${issue.path}: ${issue.message}`);
     };
@@ -1853,7 +1853,7 @@ describe('lintStoryboard: speech bubbles and cargo ("style 2")', () => {
   const inScene2 = (visual: unknown): string[] => {
     const board = mcpShort();
     const changed = storyboardV2Schema.parse({...board, scenes: board.scenes.map((each, k) => (k === 2 ? {...each, visual} : each))});
-    return lintStoryboard(changed, {stage: STAGE_WITH_CAST})
+    return lintStoryboard(changed, {stage: STAGE_LOW_CAPTIONS})
       .filter((issue) => issue.message.includes('travelling'))
       .map((issue) => `${issue.level} ${issue.path}: ${issue.message}`);
   };

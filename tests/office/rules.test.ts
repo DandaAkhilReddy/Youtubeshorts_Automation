@@ -59,7 +59,7 @@ describe('the office account', () => {
       'git -C /x push',
       'git clean -fdx',
       'npm run office -- record --day 2',
-      'npm --prefix ~/DrPunch/channel run office -- record --day 2',
+      'npm --prefix ~/Akhilreddydanda/channel run office -- record --day 2',
       'node --import tsx scripts/office.ts record --day 2',
       'npm run office -- recorder computer',
       'npm run office -- seed',
@@ -78,7 +78,7 @@ describe('the office account', () => {
   it('lets an agent write mail and memory only where an agent of the office does, never as the owner or the app', () => {
     // The app takes the name of the folder an outbox is in for the sender, whether or not it is an agent's. Mail from
     // "human" or "scheduler" is an order of the owner to the boss, so no agent may write there, or make a new sender.
-    const hive = '~/DrPunch/office/hive';
+    const hive = '~/Akhilreddydanda/office/hive';
     const agents = Object.keys((JSON.parse(read('office/templates/registry.json').replaceAll('"__NOW_MS__"', '0')) as {agents: Record<string, unknown>}).agents);
     expect(agents).toHaveLength(7);
     for (const id of agents) {
@@ -97,7 +97,7 @@ describe('the office account', () => {
     const wide = settings.permissions.allow.filter((rule) => /^Edit\(.*\/hive\/agents\/[^/)]*\*/.test(rule));
     expect(wide).toEqual([]);
     // The app's own files, the office's settings and the list of the rules the seed wrote stay out of reach.
-    for (const file of [`${hive}/registry.json`, '~/DrPunch/office/roster.json', '~/.claude/settings.json', '~/.claude/drpunch-office-rules.json', '~/DrPunch/channel/content/recorder.json']) {
+    for (const file of [`${hive}/registry.json`, '~/Akhilreddydanda/office/roster.json', '~/.claude/settings.json', '~/.claude/akhilreddydanda-office-rules.json', '~/Akhilreddydanda/channel/content/recorder.json']) {
       expect(decideEdit(file), file).toBe('deny');
     }
     expect(decideEdit(`${hive}/tasks.json`)).toBe('allow');
@@ -130,15 +130,15 @@ describe('the office account', () => {
   it('lets the free daily work run without asking', () => {
     for (const command of [
       'npm run office -- next',
-      'npm --prefix ~/DrPunch/channel run office -- sync',
-      'npm --prefix ~/DrPunch/channel run office -- next',
+      'npm --prefix ~/Akhilreddydanda/channel run office -- sync',
+      'npm --prefix ~/Akhilreddydanda/channel run office -- next',
       'npm run office -- handoff --day 2',
       'npm run office -- guard --day 2',
       'npm run yts -- validate --format short3 mcp-json-rpc',
       'npm run yts -- stills mcp-json-rpc --format short3 -l te --sheet',
       'npm run yts -- produce mcp-json-rpc --format short3 --silent -l en',
       'npm run yts -- lesson mcp-on-the-wire --silent -l en -f 60,900',
-      'npx vitest run tests/cast tests/pipeline/lessons-plan.test.ts --maxWorkers=2',
+      'npx vitest run tests/board tests/pipeline/lessons-plan.test.ts --maxWorkers=2',
     ]) expect(decide(command), command).toBe('allow');
   });
 });

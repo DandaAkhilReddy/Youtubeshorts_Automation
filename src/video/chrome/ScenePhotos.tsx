@@ -27,7 +27,7 @@ export function photoLayerProps(layers: readonly PhotoLayer[]): PhotoLayerProps[
 
 /**
  * The photos behind a video's scenes (src/core/photo.ts), drawn by the design in use over the ground and under the
- * header, the scenes and the cast. Nothing at all for a video none of whose scenes has a photo, or in a design that
+ * header and the scenes. Nothing at all for a video none of whose scenes has a photo, or in a design that
  * draws none.
  */
 export const ScenePhotos: React.FC<{scenes: ReadonlyArray<{from: number; durationInFrames: number; photo?: ScenePhoto}>}> = ({scenes}) => {

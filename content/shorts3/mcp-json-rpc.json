@@ -511,7 +511,7 @@
         ]
       },
       "narration": {
-        "en": "{inside}Inside the app is a {model}model, the AI that {writes}writes the reply. It {few}writes a few words: {list}list events, Friday. [serious] {never}It never touches your calendar.",
+        "en": "{inside}Inside the app is a {model}model, the AI that {writes}writes the reply you read. It {few}writes a few words: {list}list events, Friday. [serious] {never}It never touches your calendar itself.",
         "te": "{inside}App లోపల {model}model ఉంది, {writes}reply రాసే AI. {few}రాసేది కొన్ని మాటలే: {list}list events, Friday. [serious] {never}Calendar ని అది touch చేయదు."
       }
     },
@@ -821,7 +821,7 @@
         ]
       },
       "narration": {
-        "en": "{now}Now ask a {second}second thing: {saturday}and Saturday? {two}Two questions go out. {back}Answers come back {any}in any order. [serious] {whose}Which one is Friday's?",
+        "en": "{now}Now ask a {second}second thing: {saturday}what about Saturday? {two}Two questions go out. {back}Answers come back {any}in any order. [serious] {whose}Which one is Friday's?",
         "te": "{now}ఇప్పుడు {second}ఇంకోటి అడగండి: {saturday}మరి Saturday? {two}రెండు questions వెళ్తాయి. {back}Answers వస్తాయి, {any}ఏ order లో అయినా. [serious] {whose}Friday ది ఏది?"
       }
     },
@@ -983,7 +983,7 @@
         ]
       },
       "narration": {
-        "en": "[curious] {so}So how does each answer find its {question}question? {waiter}Think of a waiter. {ticket}A ticket: {table}table seven, {dish}two dosas. {plate}The plate comes back {seven}to table seven.",
+        "en": "[curious] {so}So how does each answer find its {question}question? {waiter}Think of a waiter in a busy place. {ticket}A ticket: {table}table seven, {dish}two dosas. {plate}The plate comes back {seven}to table seven.",
         "te": "[curious] {so}ప్రతి answer తన {question}question ని ఎలా కనుక్కుంటుంది? {waiter}ఒక waiter ని చూడండి. {ticket}Ticket: {table}table seven, {dish}రెండు dosas. {plate}Plate {seven}table seven కే వస్తుంది."
       }
     },
@@ -1141,7 +1141,7 @@
         ]
       },
       "narration": {
-        "en": "[excited] {app}Your app does the same. {takes}It takes the model's {words}few words. {wraps}It wraps them in a {note}note, {number}with a number: {id}seven.",
+        "en": "[excited] {app}Your app does the same. {takes}It takes the model's {words}few words. {wraps}It wraps them in a {note}note, {number}with a number on it: {id}seven.",
         "te": "[excited] {app}మీ app కూడా అదే చేస్తుంది. {takes}Model రాసిన {words}కొన్ని మాటల్ని తీసుకుని, {wraps}{note}note లో పెట్టి, {number}number ఇస్తుంది: {id}seven."
       }
     },
@@ -1431,7 +1431,7 @@
         ]
       },
       "narration": {
-        "en": "{shape}That note, the MCP message, is {jsonrpc}JSON-RPC. [pause] {json}JSON is plain text, {labels}labels with values. {rpc}RPC means {asking}asking another program {run}to run something. {client}Your app, the MCP client, {writes}writes it.",
+        "en": "{shape}That note, the MCP message, is {jsonrpc}JSON-RPC. [pause] {json}JSON is plain text any program can read, {labels}labels with values. {rpc}RPC means {asking}asking another program {run}to run something for you. {client}Your app, the MCP client, {writes}writes it.",
         "te": "{shape}ఆ note, MCP message, పేరు {jsonrpc}JSON-RPC. [pause] {json}JSON అంటే plain text, {labels}labels తో values. {rpc}RPC అంటే {asking}ఇంకో program ని {run}ఏదో run చేయమనడం. {client}మీ app, MCP client, {writes}రాస్తుంది."
       }
     },
@@ -2051,7 +2051,7 @@
         ]
       },
       "narration": {
-        "en": "{back}Back comes a note {same}with the same id, seven. {result}Inside is a result, {complete}marked complete, {text}and the text: {dentist}dentist at ten.",
+        "en": "{back}Back comes a note {same}with the same id, seven. {result}Inside is a result, {complete}marked complete, {text}and the text from your calendar: {dentist}dentist at ten.",
         "te": "{back}Note తిరిగొస్తుంది, {same}అదే id seven తో. {result}లోపల result, {complete}complete గా, {text}text: {dentist}పది గంటలకి dentist."
       }
     },
@@ -2239,7 +2239,7 @@
         ]
       },
       "narration": {
-        "en": "{saturday}Your Saturday question {went}went out as {eight}id eight. {first}Its answer may come first. [calm] {ids}The ids {apart}keep them apart, {match}so your app matches {each}each answer.",
+        "en": "{saturday}Your Saturday question {went}went out as {eight}id eight. {first}Its answer may come back first. [calm] {ids}The ids {apart}keep them apart, {match}so your app matches {each}each answer to its question.",
         "te": "{saturday}Saturday question {went}వెళ్ళింది {eight}id eight గా. {first}దాని answer ముందే రావచ్చు. [calm] {ids}Ids {apart}వాటిని వేరు చేస్తాయి, {match}App {each}ప్రతి answer ని match చేస్తుంది."
       }
     },
@@ -2499,7 +2499,7 @@
         ]
       },
       "narration": {
-        "en": "{hands}Your app hands the text {model}to the model. {writes}It writes your reply: [pause] {friday}Friday, dentist at ten. {free}Saturday is free.",
+        "en": "{hands}Your app matches the id and hands the text {model}to the model. {writes}It writes your reply: [pause] {friday}Friday, dentist at ten. {free}Saturday is free.",
         "te": "{hands}App text ని {model}model కి ఇస్తుంది, {writes}reply రాస్తుంది: [pause] {friday}Friday, పది గంటలకి dentist. {free}Saturday free."
       }
     },
@@ -2802,7 +2802,7 @@
         ]
       },
       "narration": {
-        "en": "[calm] {wrote}Your AI wrote {few}a few words. {app}Your app wrapped them {note}in a JSON-RPC message: {method}method, params and an id. {version}Every request carries its version. {same}The answer came back {id}on the same id.",
+        "en": "[calm] {wrote}Your AI wrote {few}a few words. {app}Your app wrapped them {note}in a JSON-RPC message: {method}method, params and an id. {version}Every request carries its version. {same}And the answer came back {id}on the same id.",
         "te": "[calm] {wrote}మీ AI రాసింది {few}కొన్ని మాటలే. {app}App వాటిని {note}JSON-RPC note లో పెట్టింది: {method}method, params, id. {version}ప్రతి request తన version తీసుకెళ్తుంది. {same}Answer వచ్చింది, {id}అదే id మీద."
       }
     },
@@ -2929,8 +2929,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {next}Want to know? [pause] Watch the next video: how the message travels. [warmly] Subscribe to Doctor Punch so you don't miss it.",
-        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: message ఎలా travel చేస్తుంది. [warmly] miss కాకుండా Doctor Punch ని subscribe చేయండి."
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: how the message travels. [warmly] Subscribe to Akhil Reddy Danda so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: message ఎలా travel చేస్తుంది. [warmly] Miss అవ్వకుండా Akhil Reddy Danda channel subscribe చేయండి."
       }
     }
   ],
@@ -2951,7 +2951,7 @@
         "AI agents",
         "tool calling",
         "system design",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",
@@ -2976,7 +2976,7 @@
         "AI agents",
         "tool calling",
         "system design Telugu",
-        "Dr. Punch"
+        "Akhilreddydanda"
       ],
       "hashtags": [
         "#mcp",

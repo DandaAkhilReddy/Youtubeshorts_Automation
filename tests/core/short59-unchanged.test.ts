@@ -15,7 +15,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
-import {CAST_DESIGN_IDS, DEFAULT_BRAND} from '../../src/core/brand';
+import {DEFAULT_BRAND} from '../../src/core/brand';
 import type {Language} from '../../src/core/languages';
 import {resolveStoryboard} from '../../src/core/resolve';
 import {storyboardSchema} from '../../src/core/storyboard';
@@ -27,15 +27,15 @@ const storyboardOf = (topic: string) => storyboardSchema.parse(JSON.parse(fs.rea
 
 /**
  * The props are fingerprinted with the channel's marks in the brand. The pins were renewed when the marks became the
- * doctor's name; with the marks they had before, the same props hash to the pins of before (checked when they were
- * renewed), so nothing but the two marks changed.
+ * channel's name of 24 December 2026; with the marks they had before, the same props hash to the pins of before
+ * (checked when they were renewed), so nothing but the two marks changed.
  */
 const CASES: Array<{topic: string; language: Language; pace: number; captions: boolean; timing: string; props: string}> = [
-  {topic: 'load-balancing', language: 'en', pace: 1, captions: false, timing: '5eeb3e36bffe3783', props: 'ed53e0e5069ed18e'},
-  {topic: 'load-balancing', language: 'hi', pace: 1, captions: true, timing: 'a14ad978af86034e', props: '40af90a0838441b7'},
-  {topic: 'load-balancing', language: 'te', pace: 0.8, captions: false, timing: '5f2241dae7714b46', props: 'c34ec34874c0f4bc'},
-  {topic: 'what-is-mcp', language: 'en', pace: 0.9, captions: false, timing: 'c8961fe6816ab3a0', props: 'fd2fe2ee706a0190'},
-  {topic: 'mcp-tool-call-flow', language: 'en', pace: 0.9, captions: true, timing: 'ed70e38ed794163a', props: '84b6155f549338bb'},
+  {topic: 'load-balancing', language: 'en', pace: 1, captions: false, timing: '5eeb3e36bffe3783', props: '012a1ac14504f35d'},
+  {topic: 'load-balancing', language: 'hi', pace: 1, captions: true, timing: 'a14ad978af86034e', props: '51975f206c23f293'},
+  {topic: 'load-balancing', language: 'te', pace: 0.8, captions: false, timing: '5f2241dae7714b46', props: 'f8a0497ae0673d02'},
+  {topic: 'what-is-mcp', language: 'en', pace: 0.9, captions: false, timing: 'c8961fe6816ab3a0', props: '89abf745e5d4ad45'},
+  {topic: 'mcp-tool-call-flow', language: 'en', pace: 0.9, captions: true, timing: 'ed70e38ed794163a', props: '21b15dd6e245f2b0'},
 ];
 
 /** The keys the props of a 59-second Short have always had, in the order they are written. */
@@ -45,7 +45,7 @@ describe('a 59-second Short, after formats and storyboard version 2', () => {
   it.each(CASES)('is timed and resolved as before: $topic in $language at pace $pace', ({topic, language, pace, captions, timing: timingBefore, props: propsBefore}) => {
     const storyboard = storyboardOf(topic);
     const timing = estimateTiming(storyboard, language, pace);
-    const props = resolveStoryboard(storyboard, timing, {brand: {...DEFAULT_BRAND, template: 'sketch', watermark: 'Dr.Punch', footer: 'Dr. Punch', burnCaptions: captions}, episode: 7});
+    const props = resolveStoryboard(storyboard, timing, {brand: {...DEFAULT_BRAND, template: 'sketch', watermark: 'Akhilreddydanda', footer: 'Akhilreddydanda', burnCaptions: captions}, episode: 7});
     expect(sha(JSON.stringify(timing))).toBe(timingBefore);
     expect(sha(JSON.stringify(props))).toBe(propsBefore);
     // No key of the new format: no format, no frame, no length, no parts, no subscribe windows.
@@ -53,14 +53,16 @@ describe('a 59-second Short, after formats and storyboard version 2', () => {
     for (const scene of props.scenes) expect(Object.keys(scene)).toEqual(['id', 'from', 'durationInFrames', 'speechStart', 'speechEnd', 'visual']);
   });
 
-  it('is resolved as before when the channel has a cast: a 59-second Short never draws it', () => {
-    for (const {topic, language, pace, captions, props: propsBefore} of CASES.filter((entry) => !entry.captions)) {
+  it('is resolved as before when the channel writes its captions low: a 59-second Short never has them', () => {
+    for (const {topic, language, pace, props: propsBefore} of CASES.filter((entry) => !entry.captions)) {
       const storyboard = storyboardOf(topic);
       const props = resolveStoryboard(storyboard, estimateTiming(storyboard, language, pace), {
-        brand: {...DEFAULT_BRAND, template: 'sketch', watermark: 'Dr.Punch', footer: 'Dr. Punch', burnCaptions: captions, cast: {design: CAST_DESIGN_IDS[0]}},
+        brand: {...DEFAULT_BRAND, template: 'sketch', watermark: 'Akhilreddydanda', footer: 'Akhilreddydanda', burnCaptions: 'low'},
         episode: 7,
       });
-      expect(sha(JSON.stringify(props)), `${topic} ${language}`).toBe(propsBefore);
+      // The setting itself is in the brand the props carry; nothing else of them is other than without it.
+      expect(props.brand.burnCaptions).toBe('low');
+      expect(sha(JSON.stringify({...props, brand: {...props.brand, burnCaptions: false}})), `${topic} ${language}`).toBe(propsBefore);
       expect(Object.keys(props)).toEqual(KEYS);
     }
   });

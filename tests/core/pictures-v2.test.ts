@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import {DEFAULT_BRAND} from '../../src/core/brand';
-import {arrowRef, declaredArrow, keyOf, namedBy, sameCast, standingAtEnd, withEnds, writtenAtEnd} from '../../src/core/build';
+import {arrowRef, declaredArrow, keyOf, namedBy, sameBoxes, standingAtEnd, withEnds, writtenAtEnd} from '../../src/core/build';
 import {AGENDA_SWEEP_AFTER, LATE_STEP_FRAMES, resolveStoryboard, type AnyResolvedVisual, type RenderProps, type ResolvedAgenda, type ResolvedCode, type ResolvedDiagram, type ResolvedRecap} from '../../src/core/resolve';
 import {
   VISUAL_V2_TYPES,
@@ -424,7 +424,7 @@ describe('what a step names, and what a scene leaves standing', () => {
     expect(withEnds('a')).toEqual(['a']);
   });
 
-  const cast = {
+  const picture = {
     nodes: [{id: 'a'}, {id: 'b'}, {id: 'c', hidden: true}],
     edges: [
       {from: 'a', to: 'b'},
@@ -434,19 +434,19 @@ describe('what a step names, and what a scene leaves standing', () => {
   };
 
   it('leaves standing, of a picture shown at once, what was not hidden, what was shown and what a message crossed', () => {
-    expect(standingAtEnd({...cast, steps: []})).toEqual(['a', 'a>b', 'b', 'g']);
-    expect(standingAtEnd({...cast, steps: [{do: 'show', ids: ['c']}]})).toEqual(['a', 'a>b', 'b', 'c', 'g']);
+    expect(standingAtEnd({...picture, steps: []})).toEqual(['a', 'a>b', 'b', 'g']);
+    expect(standingAtEnd({...picture, steps: [{do: 'show', ids: ['c']}]})).toEqual(['a', 'a>b', 'b', 'c', 'g']);
     // A message brings the hidden box and the hidden arrow it crosses.
-    expect(standingAtEnd({...cast, steps: [{do: 'send', path: ['b', 'c']}]})).toEqual(['a', 'a>b', 'b', 'b>c', 'c', 'g']);
-    expect(standingAtEnd({...cast, steps: [{do: 'hide', ids: ['a', 'b>a', 'g']}]})).toEqual(['b']);
+    expect(standingAtEnd({...picture, steps: [{do: 'send', path: ['b', 'c']}]})).toEqual(['a', 'a>b', 'b', 'b>c', 'c', 'g']);
+    expect(standingAtEnd({...picture, steps: [{do: 'hide', ids: ['a', 'b>a', 'g']}]})).toEqual(['b']);
     // Lighting a hidden box up does not show it there.
-    expect(standingAtEnd({...cast, steps: [{do: 'pulse', ids: ['c']}]})).toEqual(['a', 'a>b', 'b', 'g']);
+    expect(standingAtEnd({...picture, steps: [{do: 'pulse', ids: ['c']}]})).toEqual(['a', 'a>b', 'b', 'g']);
     // Showing an arrow does not show its boxes there, as it never did.
-    expect(standingAtEnd({...cast, steps: [{do: 'show', ids: ['b>c']}]})).toEqual(['a', 'a>b', 'b', 'b>c', 'g']);
+    expect(standingAtEnd({...picture, steps: [{do: 'show', ids: ['b>c']}]})).toEqual(['a', 'a>b', 'b', 'b>c', 'g']);
   });
 
   it('leaves standing, of a picture that is built, what the scene before left and what its steps named', () => {
-    const built = {...cast, build: true};
+    const built = {...picture, build: true};
     expect(standingAtEnd({...built, steps: []})).toEqual([]);
     expect(standingAtEnd({...built, kept: ['a', 'g'], steps: []})).toEqual(['a', 'g']);
     expect(standingAtEnd({...built, steps: [{do: 'pulse', ids: ['c']}]})).toEqual(['c']);
@@ -462,14 +462,14 @@ describe('what a step names, and what a scene leaves standing', () => {
     expect(standingAtEnd({...built, steps: [{do: 'show', ids: ['a']}, {do: 'dim', ids: ['b']}, {do: 'clear'}]})).toEqual(['a']);
   });
 
-  it('calls two diagrams the same cast when they have the same boxes in the same places and the same groups', () => {
+  it('calls two diagrams the same picture when they have the same boxes in the same places and the same groups', () => {
     const a = {rows: [['x'], ['y', 'z']], groups: [{id: 'g', members: ['y', 'z']}]};
-    expect(sameCast(a, {...a})).toBe(true);
-    expect(sameCast(a, {...a, layout: 'rows'})).toBe(true);
-    expect(sameCast(a, {...a, layout: 'columns'})).toBe(false);
-    expect(sameCast(a, {...a, rows: [['x'], ['z', 'y']]})).toBe(false);
-    expect(sameCast(a, {rows: a.rows})).toBe(false);
-    expect(sameCast({rows: a.rows}, {rows: a.rows, groups: []})).toBe(true);
+    expect(sameBoxes(a, {...a})).toBe(true);
+    expect(sameBoxes(a, {...a, layout: 'rows'})).toBe(true);
+    expect(sameBoxes(a, {...a, layout: 'columns'})).toBe(false);
+    expect(sameBoxes(a, {...a, rows: [['x'], ['z', 'y']]})).toBe(false);
+    expect(sameBoxes(a, {rows: a.rows})).toBe(false);
+    expect(sameBoxes({rows: a.rows}, {rows: a.rows, groups: []})).toBe(true);
   });
 
   it('leaves on a panel of code the lines written in and the lines the band was last pulled over', () => {

@@ -1,7 +1,6 @@
 /**
  * The lesson as the `Lesson` composition draws it (src/video/Lesson.tsx): widescreen, 1920x1080, each chapter's board
- * drawn as its Short lays it out on the left, Dr. Punch larger on the right, the captions at the bottom, the title at
- * the top left through the hook, the cards between chapters over the whole frame, the end screen's calm last 20
+ * drawn as its Short lays it out in the middle, the captions under it, the title at the top left through the hook, the cards between chapters over the whole frame, the end screen's calm last 20
  * seconds, and no rail or panel anywhere.
  * Remotion's `Sequence` is played as Remotion plays it, without a browser.
  */
@@ -19,20 +18,16 @@ import {sketchChapterCardAt, sketchChapterCardLayout} from '../../src/video/desi
 import {Lesson} from '../../src/video/Lesson';
 import {lessonMetadata, shortMetadata} from '../../src/video/Root';
 import {LESSON_BOARD_GROW, headerExitFor, lessonBoardTransform} from '../../src/video/chrome/headerExit';
-import {BoardParts, ShortBoard} from '../../src/video/Short';
+import {OnShort, ShortBoard} from '../../src/video/Short';
 import {TEMPLATES} from '../../src/video/templates';
 import {
-  CAST_LANE,
   LESSON_WIDE_BOARD,
   LESSON_WIDE_BOARD_AREA,
   LESSON_WIDE_BOARD_END,
   LESSON_WIDE_BOARD_OPEN,
-  LESSON_WIDE_CAPTIONS,
   LESSON_WIDE_CARD,
-  LESSON_WIDE_CAST_SCALE,
   LESSON_WIDE_FRAME,
   LESSON_WIDE_HEADER_SCALE,
-  LESSON_WIDE_LANE,
   STAGE,
   applyTemplate,
   onScreen,
@@ -60,8 +55,8 @@ const MCP = read('tests/fixtures/shorts3/handed-over/what-is-mcp.json');
 const BALANCING = read('tests/fixtures/shorts3/load-balancing.json');
 const sources: ChapterSource[] = [MCP, BALANCING, MCP].map((storyboard) => ({storyboard, ...estimateTake(storyboard, 'en', 0.9)}));
 const plan = planLesson(sources);
-/** The channel's look and marks, as config/channel.json has them: the mark at the top, none at the foot, the cast (drawn here in the placeholder design, which needs no browser) with captions. */
-const brand = {...DEFAULT_BRAND, template: 'sketch' as const, watermark: 'Dr.Punch', footer: null, cast: {design: 'placeholder' as const}, burnCaptions: 'cast' as const};
+/** The channel's look and marks, as config/channel.json has them: the mark at the top, none at the foot, the captions low on the frame. */
+const brand = {...DEFAULT_BRAND, template: 'sketch' as const, watermark: 'Akhilreddydanda', footer: null, burnCaptions: 'low' as const};
 const props = lessonProps(plan, sources, {lessonId: 'mcp-end-to-end', title: 'MCP, end to end', brand});
 const [first, middle, last] = props.chapters as [(typeof props.chapters)[0], (typeof props.chapters)[0], (typeof props.chapters)[0]];
 
@@ -71,11 +66,11 @@ const draw = (frame: number, shown = props): string => {
 };
 
 const exitOf = (chapter: (typeof props.chapters)[0]) => headerExitFor(chapter.video.scenes, true, theme.tempo)!;
-/** The board of a chapter as the lesson draws it at a frame of the chapter: its Short's board, without the cast and the captions. */
+/** The board of a chapter as the lesson draws it at a frame of the chapter: its Short's board, without the captions. */
 const boardAt = (chapter: (typeof props.chapters)[0], at: number): string => {
   clock.frame = at;
   return renderToStaticMarkup(
-    React.createElement(BoardParts.Provider, {value: {cast: false, captions: false}}, React.createElement(ShortBoard, chapter.video)),
+    React.createElement(OnShort.Provider, {value: false}, React.createElement(ShortBoard, chapter.video)),
   );
 };
 const scaleOf = (board: {scale: number}): string => `data-board-scale="${board.scale.toFixed(4)}"`;
@@ -88,7 +83,7 @@ describe('the lesson composition', () => {
     for (const chapter of props.chapters) expect(shortMetadata(chapter.video)).toEqual({width: 1080, height: 1920, durationInFrames: chapter.durationInFrames});
   });
 
-  it('draws each chapter\'s board as its Short lays it out, on the left, without the cast and the captions, which go elsewhere', () => {
+  it('draws each chapter\'s board as its Short lays it out, in the middle, without the captions, which go under it', () => {
     applyTemplate(brand.template, 'short3');
     let checked = 0;
     for (const chapter of props.chapters) {
@@ -97,19 +92,14 @@ describe('the lesson composition', () => {
         expect(html, `chapter ${chapter.number} at ${at}`).toContain(boardAt(chapter, at));
         // The open board, as large as the frame's height lets it be, at the margins.
         expect(html, `chapter ${chapter.number} at ${at}`).toContain(scaleOf(LESSON_WIDE_BOARD_OPEN));
-        // The cast, in its own lane on the right, drawn larger; the captions in the band at the bottom.
-        expect(html, `chapter ${chapter.number} at ${at}`).toContain(`data-cast-scale="${LESSON_WIDE_CAST_SCALE}"`);
-        expect(html, `chapter ${chapter.number} at ${at}`).toContain(`left:${LESSON_WIDE_LANE.x}px;top:${LESSON_WIDE_LANE.y}px;width:${LESSON_WIDE_LANE.width}px;height:${LESSON_WIDE_LANE.height}px`);
-        // The cast's lane of a Short is never drawn: he is not under the strip.
-        expect(html, `chapter ${chapter.number} at ${at}`).not.toContain(`left:${CAST_LANE.x}px;top:${CAST_LANE.y}px`);
-        expect(html, `chapter ${chapter.number} at ${at}`).toContain('Dr.Punch');
+        expect(html, `chapter ${chapter.number} at ${at}`).toContain('Akhilreddydanda');
         checked++;
       }
     }
     expect(checked).toBe(9);
   });
 
-  it('draws no rail and no panel: nothing but the board, the doctor, the captions, the title and the mark', () => {
+  it('draws no rail and no panel: nothing but the board, the captions, the title and the mark', () => {
     expect(Object.keys(DESIGNS.sketch)).not.toContain('Rail');
     for (const frame of [0, first.from + 400, middle.card!.from + 30, middle.from + 600, last.from + 300, plan.length.frames - 1]) {
       const html = draw(frame);
@@ -142,7 +132,6 @@ describe('the lesson composition', () => {
   it('asks to subscribe in the first chapter, in the strip under the stage, and closes on the full card only at the very end', () => {
     const small = first.video.subscribe!.find((window) => window.size === 'small')!;
     applyTemplate(brand.template, 'short3');
-    // His lane has no room for the button beside him, so the board draws the small one in its strip, as a Short without the cast does.
     expect(draw(first.from + small.from + 30)).toContain('data-subscribe');
     for (const scene of middle.video.scenes) expect(draw(middle.from + scene.from + 10)).not.toContain('data-subscribe');
     const close = last.video.subscribe!.find((window) => window.size === 'full')!;
@@ -156,7 +145,6 @@ describe('the lesson composition', () => {
     expect(during).toContain('Load Balancing');
     expect(during).toContain(`viewBox="${LESSON_WIDE_CARD.x} ${LESSON_WIDE_CARD.y} ${LESSON_WIDE_CARD.width} ${LESSON_WIDE_CARD.height}"`);
     expect(during).not.toContain('data-board-scale');
-    expect(during).not.toContain('data-cast-scale');
     expect(draw(card.from - 1)).not.toContain(`viewBox="${LESSON_WIDE_CARD.x} ${LESSON_WIDE_CARD.y}`);
     expect(draw(card.from + card.durationInFrames)).not.toContain(`viewBox="${LESSON_WIDE_CARD.x} ${LESSON_WIDE_CARD.y}`);
   });
@@ -168,17 +156,19 @@ describe('the lesson composition', () => {
     const outro = last.video.scenes.at(-1)!;
     expect(outro.role).toBe('outro');
     expect(endFrom).toBeGreaterThanOrEqual(last.from + outro.from);
-    // Before it, the doctor and the mark; once it has started, the board moves into the left half and they leave.
-    expect(draw(endFrom - 1)).toContain('data-cast-scale');
+    // Before it, the board in the middle and the mark; once it has started, the board moves into the left half and the
+    // mark leaves.
+    expect(draw(endFrom - 1)).toContain('Akhilreddydanda</text>');
+    expect(draw(endFrom - 1)).toContain(scaleOf(LESSON_WIDE_BOARD_OPEN));
     for (const frame of [endFrom + 30, endFrom + 300, plan.length.frames - 1]) {
       const html = draw(frame);
-      expect(html, `frame ${frame}`).not.toContain('data-cast-scale');
-      expect(html, `frame ${frame}`).not.toContain('Dr.Punch</text>');
+      expect(html, `frame ${frame}`).not.toContain('Akhilreddydanda</text>');
       expect(html, `frame ${frame}`).toContain(scaleOf(LESSON_WIDE_BOARD_END));
     }
     const board = onScreen(LESSON_WIDE_BOARD_AREA, LESSON_WIDE_BOARD_END);
     expect(board.x + board.width).toBeLessThanOrEqual(LESSON_WIDE_FRAME.width / 2);
-    expect(LESSON_WIDE_CAPTIONS.x + LESSON_WIDE_CAPTIONS.width).toBeLessThanOrEqual(LESSON_WIDE_FRAME.width / 2);
+    // The captions, in the middle of the frame, have ended by then: no page of them stands over the end screen.
+    expect(Math.max(...last.video.captions.map((page) => page.to))).toBeLessThanOrEqual(endFrom - last.from);
   });
 
   it('is drawn by every design, the card between chapters as well', () => {

@@ -1,24 +1,24 @@
 import React from 'react';
-import {AbsoluteFill, Freeze, Img, staticFile} from 'remotion';
+import {AbsoluteFill, Freeze} from 'remotion';
 import type {LessonProps} from '../core/lesson';
 import {design} from './design';
 import './fonts.gen';
-import {BoardOnFrame, BoardParts, ShortBoard} from './Short';
-import {STAGE, accentColor, applyTemplate, theme, type CAST_BOARD} from './theme';
-import {THUMBNAIL, THUMBNAIL_DIAGRAM_OPACITY, THUMBNAIL_DOCTOR, THUMBNAIL_TITLE, thumbnailDiagramFrame, thumbnailFace, thumbnailTitle} from './thumbnailLayout';
+import {BoardOnFrame, OnShort, ShortBoard} from './Short';
+import {STAGE, accentColor, applyTemplate, theme, type GROWN_BOARD} from './theme';
+import {THUMBNAIL, THUMBNAIL_DIAGRAM_OPACITY, THUMBNAIL_TITLE, thumbnailDiagramFrame, thumbnailFace, thumbnailTitle} from './thumbnailLayout';
 
 export {THUMBNAIL};
 
 /**
- * How the chapter's board is drawn behind the title: its stage across the thumbnail's left part, all of it on the
- * picture. At 0.76 its 880 px of stage are 669 px, from x 37 to 706, clear of Dr. Punch (from x 721,
- * `THUMBNAIL_DOCTOR`), and its stage and the strip under it, about 760 px from the stage's top, end near y 640.
+ * How the chapter's board is drawn behind the title: in the middle of the thumbnail, all of it on the picture.
+ * At 0.78 its 880 px of stage are 686 px, from x 297 to 983, and its stage and the strip under it, 778 px, run from
+ * y 56 to 663.
  */
-const DIAGRAM_BOARD: typeof CAST_BOARD = {scale: 0.76, origin: {x: STAGE.x + STAGE.width / 2, y: STAGE.y}, at: {x: 372, y: 64}};
+const DIAGRAM_BOARD: typeof GROWN_BOARD = {scale: 0.78, origin: {x: STAGE.x + STAGE.width / 2, y: STAGE.y}, at: {x: THUMBNAIL.width / 2, y: 56}};
 
 /**
  * A lesson's thumbnail, 1280x720 (`yts lesson` writes it as thumbnail.png beside the video): the lesson's title large in
- * the template's handwriting on the left, Dr. Punch's own picture large on the right, and behind the title, faint, one
+ * the template's handwriting, and behind the title, faint, one
  * picture of the day's diagram (the first chapter's fullest). One still, drawn from the props alone, so the same
  * lesson always gives the same picture.
  */
@@ -42,16 +42,13 @@ export const Thumbnail: React.FC<LessonProps> = (props) => {
       {video ? (
         <AbsoluteFill style={{opacity: THUMBNAIL_DIAGRAM_OPACITY}}>
           <Freeze frame={thumbnailDiagramFrame(video)}>
-            <BoardParts.Provider value={{cast: false, captions: false}}>
+            <OnShort.Provider value={false}>
               <BoardOnFrame board={DIAGRAM_BOARD}>
                 <ShortBoard {...video} subscribe={[]} hook={null} />
               </BoardOnFrame>
-            </BoardParts.Provider>
+            </OnShort.Provider>
           </Freeze>
         </AbsoluteFill>
-      ) : null}
-      {props.brand.cast ? (
-        <Img src={staticFile('cast/photo/doctor.webp')} style={{position: 'absolute', left: THUMBNAIL_DOCTOR.x, top: THUMBNAIL_DOCTOR.y, width: THUMBNAIL_DOCTOR.width, height: THUMBNAIL_DOCTOR.height}} />
       ) : null}
       <svg width={THUMBNAIL.width} height={THUMBNAIL.height} style={{position: 'absolute', left: 0, top: 0}}>
         {title.lines.map((line, index) => {

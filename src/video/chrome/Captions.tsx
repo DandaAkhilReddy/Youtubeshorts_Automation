@@ -10,30 +10,13 @@ import type {CaptionsProps} from '../design/types';
  * sets `burnCaptions`; the default is to leave the diagram clear and publish a
  * real caption track instead.
  */
-export const Captions: React.FC<CaptionsProps> = ({pages, language, accent, box: CAPTIONS, backing}) => {
+export const Captions: React.FC<CaptionsProps> = ({pages, language, accent, box: CAPTIONS}) => {
   const frame = useCurrentFrame();
   const page = pages.find((p) => frame >= p.from && frame < p.to);
-  const desk = backing ? (
-    <div
-      style={{
-        position: 'absolute',
-        left: backing.x,
-        top: backing.y,
-        width: backing.width,
-        height: backing.height,
-        boxSizing: 'border-box',
-        borderRadius: theme.captionDesk.radius,
-        border: `2px solid ${theme.captionDesk.edge}`,
-        background: theme.captionDesk.fill,
-        boxShadow: `0 -6px 18px rgba(${theme.captionDesk.shadowRgb}, ${theme.captionDesk.shadow})`,
-      }}
-    />
-  ) : null;
-  if (!page) return desk;
+  if (!page) return null;
   const appear = pop(frame, page.from);
   return (
     <>
-      {desk}
       <div
         style={{
           position: 'absolute',

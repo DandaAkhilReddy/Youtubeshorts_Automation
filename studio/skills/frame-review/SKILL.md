@@ -31,7 +31,7 @@ Look at every image with the Read tool. Never pass a frame you have not looked a
 - **True picture:** messages travel only along edges where a real message would go; a node the narration calls down has visibly failed; red means failure and green means success; the same thing keeps the same label and place from scene to scene.
 - **Pace:** something moves in the first two seconds; no long stretch where nothing changes.
 - **Same video in every language:** the boxes, labels and steps are identical in every language you look at; only timing differs.
-- **First frame:** the topic is clear in a few words (the header title and the hook), and the picture already shows something. The first-frame-and-thumbnail skill has the full list, including the language label and the Dr.Punch mark.
+- **First frame:** the topic is clear in a few words (the header title and the hook), and the picture already shows something. The first-frame-and-thumbnail skill has the full list, including the language label and the Akhilreddydanda mark.
 - **Captions:** when the channel burns captions in (`brand.burnCaptions` in `config/channel.json`), they are readable, in the right language, and cover nothing important.
 - **End card:** the end card text and the channel handle are there and nothing covers them.
 

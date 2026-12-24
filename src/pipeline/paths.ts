@@ -1,6 +1,6 @@
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import type {CastDesignId, TemplateId} from '../core/brand';
+import type {TemplateId} from '../core/brand';
 import type {FormatId} from '../core/format';
 import type {Language} from '../core/languages';
 
@@ -45,10 +45,9 @@ export const storyboardPath = (topicId: string, format: FormatId = 'short59'): s
  * "final" is the narrated video and everything made on the way to it: the only
  * files that may ever be uploaded. "preview" is a run without a voice. A sample
  * is the same video drawn in one template, made to compare templates; with
- * `captions` it has burned-in captions, and a folder of its own; with `cast`
- * it draws the channel's cast in that design, in a folder of its own too.
+ * `captions` it has burned-in captions, and a folder of its own.
  */
-export type OutputKind = 'final' | 'preview' | {sample: TemplateId; captions?: boolean; cast?: CastDesignId};
+export type OutputKind = 'final' | 'preview' | {sample: TemplateId; captions?: boolean};
 
 /**
  * Everything produced for one topic in one language lands in its own folder.
@@ -65,7 +64,7 @@ export type OutputKind = 'final' | 'preview' | {sample: TemplateId; captions?: b
 export function outputPaths(topicId: string, language: Language, kind: OutputKind = 'final', format: FormatId = 'short59') {
   const base = format === 'short59' ? path.join(PATHS.out, topicId, language) : path.join(PATHS.out, topicId, language, format);
   const stem = format === 'short59' ? `${topicId}-${language}` : `${topicId}-${language}-${format}`;
-  const sample = typeof kind === 'object' ? `${kind.sample}${kind.captions ? '-captions' : ''}${kind.cast ? `-cast-${kind.cast}` : ''}` : null;
+  const sample = typeof kind === 'object' ? `${kind.sample}${kind.captions ? '-captions' : ''}` : null;
   const dir = sample !== null ? path.join(base, 'templates', sample) : kind === 'preview' ? path.join(base, 'preview') : base;
   const name = sample !== null ? `${stem}.${sample}` : kind === 'preview' ? `${stem}.preview` : stem;
   return {

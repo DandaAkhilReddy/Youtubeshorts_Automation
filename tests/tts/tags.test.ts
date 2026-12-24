@@ -2,7 +2,9 @@
  * A take recorded with delivery tags, read back. tests/fixtures/tts holds the text sent to the voice for the owner's
  * test take of 15 December 2026 (text_c.txt: video 1's hook, two teaching scenes and its ending, with [curious],
  * [pause], [thoughtful], [long pause] and [warmly] in it) and the character alignment ElevenLabs returned for it
- * (align_c.json), which covers every character of that text, the tags' included. No audio: the alignment is the data.
+ * (align_c.json), which covers every character of that text, the tags' included. The channel's name in its last line is
+ * the one it has now: its letters share the time the name said in the take took, so those few times are not measured and
+ * all the others are. No audio: the alignment is the data.
  * Whisper, run on the take, heard no tag spoken.
  *
  * A storyboard whose narration is that text, with cue markers on some of its words, is sent as exactly that text; and
@@ -27,7 +29,7 @@ const NARRATIONS = [
   '{say}Say you run an online shop. A customer asks: {where}where is order number forty two?',
   '{you}You ask your AI chat app. Its model, the AI that answers you, only writes words. Your orders sit in a database, out of its {reach}reach.',
   '[thoughtful] {order}Order forty two came back in two seconds. [pause] {where2}Where... did those seconds go? [long pause]',
-  "[curious] {ask}Want to know? [pause] {next}Next video: where the seconds go. [warmly] {sub}Subscribe to Doctor Punch so you don't miss it.",
+  "[curious] {ask}Want to know? [pause] {next}Next video: where the seconds go. [warmly] {sub}Subscribe to Akhil Reddy Danda so you don't miss it.",
 ];
 const board = {topicId: 'tagged-take', scenes: NARRATIONS.map((en, index) => ({id: `s${index}`, narration: {en}}))};
 

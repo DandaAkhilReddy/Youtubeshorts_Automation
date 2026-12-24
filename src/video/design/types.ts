@@ -310,14 +310,12 @@ export type PortProps = {box: Box; text: string; color: string; appear: number; 
 /**
  * The narration written out word by word, when the channel burns captions in (`brand.burnCaptions`). Each page is
  * shown from its first word until the next page starts, in `box` (`captionsFor` in theme.ts: the strip under the
- * shortened stage, `CAPTIONS`, or with the cast the band at the bottom of its lane, `CAST_CAPTIONS`), and the word
- * being spoken is marked. `backing`, when it is given, is the band the cast stands behind (`CAST_CAPTION_BAND`): the
- * first design lays it on every frame, with or without a page over it, in the look's `captionDesk`; the sketch design
- * lays nothing on it and writes the words straight on the board, ringed in the look's `captionInk` (the cast fades out
- * down the band, so they never sit on the doctor's coat). When pages start and words are spoken is
+ * shortened stage, `CAPTIONS`, or the line low on the board, `LOW_CAPTIONS`), and the word
+ * being spoken is marked. The first design writes them on a chip; the sketch design writes them straight on the board,
+ * ringed in the look's `captionInk`. When pages start and words are spoken is
  * decided by the voice timing; a design only decides how a page looks.
  */
-export type CaptionsProps = {pages: CaptionPage[]; language: Language; accent: string; box: Rect; backing: Rect | null};
+export type CaptionsProps = {pages: CaptionPage[]; language: Language; accent: string; box: Rect};
 
 // What the other kinds of scene draw over their lines: the cross where a failed message of a sequence stopped, the
 // keys and the count of a hash ring, the tape, cells, commit marker and read pointers of a log. Each is handed its
@@ -504,8 +502,8 @@ export type FooterProps = {text: string};
 /**
  * A case note of a 3-minute Short (src/video/chrome/caseNote.ts): a note at the top of the stage on which a question
  * is written word by word as the voice says it, under a "NEXT CASE" stamp for the next case, and which grows into a
- * prescription at the recap: a rule under the question, the "Rx" mark, a line for each note of the recap with a tick
- * before it, the doctor's signature, and a tick after the question. Everything is handed in place (`layout`, in px of
+ * summary at the recap: a rule under the question, a line for each note of the recap with a tick
+ * before it, the channel's signature, and a tick after the question. Everything is handed in place (`layout`, in px of
  * the frame) and how far it is at this frame (`state`): the paper with the question alone is `layout.paper`, and
  * grown it is `layout.grown`, `state.grown` of the way. A design draws inside `caseNoteReach(layout)`, its landing,
  * leaving and tilt included, and nothing outside it. HTML.
@@ -538,16 +536,6 @@ export type SubscribeProps = {
   hold?: boolean;
   /** The frame of the window the button is pressed on, when it is pressed on a word (`SubscribeWindow.tap`). */
   tap?: number;
-  /**
-   * False: it draws no hand of its own, and its bell and button fill the box between them. The channel's cast presses
-   * the button in its lane (src/video/cast), so the drawn hand would be a second one.
-   */
-  hand?: boolean;
-  /**
-   * The end of the button the bell stands at (`BellSide` in chrome/Subscribe.tsx): its left unless told. Its right
-   * only for a button drawn without its hand, which the cast presses from the left, so that he never stands over it.
-   */
-  bell?: 'left' | 'right';
 };
 
 /**

@@ -1,10 +1,9 @@
 /**
- * The names the channel and its owner's handle went by before 14 December are gone from the repository: from every
- * file git tracks, and from their paths. The test compares fingerprints, never the names, so that it does not bring
- * back what it keeps out: the sha256 of every word of a file, lowercased, and of every two words next to each other
- * (joined by one space), against the sha256 of the names written as one word and as two. Words are runs of letters and
- * digits, so a name split by a space, a hyphen, a dot or a change of case is caught; the GitHub account the repository
- * lives under is one word of its own, and is not one of them.
+ * The name the channel went by before 14 December, and the mascot it had after it, are gone from the repository: from
+ * every file git tracks, and from their paths. The test compares fingerprints, never the names, so that it does not
+ * bring back what it keeps out: the sha256 of every word of a file, lowercased, and of every two words next to each
+ * other (joined by one space), against the sha256 of the names. Words are runs of letters and digits, so a name split
+ * by a space, a hyphen, a dot or a change of case is caught. The channel's name now, Akhilreddydanda, is no such name.
  */
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
@@ -12,27 +11,27 @@ import {describe, expect, it} from 'vitest';
 import {oldNamesIn} from './oldNames';
 
 describe("the channel's old names", () => {
-  it('are found by their fingerprints however they are written, and the GitHub account is not one of them', () => {
-    // The names are put together from their character codes, so that nothing here reads as them, and split into words
-    // the way they were written: the channel's as one word and as two, the handle as one word and as three.
+  it('are found by their fingerprints however they are written, and the name the channel has now is not one of them', () => {
+    // The names are put together from their character codes, so that nothing here reads as them.
     const text = (codes: number[]): string => String.fromCharCode(...codes);
     const channel = [text([97, 103, 101, 110, 116]), text([99, 104, 97, 105, 110, 115])];
-    const handle = [text([97, 107, 104, 105, 108]), text([114, 101, 100, 100, 121]), text([100, 97, 110, 100, 97])];
+    const mascot = text([112, 117, 110, 99, 104]);
     const cap = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
     for (const written of [
       channel.join(''),
       `Dr.${channel.map(cap).join('')}`,
       `Doctor ${channel.map(cap).join(' ')}`,
       `${channel.join('-')}.ai`,
-      handle.join(''),
-      handle.map(cap).join(' '),
-      `@${handle.join('')}`,
+      mascot,
+      `Dr.${cap(mascot)}`,
+      `Doctor ${cap(mascot)}`,
+      `C:\\Dr${cap(mascot)}\\office`,
+      `@doctor${mascot}`,
+      `${mascot}doctor.ai`,
     ]) {
       expect(oldNamesIn(written).length, `written as the ${written.length}-character example`).toBeGreaterThan(0);
     }
-    // The GitHub account the repository lives under is the handle's words in another order, as one word: not a name gone.
-    expect(oldNamesIn(`https://github.com/${cap(handle[2]!)}${cap(handle[0]!)}${cap(handle[1]!)}/repo`)).toEqual([]);
-    for (const kept of ['Dr.Punch', 'Doctor Punch', 'Dr. Punch Studio', 'chains of agents']) expect(oldNamesIn(kept), kept).toEqual([]);
+    for (const kept of ['Akhilreddydanda', 'Akhil Reddy Danda', '@akhilreddydanda', 'chains of agents', 'a doctor in a clinic']) expect(oldNamesIn(kept), kept).toEqual([]);
   });
 
   it('are in no file git tracks, nor in any path', () => {

@@ -73,7 +73,7 @@ describe('validate --format short3', () => {
     writeLong();
     project.writeConfig({
       ...project.config,
-      brand: {...project.config.brand, spokenName: 'Doctor Punch', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.', outroAsk: 'Want to know?'},
+      brand: {...project.config.brand, spokenName: 'Akhil Reddy Danda', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.', outroAsk: 'Want to know?'},
     });
     const run = yts('validate', '--format', 'short3');
     expect(run.output).toMatch(/^FAIL load-balancing$/m);
@@ -87,7 +87,7 @@ describe('validate --format short3', () => {
     expect(run.output).toMatch(/^ {5}ERROR scenes\[11\]\.narration\.en: the next scene does not end on a question mark/m);
     expect(run.output).toMatch(/^ {5}ERROR scenes\[12\]\.narration\.en: the outro opens with "That was load balancing in three minutes\."; every video of the series opens it with the channel's ask/m);
     expect(run.output).toMatch(/^ {5}ERROR scenes\[12\]\.narration\.en: the outro does not say what comes next\./m);
-    expect(run.output).toMatch(/^ {5}ERROR scenes\[12\]\.narration\.en: the outro does not say "Subscribe to Doctor Punch"/m);
+    expect(run.output).toMatch(/^ {5}ERROR scenes\[12\]\.narration\.en: the outro does not say "Subscribe to Akhil Reddy Danda"/m);
     expect(run.status).toBe(1);
     // The 59-second storyboards are not held to it.
     expect(yts('validate').output).toMatch(/^ok {3}load-balancing$/m);

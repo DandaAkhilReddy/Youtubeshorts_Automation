@@ -125,12 +125,12 @@ export function standingAtEnd(visual: Standing): string[] {
 }
 
 /** Whether two diagrams declare the same boxes in the same places and the same groups: the second can go on with the picture of the first. */
-export const sameCast = (
+export const sameBoxes = (
   a: {layout?: string; rows: string[][]; groups?: ReadonlyArray<{id: string; members: string[]}>},
   b: {layout?: string; rows: string[][]; groups?: ReadonlyArray<{id: string; members: string[]}>},
 ): boolean => {
-  const cast = (v: typeof a): string => JSON.stringify([v.layout ?? 'rows', v.rows, (v.groups ?? []).map((group) => [group.id, group.members])]);
-  return cast(a) === cast(b);
+  const boxes = (v: typeof a): string => JSON.stringify([v.layout ?? 'rows', v.rows, (v.groups ?? []).map((group) => [group.id, group.members])]);
+  return boxes(a) === boxes(b);
 };
 
 /** A step of a panel of code, as far as what it writes and marks goes. */

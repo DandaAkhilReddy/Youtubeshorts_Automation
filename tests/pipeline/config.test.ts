@@ -40,20 +40,20 @@ describe('brand.template', () => {
 });
 
 describe('brand.watermark and brand.footer', () => {
-  it('are one mark, the doctor\'s name, written small in the corner at the top of every video, and none at the foot, as the owner chose them', () => {
+  it('are one mark, the channel\'s name, written small in the corner at the top of every video, and none at the foot, as the owner chose them', () => {
     const drawn = brandFor(shipped, 'en');
-    expect(drawn.watermark).toBe('Dr.Punch');
+    expect(drawn.watermark).toBe('Akhilreddydanda');
     expect(drawn.footer).toBeNull();
     // Left out, the mark at the foot is none.
     const raw = JSON.parse(fs.readFileSync('config/channel.json', 'utf8')) as {brand: Record<string, unknown>};
     expect(raw.brand).not.toHaveProperty('footer');
-    // The prescription is signed with the same name.
+    // The summary is signed with the same name.
     expect(drawn.signature).toBe(drawn.watermark);
   });
 });
 
 describe('brand.spokenName, brand.hookLine, brand.subscribeLine and brand.outroAsk', () => {
-  const OWNERS = {spokenName: 'Doctor Punch', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.', outroAsk: 'Want to know?'};
+  const OWNERS = {spokenName: 'Akhil Reddy Danda', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.', outroAsk: 'Want to know?'};
   const NONE = {spokenName: undefined, hookLine: undefined, subscribeLine: undefined, outroAsk: undefined};
   const withoutThem = (): Config => {
     const {spokenName: _spokenName, hookLine: _hookLine, subscribeLine: _subscribeLine, outroAsk: _outroAsk, ...brand} = shipped.brand;
@@ -62,10 +62,10 @@ describe('brand.spokenName, brand.hookLine, brand.subscribeLine and brand.outroA
 
   it("are the channel's name as the voice says it, its hook line, its subscribe line and its outro ask, as the owner chose them", () => {
     expect(spokenBrandOf(shipped)).toEqual(OWNERS);
-    // The channel's marks are its doctor's name, written as it is drawn, and said as the voice reads it (tests/repo/
+    // The channel's marks are its name, written as it is drawn, and said as the voice reads it (tests/repo/
     // names.test.ts holds every file of the repository to the names the channel no longer goes by).
     const raw = JSON.parse(fs.readFileSync('config/channel.json', 'utf8')) as {brand: Record<string, unknown>};
-    expect([raw.brand.watermark, raw.brand.signature, raw.brand.spokenName]).toEqual(['Dr.Punch', 'Dr.Punch', OWNERS.spokenName]);
+    expect([raw.brand.watermark, raw.brand.signature, raw.brand.spokenName]).toEqual(['Akhilreddydanda', 'Akhilreddydanda', OWNERS.spokenName]);
   });
 
   it('are what the YouTube text of the 3-minute Shorts and of the first lesson calls the channel', () => {
@@ -73,10 +73,10 @@ describe('brand.spokenName, brand.hookLine, brand.subscribeLine and brand.outroA
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
       const {youtube} = JSON.parse(fs.readFileSync(file, 'utf8')) as {youtube: {en?: {tags: string[]}}};
-      expect(youtube.en?.tags, file).toContain('Dr. Punch');
+      expect(youtube.en?.tags, file).toContain('Akhilreddydanda');
     }
     const {lessons} = JSON.parse(fs.readFileSync('content/lessons.json', 'utf8')) as {lessons: Array<{id: string; youtube?: {en?: {tags: string[]}}}>};
-    expect(lessons[0]!.youtube?.en?.tags).toContain('Dr. Punch');
+    expect(lessons[0]!.youtube?.en?.tags).toContain('Akhilreddydanda');
   });
 
   it('are optional: a config without them loads, and has none', () => {
@@ -101,18 +101,18 @@ describe('brand.spokenName, brand.hookLine, brand.subscribeLine and brand.outroA
     const {signature, ...look} = drawn;
     const {signature: _without, ...lookWithout} = brandFor(withoutThem(), 'en');
     expect(look).toEqual(lookWithout);
-    // But the signature of the prescription, which the renderer writes: the channel's own, or else its spoken name.
+    // But the signature of the summary, which the renderer writes: the channel's own, or else its spoken name.
     expect(signature).toBe(shipped.brand.signature ?? shipped.brand.spokenName);
-    expect(Object.keys(drawn)).toEqual(['seriesName', 'endCard', 'accent', 'burnCaptions', 'template', 'watermark', 'footer', 'cast', 'handle', 'signature']);
+    expect(Object.keys(drawn)).toEqual(['seriesName', 'endCard', 'accent', 'burnCaptions', 'template', 'watermark', 'footer', 'handle', 'signature']);
   });
 
   it('take a name the voice cannot misread: words, one space between them, no full stop', () => {
     const named = (spokenName: string): boolean => configSchema.safeParse({...shipped, brand: {...shipped.brand, spokenName}}).success;
-    for (const name of ['Doctor Punch', 'Punch-Bot', "Tim's Lab", 'Chai 2 Code']) expect(named(name), name).toBe(true);
-    for (const name of ['Dr.Punch', 'Dr. Punch', 'Doctor  Punch', ' Doctor Punch', '', 'x'.repeat(41)]) expect(named(name), name).toBe(false);
-    const refused = configSchema.safeParse({...shipped, brand: {...shipped.brand, spokenName: 'Dr.Punch'}});
+    for (const name of ['Akhil Reddy Danda', 'Chai-Bot', "Tim's Lab", 'Chai 2 Code']) expect(named(name), name).toBe(true);
+    for (const name of ['Akhil.Reddy', 'Akhil. Reddy Danda', 'Akhil  Reddy Danda', ' Akhil Reddy Danda', '', 'x'.repeat(41)]) expect(named(name), name).toBe(false);
+    const refused = configSchema.safeParse({...shipped, brand: {...shipped.brand, spokenName: 'Akhil.Reddy'}});
     expect(refused.success ? [] : refused.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`)).toEqual([
-      'brand.spokenName: the channel\'s name as the voice says it is words, one space between them, with no full stop to misread: "Doctor Punch", not "Dr.Punch"',
+      'brand.spokenName: the channel\'s name as the voice says it is words, one space between them, with no full stop to misread: "Akhil Reddy Danda", not "Akhil.Reddy"',
     ]);
     expect(configSchema.safeParse({...shipped, brand: {...shipped.brand, subscribeLine: ''}}).success).toBe(false);
   });

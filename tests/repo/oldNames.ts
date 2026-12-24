@@ -1,16 +1,17 @@
 /**
- * Whether a text names the channel or its owner's handle as they were named before 14 December, told by fingerprints
+ * Whether a text names the channel as it was named before, or the mascot it had, told by fingerprints
  * alone (tests/repo/names.test.ts says how), so that no file that checks for the names has to write them.
  */
 import crypto from 'node:crypto';
 
-/** sha256 of the old names: each as one word, and each pair of its words as two words. */
+/** sha256 of the old names: the channel's as one word and as two; the mascot's name alone, and joined to its title on either side. */
 const GONE = new Set([
   'c7f998189581161d93d81f350b3edfecb190dd0a402430bf7333725cf907b526',
-  '695345f1e8083239041acdc226764c6391aae83d63b28f670fae3b782e46b0c2',
   '88f1a346e966cf6b5c361ed1365af801ba8c24de1321375ea087eb683c34a645',
-  '6b73ca4135ae3eb11a947894ceadd8923728e02a74d7fa79a607c5f4ec450038',
-  '623fed2f1fc5a0d590428ce9043d96bcb518a61832616c716fe00ff984d5736e',
+  'e4d916fa9d2e6d4c0d993976bd68952dd00add15ca1289b32750280b3f3cd45f',
+  'b6a54623490108f12ac9a8fa5fb236d457c9d0d74f9acf83479b92439f6c1210',
+  'ef2a1455ad37d5cd7d73c4e7bf9b6941358208d274114bd1a518b96d1d4ee53b',
+  'a6782e39fd0acb5d2a36b3a5610b088beb5ca0bd7ed9c75aada55ea08197d22d',
 ]);
 
 const sha = (text: string): string => crypto.createHash('sha256').update(text).digest('hex');

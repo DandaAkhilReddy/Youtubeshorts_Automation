@@ -1,6 +1,6 @@
 ---
 name: storyboard-writing
-description: How to write or repair a storyboard for the Dr. Punch channels with the youtube-shorts MCP tools, from curriculum topic to a validated, previewed storyboard in every language the channels publish in (the languages in config/channel.json, English alone for now), each in its narrator's tone. Points to docs/STORYBOARD_GUIDE.md as the authority instead of repeating it. Read it before writing, repairing, designing or judging a storyboard.
+description: How to write or repair a storyboard for the Akhilreddydanda channels with the youtube-shorts MCP tools, from curriculum topic to a validated, previewed storyboard in every language the channels publish in (the languages in config/channel.json, English alone for now), each in its narrator's tone. Points to docs/STORYBOARD_GUIDE.md as the authority instead of repeating it. Read it before writing, repairing, designing or judging a storyboard.
 ---
 
 # Writing a storyboard

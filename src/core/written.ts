@@ -4,10 +4,10 @@
  * The hook's written question (`hook` of the storyboard) is written in marker on a sticky note at the top of the
  * stage, word by word, each word as the voice says it; it stays until "Here's how." ends the hook. The why scene asks
  * the question back, and it is written again as it is said; it stays through the recap, where the note grows into a
- * prescription: the recap's notes, one line each on its cue, a tick on each, the channel's doctor's signature, and a
+ * summary: the recap's notes, one line each on its cue, a tick on each, the channel's signature, and a
  * tick on the question. The next scene's note is the next case's question, written the same way under "NEXT CASE".
  *
- * Nothing here is new in a storyboard: the written question is the `hook` line, the prescription's lines are the
+ * Nothing here is new in a storyboard: the written question is the `hook` line, the summary's lines are the
  * notes the recap writes in the strip under the stage, and the next case's question is the note of the next scene.
  * What this module adds is only when each word is written, from the voice timing, so it is worked out once in the
  * resolver and handed to the renderer as frames (`CaseNote` in src/core/resolve.ts).
@@ -34,8 +34,8 @@ import type {TimedWord} from './timing';
 /** A word as the board writes it: its text, and the second of the video the marker starts it at. */
 export type TimedWriting = {text: string; at: number};
 
-/** The most lines a prescription holds: one for each note the recap writes, four at most. */
-export const RX_LINES_MOST = 4;
+/** The most lines a summary holds: one for each note the recap writes, four at most. */
+export const SUMMARY_LINES_MOST = 4;
 
 /** How far apart two written words the voice does not say are put, before the first said one or after the last, in seconds: a word's worth of speech. */
 export const UNSAID_STEP_S = 0.25;

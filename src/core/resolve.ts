@@ -7,9 +7,9 @@
  */
 import type {Brand} from './brand';
 import {FPS, MIN_SCENE_PRE_ROLL_S, SCENE_HOLD_S, SCENE_PRE_ROLL_S, TOTAL_FRAMES, framesFromSeconds} from './constants';
-import {burnsCaptions, drawsCast, type FormatId} from './format';
+import {burnsCaptions, type FormatId} from './format';
 import type {Language} from './languages';
-import {arrowRef, declaredArrow, isBigWord, sameCast, standingAtEnd, writtenAtEnd} from './build';
+import {arrowRef, declaredArrow, isBigWord, sameBoxes, standingAtEnd, writtenAtEnd} from './build';
 import type {
   AnyScene,
   AnyStoryboard,
@@ -192,7 +192,7 @@ export type ResolvedScene<V = ResolvedVisual> = {
   part?: string;
   /**
    * The photo behind a scene of a 3-minute Short (src/core/photo.ts), when it has one: drawn full frame under the
-   * header and the cast, the scene's picture drawn over it as overlays. A scene without one has no key at all.
+   * header, the scene's picture drawn over it as overlays. A scene without one has no key at all.
    */
   photo?: ScenePhoto;
 };
@@ -262,21 +262,8 @@ export type RenderProps<V = AnyResolvedVisual> = {
   /** The numbered parts of a 3-minute Short, in order. Its scenes say which they belong to (`ResolvedScene.part`). */
   parts?: Part[];
   /**
-   * The narration's words on the video's timeline, in seconds, as the take (or the estimate, for a silent preview)
-   * times them: every scene's words in order, without those that start after the video's last frame. Present only
-   * when the video draws the channel's cast (`drawsCast`), whose mouth and acting follow them. Absent otherwise, so
-   * the props of every other video stay key for key what they were.
-   */
-  speech?: TimedWord[];
-  /**
-   * The loudness of the voice track, one character a frame (`encodeLevels` in src/video/cast/lipsync.ts), when the
-   * video draws the cast and is made from a recorded take: the mouth then shuts exactly where the voice is silent.
-   * Absent for a preview without a voice, whose mouth is timed from the words alone.
-   */
-  speechLevels?: string;
-  /**
    * The sticky notes a 3-minute Short writes its case on, in the order they come (`CaseNote`): its question, written
-   * as the hook asks it and again as the why scene asks it back, with the prescription of the recap; and the next
+   * as the hook asks it and again as the why scene asks it back, with the summary of the recap; and the next
    * case's question. Left out when there is none, and always by a 59-second Short.
    */
   caseNotes?: CaseNote[];
@@ -292,7 +279,7 @@ export type CaseWord = {
   key?: true;
 };
 
-/** A line of the prescription: one of the notes the recap would write in the strip, with the frame of the video its step is cued at. */
+/** A line of the summary: one of the notes the recap would write in the strip, with the frame of the video its step is cued at. */
 export type CaseLine = {text: string; frame: number; color?: ColorName};
 
 /**
@@ -301,7 +288,7 @@ export type CaseLine = {text: string; frame: number; color?: ColorName};
  *
  * - `question`, `headline`: the hook's written question (`hook`), on from the first frame until "Here's how." ends.
  * - `question`, `asked`: the same question as the why scene asks it back, written again as it is said, on through the
- *   recap, where it grows into a prescription (`rx`): the recap's notes as its lines, ticked one by one, the doctor's
+ *   recap, where it grows into a summary (`summary`): the recap's notes as its lines, ticked one by one, the
  *   signature, and a tick on the question.
  * - `next`: the next case's question, the note of the next scene, written as it is said under "NEXT CASE", on until the
  *   outro's subscribe card comes.
@@ -320,8 +307,8 @@ export type CaseNote = {
    * highlighter runs under it then.
    */
   whole?: true;
-  /** The prescription it grows into at the recap: the recap's first frame, and its lines in the order they are cued. */
-  rx?: {from: number; lines: CaseLine[]};
+  /** The summary it grows into at the recap: the recap's first frame, and its lines in the order they are cued. */
+  summary?: {from: number; lines: CaseLine[]};
 };
 
 /**
@@ -534,7 +521,7 @@ function carriedOn(scenes: readonly AnyResolvedScene[], styled: boolean): AnyRes
     const before = out[out.length - 1]?.visual;
     let visual = scene.visual;
     if (visual.type === 'diagram' && visual.build) {
-      visual = {...visual, kept: before?.type !== 'diagram' ? [] : sameCast(before, visual) ? standingAtEnd(before) : styled ? handedOn(before, visual) : []};
+      visual = {...visual, kept: before?.type !== 'diagram' ? [] : sameBoxes(before, visual) ? standingAtEnd(before) : styled ? handedOn(before, visual) : []};
     }
     const waiting = waits[out.length];
     if (visual.type === 'diagram' && waiting && (waiting.start.length > 0 || waiting.end.length > 0)) visual = {...visual, waiting};
@@ -762,11 +749,6 @@ export function resolveStoryboard(storyboard: AnyStoryboard, timing: VoiceTiming
   }
   const totalFrames = options.frames ?? videoLengthOf(timing, format).frames;
   const starts = sceneStarts(timing, totalFrames);
-  // Only a video of a format that draws the cast is handed it: a 59-second Short made while the channel has a cast is
-  // drawn from the props it always had.
-  const cast = drawsCast(options.brand, format.id);
-  const {cast: _cast, ...withoutCast} = options.brand;
-  const brand = cast || options.brand.cast === undefined ? options.brand : withoutCast;
   const parts = storyboard.schemaVersion === 2 ? storyboard.parts : [];
   const resolved: AnyResolvedScene[] = storyboard.scenes.map((scene, index) => {
     const from = starts[index]!;
@@ -798,9 +780,9 @@ export function resolveStoryboard(storyboard: AnyStoryboard, timing: VoiceTiming
   const scenes = styled ? carriedOver.map((scene): AnyResolvedScene => ({...scene, visual: {...scene.visual, style: 2}})) : carriedOver;
 
   const lastTiming = timing.scenes[timing.scenes.length - 1]!;
-  // The doctor's signature is written only on the prescription of a 3-minute Short: a 59-second Short's brand is
+  // The signature is written only on the summary of a 3-minute Short: a 59-second Short's brand is
   // handed on without it.
-  const {signature: _signature, ...look} = brand;
+  const {signature: _signature, ...look} = options.brand;
   const props: RenderProps = {
     topicId: storyboard.topicId,
     language: timing.language,
@@ -820,7 +802,7 @@ export function resolveStoryboard(storyboard: AnyStoryboard, timing: VoiceTiming
   const caseNotes = caseNotesOf(storyboard, timing, scenes);
   return {
     ...props,
-    brand,
+    brand: options.brand,
     format: format.id,
     width: format.width,
     height: format.height,
@@ -829,8 +811,6 @@ export function resolveStoryboard(storyboard: AnyStoryboard, timing: VoiceTiming
     subscribe: subscribeWindows(scenes, styled ? {timing, totalFrames} : undefined),
     ...(styled ? {style: 2 as const} : {}),
     ...(caseNotes.length > 0 ? {caseNotes} : {}),
-    // The words the cast's mouth follows, as long as the video is: a chapter of a lesson ends before its take does.
-    ...(cast ? {speech: timing.scenes.flatMap((scene) => scene.words).filter((word) => word.start < totalFrames / FPS)} : {}),
   };
 }
 
@@ -843,7 +823,7 @@ const photoOf = (storyboard: AnyStoryboard, index: number): {photo?: ScenePhoto}
 /**
  * The case notes of a 3-minute Short (`CaseNote`), from its storyboard, its timing and its resolved scenes: the
  * hook's question, as the hook asks it; the same question as the why scene asks it back, which stays through the
- * recap and grows into the prescription of the recap's notes; and the next case, the note of the next scene. Each
+ * recap and grows into the summary of the recap's notes; and the next case, the note of the next scene. Each
  * comes only where its scene is: a chapter of a lesson that leaves the next scene out has no next case.
  */
 export function caseNotesOf(storyboard: StoryboardV2, timing: VoiceTiming, scenes: readonly AnyResolvedScene[]): CaseNote[] {
@@ -907,15 +887,15 @@ export function caseNotesOf(storyboard: StoryboardV2, timing: VoiceTiming, scene
   }
   const lines = recap >= 0 ? stripNotes(recap) : [];
   if (lines.length > 0) {
-    const rx = {from: scenes[recap]!.from, lines};
+    const summary = {from: scenes[recap]!.from, lines};
     if (asked && why === recap - 1) {
-      // The question asked back stays on, and grows into the prescription.
+      // The question asked back stays on, and grows into the summary.
       asked.to = end(recap);
-      asked.rx = rx;
+      asked.summary = summary;
     } else {
       // Without a why scene just before it, the question is put on whole as the recap starts.
       const words = question === undefined ? [] : asQuestion(splitWords(question).map((word) => ({text: word.text, frame: scenes[recap]!.from})));
-      notes.push({kind: 'question', size: 'asked', from: scenes[recap]!.from, to: end(recap), words, rx});
+      notes.push({kind: 'question', size: 'asked', from: scenes[recap]!.from, to: end(recap), words, summary});
     }
   }
   const next = at('next');

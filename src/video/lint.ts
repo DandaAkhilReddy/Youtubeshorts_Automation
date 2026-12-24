@@ -36,7 +36,7 @@ import {
 import type {AnyStoryboard, Cargo, SequenceVisual} from '../core/storyboard';
 import {estimateTiming, type PacingOf, type VoiceTiming} from '../core/timing';
 import type {Issue} from '../core/validate';
-import {CASE_FRAMES, CLEAR, QUESTION_SIZE, RX_LINE_SIZE, caseDimAt, caseNoteAt, casePlan, caseZoomAt, paperReach, sceneBottom, sceneTop, stripNotesFrom, stripsWritten, zoomedY} from './chrome/caseNote';
+import {CASE_FRAMES, CLEAR, QUESTION_SIZE, SUMMARY_LINE_SIZE, caseDimAt, caseNoteAt, casePlan, caseZoomAt, paperReach, sceneBottom, sceneTop, stripNotesFrom, stripsWritten, zoomedY} from './chrome/caseNote';
 import {subscribeBox} from './chrome/Subscribe';
 import {BADGE, CARD, badgeBox, canBreak, cardIconSize, fitCardText, markShown, sharedLabelSize} from './kit/card';
 import {pointOn, route, type Box, type Curve, type Point} from './kit/geometry';
@@ -69,7 +69,7 @@ import {shortSchedule} from './scenes/schedule';
 import {DISSOLVE_FRAMES, sceneFade} from './scenes/transition';
 import {layoutSequence, orderMessages, pillWidth} from './scenes/sequence/layout';
 import type {Tempo} from './templates';
-import {HEADER, STAGE, STAGE_WITH_CAST, TYPE, type Rect} from './theme';
+import {HEADER, STAGE, STAGE_LOW_CAPTIONS, TYPE, type Rect} from './theme';
 
 type Add = (level: Issue['level'], path: string, message: string) => void;
 
@@ -184,8 +184,8 @@ function circleRoom(visual: ResolvedDiagram, stage: Rect): number {
   return room;
 }
 
-/** The most rows a picture has room for at a size that reads on the stage the channel's cast leaves (`STAGE_WITH_CAST`). */
-export const CAST_STAGE_ROWS = 3;
+/** The most rows a picture has room for at a size that reads on the stage low captions leave (`STAGE_LOW_CAPTIONS`). */
+export const LOW_CAPTION_ROWS = 3;
 
 /** What does not fit where the layout puts it, whenever it is shown. */
 function lintDiagram(visual: ResolvedDiagram, layout: DiagramLayout, stage: Rect, path: string, add: Add): void {
@@ -198,10 +198,10 @@ function lintDiagram(visual: ResolvedDiagram, layout: DiagramLayout, stage: Rect
     add('error', `${path}.rows`, `${placed.length} boxes do not fit on a circle without overlapping. Use at most ${circleRoom(visual, stage)}, or lay them out in rows.`);
   }
 
-  // The stage the channel's cast leaves holds three rows at a size that reads, and not four: say why its labels shrink.
+  // The stage low captions leave holds three rows at a size that reads, and not four: say why its labels shrink.
   const rowCount = visual.rows.length;
-  if (visual.layout !== 'circle' && rowCount > CAST_STAGE_ROWS && stage.height === STAGE_WITH_CAST.height && stage.y === STAGE_WITH_CAST.y) {
-    add('warning', `${path}.rows`, `the stage the cast leaves has room for ${CAST_STAGE_ROWS} rows at a size that reads, and this picture has ${rowCount}. Lay it out in ${CAST_STAGE_ROWS} rows.`);
+  if (visual.layout !== 'circle' && rowCount > LOW_CAPTION_ROWS && stage.height === STAGE_LOW_CAPTIONS.height && stage.y === STAGE_LOW_CAPTIONS.y) {
+    add('warning', `${path}.rows`, `the stage above low captions has room for ${LOW_CAPTION_ROWS} rows at a size that reads, and this picture has ${rowCount}. Lay it out in ${LOW_CAPTION_ROWS} rows.`);
   }
 
   // Labels and second lines, including the ones `set` steps turn them into.
@@ -943,7 +943,7 @@ export function lintIssues(storyboard: AnyStoryboard, options: LintOptions = {})
   // When a step happens depends on the words before its cue, so each language plays the scenes at its own moments.
   const narrated = LANGUAGES.filter((language) => storyboard.scenes.every((scene) => scene.narration[language] !== undefined));
   const timings = options.timing ? [options.timing] : narrated.map((language) => estimateTiming(storyboard, language, options.pace?.(storyboard, language) ?? 1));
-  // Resolved as drawn, with a signature on the prescription of a 3-minute Short: the shortest name signs it largest.
+  // Resolved as drawn, with a signature on the summary of a 3-minute Short: the shortest name signs it largest.
   const videos = timings.map((timing) => resolveStoryboard(storyboard, timing, {brand: {...DEFAULT_BRAND, signature: SIGNED_IN_CHECKS}}));
   const played = videos.map((video) => video.scenes);
   // Where things are and how large does not depend on when they happen: any language shows it.
@@ -1025,13 +1025,13 @@ export function lintIssues(storyboard: AnyStoryboard, options: LintOptions = {})
   // cross-dissolves instead.
   scenes.forEach((scene, index) => {
     const before = scenes[index - 1]?.visual;
-    if (!before || !sameCast(before, scene.visual) || carried[index] || runs[index]!.dissolveIn) return;
+    if (!before || !sameParts(before, scene.visual) || carried[index] || runs[index]!.dissolveIn) return;
     const reason = whyRebuilt(before, scene.visual, stage);
     if (reason) {
       add(
         'warning',
         `scenes[${index}].visual`,
-        `this scene shows the same ${CAST[scene.visual.type]} as the scene before it, but the picture fades out and is built again instead of carrying on: ${reason.why}.${reason.fix ? ` ${reason.fix}.` : ''}`,
+        `this scene shows the same ${PARTS[scene.visual.type]} as the scene before it, but the picture fades out and is built again instead of carrying on: ${reason.why}.${reason.fix ? ` ${reason.fix}.` : ''}`,
       );
     }
   });
@@ -1039,8 +1039,8 @@ export function lintIssues(storyboard: AnyStoryboard, options: LintOptions = {})
 }
 
 
-/** The name the prescription of a 3-minute Short is signed with in the checks: a short one, which is written largest. */
-const SIGNED_IN_CHECKS = 'Dr. X';
+/** The name the summary of a 3-minute Short is signed with in the checks: a short one, which is written largest. */
+const SIGNED_IN_CHECKS = 'A. X';
 
 /**
  * The least the smallest words of a picture (`TYPE.small`) may be drawn at while it is stepped back under a case note,
@@ -1053,8 +1053,8 @@ export const CASE_TEXT_LEAST = 18;
  * The case notes of a 3-minute Short (src/video/chrome/caseNote.ts), on `stage`: every word written on one large
  * enough to read; the picture stepped back under it no further than its smallest words can still be read; and, at
  * every frame a note is on, the picture stepped back as the renderer steps it back: nothing a scene draws under the
- * note as it is at that frame, grown or not (except while the picture is dimmed under a prescription on the short stage
- * of a video with the cast, `dimsPrescription`), and nothing below the foot of the strip under the stage. What goes on a
+ * note as it is at that frame, grown or not (except while the picture is dimmed under a summary on the short stage
+ * of a video with low captions, `dimsUnderSummary`), and nothing below the foot of the strip under the stage. What goes on a
  * note comes from the storyboard (the hook line, the notes of the recap, the note of the next scene), so that is
  * where each issue is said.
  */
@@ -1084,9 +1084,9 @@ function lintCaseNotes(video: RenderProps, stage: Rect, add: Add): void {
     if (layout.question.lines.length > 0 && layout.question.size < QUESTION_SIZE.least) {
       add('warning', where, `${note.kind === 'next' ? 'the next case' : 'the written question'} "${note.words.map((word) => word.text).join(' ')}" is written at ${px(layout.question.size)} px on its note to fit the stage, under the ${QUESTION_SIZE.least} px a phone reads it at: shorten it.`);
     }
-    if (layout.rx && layout.rx.size < RX_LINE_SIZE.least) {
-      const longest = layout.rx.lines.reduce((a, b) => (textWidth(a.text, 1) >= textWidth(b.text, 1) ? a : b));
-      add('warning', notePath(note.rx!.from, longest.text), `the prescription's lines are written at ${px(layout.rx.size)} px to fit the note, under the ${RX_LINE_SIZE.least} px a phone reads them at: shorten "${longest.text}", the longest.`);
+    if (layout.summary && layout.summary.size < SUMMARY_LINE_SIZE.least) {
+      const longest = layout.summary.lines.reduce((a, b) => (textWidth(a.text, 1) >= textWidth(b.text, 1) ? a : b));
+      add('warning', notePath(note.summary!.from, longest.text), `the summary's lines are written at ${px(layout.summary.size)} px to fit the note, under the ${SUMMARY_LINE_SIZE.least} px a phone reads them at: shorten "${longest.text}", the longest.`);
     }
     let least = 1;
     let grown = false;
@@ -1100,7 +1100,7 @@ function lintCaseNotes(video: RenderProps, stage: Rect, add: Add): void {
       const room = reach.y + reach.height + CLEAR;
       const zoom = caseZoomAt(plan, frame);
       if (zoom.scale < least) [least, grown] = [zoom.scale, state.grown > 0];
-      // Dimmed under a prescription on a stage too short to step back for it, the picture is meant to be under the
+      // Dimmed under a summary on a stage too short to step back for it, the picture is meant to be under the
       // paper: only how far it is moved down still counts.
       const dimmed = caseDimAt(plan, frame) > 0;
       for (const index of scenesAround(video.scenes, frame)) {
@@ -1119,12 +1119,12 @@ function lintCaseNotes(video: RenderProps, stage: Rect, add: Add): void {
     }
     const smallest = TYPE.small * least;
     if (smallest < CASE_TEXT_LEAST) {
-      // Grown, the note is the prescription: its lines are the recap's notes.
-      const said = grown && note.rx ? notePath(note.rx.from, note.rx.lines[0]!.text).replace(/\.steps\[\d+\]$/u, '.steps') : where;
+      // Grown, the note is the summary: its lines are the recap's notes.
+      const said = grown && note.summary ? notePath(note.summary.from, note.summary.lines[0]!.text).replace(/\.steps\[\d+\]$/u, '.steps') : where;
       add(
         'warning',
         said,
-        `the picture steps back to ${Math.round(least * 100)}% of its size to make room for the case note on a stage ${Math.round(stage.height)} px tall, and its smallest words (${TYPE.small} px) are drawn at ${px(smallest)} px, under the ${CASE_TEXT_LEAST} px a phone reads them at: shorten what is written on the note${grown ? ', or write fewer lines on the prescription' : ''}.`,
+        `the picture steps back to ${Math.round(least * 100)}% of its size to make room for the case note on a stage ${Math.round(stage.height)} px tall, and its smallest words (${TYPE.small} px) are drawn at ${px(smallest)} px, under the ${CASE_TEXT_LEAST} px a phone reads them at: shorten what is written on the note${grown ? ', or write fewer lines on the summary' : ''}.`,
       );
     }
   }
@@ -1159,7 +1159,7 @@ function lintBigWords(video: RenderProps, stage: Rect, add: Add): void {
       add('warning', word.path, `the big word "${word.text}" comes less than ${BIG_WORDS_APART / FPS} s after "${before.text}": keep big words apart, so that each one lands.`);
     }
     const until = word.from + BIG_WORD_FRAMES.hold + BIG_WORD_FRAMES.leave;
-    // The picture steps back under a note, and the big word with it, but a note grown into a prescription may still reach it.
+    // The picture steps back under a note, and the big word with it, but a note grown into a summary may still reach it.
     const underNote = plan?.notes.some((planned) => {
       for (let frame = Math.max(word.from, planned.enter); frame < Math.min(until, planned.leave + CASE_FRAMES.leave); frame++) {
         const state = caseNoteAt(planned, frame);
@@ -1248,7 +1248,7 @@ function lintCameras(video: RenderProps, stage: Rect, tempo: Tempo | undefined, 
     const cut = new Set<ResolvedDiagram['steps'][number]>();
     const moving = (frame: number): boolean => plan.moves.some((move) => frame >= move.at && frame < move.at + CAMERA.frames);
     // A note is up no longer than its picture: to the scene's last frame, and as long after it as the picture is held
-    // under a prescription (`SceneRun.holds`). One that stays (`stay`) has no end of its own (`nearNoteSpans`), so
+    // under a summary (`SceneRun.holds`). One that stays (`stay`) has no end of its own (`nearNoteSpans`), so
     // without this its frames would never run out.
     const gone = bounds.end + 1 + (runs[index]!.holds ?? 0);
     for (const note of notesBy(visual, layout, stage)) {
@@ -1374,7 +1374,7 @@ export const EMPTY_LONGEST = FPS;
 /**
  * Style 2: a diagram always has something on its board, a box or a note. One that goes `EMPTY_LONGEST` frames or more
  * with neither reads as a jump cut to nothing: the picture before it dissolves away (half of the dissolve aside), and
- * the viewer is left with the header and the doctor.
+ * the viewer is left with the header alone.
  */
 function lintEmptyBoard(video: RenderProps, stage: Rect, tempo: Tempo | undefined, add: Add): void {
   if (video.style !== 2) return;
@@ -1410,11 +1410,11 @@ const scenesAround = (scenes: readonly AnyResolvedScene[], frame: number): numbe
   scenes.flatMap((scene, index) => (scene.from - 12 <= frame && frame < scene.from + scene.durationInFrames + 12 ? [index] : []));
 
 /** What each kind of scene is made of, as its author thinks of it. */
-const CAST: Record<AnyResolvedVisual['type'], string> = {diagram: 'boxes', sequence: 'actors', ring: 'ring nodes', log: 'lanes', agenda: 'cards', recap: 'cards', code: 'listing'};
+const PARTS: Record<AnyResolvedVisual['type'], string> = {diagram: 'boxes', sequence: 'actors', ring: 'ring nodes', log: 'lanes', agenda: 'cards', recap: 'cards', code: 'listing'};
 
 /** Whether two scenes declare the same things in the same places, which is how an author asks for a picture to carry on. */
-function sameCast(before: AnyResolvedVisual, visual: AnyResolvedVisual): boolean {
-  const cast = (v: AnyResolvedVisual): string | null => {
+function sameParts(before: AnyResolvedVisual, visual: AnyResolvedVisual): boolean {
+  const parts = (v: AnyResolvedVisual): string | null => {
     switch (v.type) {
       case 'code':
         return JSON.stringify([v.title, v.lines]);
@@ -1432,8 +1432,8 @@ function sameCast(before: AnyResolvedVisual, visual: AnyResolvedVisual): boolean
         return JSON.stringify(v.lanes.map((lane) => lane.id));
     }
   };
-  const first = cast(before);
-  return before.type === visual.type && first !== null && first === cast(visual);
+  const first = parts(before);
+  return before.type === visual.type && first !== null && first === parts(visual);
 }
 
 type Reason = {why: string; fix: string | null};
@@ -1483,7 +1483,7 @@ function cardsMoved(cards: ReadonlyArray<{name: string; now: Box; was: Box}>, al
 }
 
 /**
- * What keeps two scenes with the same cast from being one picture, in numbers,
+ * What keeps two scenes with the same boxes from being one picture, in numbers,
  * and what the author can do about it when that is known. Null when nothing can
  * be done: a scene that stores more rows than the scene before needs room for
  * them that the scene before did not keep.

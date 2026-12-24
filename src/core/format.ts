@@ -19,7 +19,7 @@
  * too (`planLesson`), to a whole number of frames, and never longer than its cap. No Node APIs: this is bundled
  * into the browser.
  */
-import type {CaptionSetting, CastDesignId, CastSetting} from './brand';
+import type {CaptionSetting} from './brand';
 import {DURATION_SECONDS, FPS, HEIGHT, MAX_SCENE_GAP_S, MIN_TAIL_S, SAMPLE_RATE, TOTAL_FRAMES, VOICE_LEAD_IN_S, WIDTH} from './constants';
 
 /** The formats a storyboard is written in: a Short of 59 seconds (version 1) or of three minutes (version 2). */
@@ -72,11 +72,11 @@ export type Format = {
    */
   quietEndSeconds?: number;
   /**
-   * Whether a video of the format draws the channel's cast when the channel has one (`brand.cast`): its diagrams are
-   * then laid out on a shorter stage, with the cast's lane under the strip. The 59-second Short never draws it, so
-   * turning the cast on never changes one of those videos, its props or its checks.
+   * Whether a video of the format writes burned-in captions low on its frame when the channel asks for that
+   * (`brand.burnCaptions` 'low'): its diagrams are then laid out on a shorter stage, on a board drawn larger. The
+   * 59-second Short never does, so the setting never changes one of those videos, its props or its checks.
    */
-  cast: boolean;
+  lowCaptions: boolean;
   /**
    * How long the end of a video of the format is kept calm, in seconds, with the right half of its frame clear for the
    * boxes of YouTube's end screen, which a regular video can show over its last 5 to 20 seconds. Only the lesson has one.
@@ -106,7 +106,7 @@ export const FORMATS: {readonly [Id in VideoFormatId]: Format & {id: Id}} = {
     maxSceneGapSeconds: MAX_SCENE_GAP_S,
     endCard: true,
     seriesName: null,
-    cast: false,
+    lowCaptions: false,
   },
   short3: {
     id: 'short3',
@@ -119,13 +119,13 @@ export const FORMATS: {readonly [Id in VideoFormatId]: Format & {id: Id}} = {
     maxSceneGapSeconds: 0,
     endCard: false,
     seriesName: 'SYSTEM DESIGN',
-    cast: true,
+    lowCaptions: true,
   },
   lesson: {
     id: 'lesson',
     name: 'lesson',
     // Widescreen: a regular YouTube video, watched on computers and TVs as much as on phones. Each chapter's board is
-    // its 3-minute Short's, drawn on the left of the frame, with Dr. Punch on the right (src/video/Lesson.tsx).
+    // its 3-minute Short's, drawn in the middle of the frame (src/video/Lesson.tsx).
     width: LESSON_WIDTH,
     height: LESSON_HEIGHT,
     // At least a minute, which any chapter alone is; at most fifteen, three 3-minute Shorts with room to spare.
@@ -141,8 +141,8 @@ export const FORMATS: {readonly [Id in VideoFormatId]: Format & {id: Id}} = {
     // half a second more, never longer, so the gate allows 21 s. The bed plays to the last frame whatever the voice does.
     quietEndSeconds: LESSON_END_SCREEN_S + 1,
     endScreenSeconds: LESSON_END_SCREEN_S,
-    // Its chapters are 3-minute Shorts, and draw the cast as they do.
-    cast: true,
+    // Its chapters are 3-minute Shorts, laid out as they are.
+    lowCaptions: true,
   },
 };
 
@@ -150,25 +150,20 @@ export const FORMATS: {readonly [Id in VideoFormatId]: Format & {id: Id}} = {
 export const formatFor = (id: VideoFormatId | undefined): Format => FORMATS[id ?? DEFAULT_FORMAT];
 
 /**
- * Whether a video of `format` (the 59-second Short when none is named) draws the channel's cast: the channel has one
- * (`brand.cast`) and the format draws it (`Format.cast`).
+ * Whether a video of `format` (the 59-second Short when none is named) writes the narration low on its frame: the channel
+ * asks for it (`brand.burnCaptions` 'low') and the format does it (`Format.lowCaptions`).
  */
-export const drawsCast = (brand: {cast?: CastSetting}, format: VideoFormatId | undefined): boolean => brand.cast !== undefined && formatFor(format).cast;
+export const lowCaptions = (brand: {burnCaptions: CaptionSetting}, format: VideoFormatId | undefined): boolean => brand.burnCaptions === 'low' && formatFor(format).lowCaptions;
 
 /**
  * Whether a video of `format` has the narration burned in as captions: the channel burns them in every video
- * (`brand.burnCaptions` true), or only in those that draw its cast ('cast') and this one does (`drawsCast`). What a
+ * (`brand.burnCaptions` true), or only in the formats that write them low ('low') and this is one (`lowCaptions`). What a
  * produce run records as `burnCaptions` in its report, and what upload and the publish job hold a finished video to.
  */
-export const burnsCaptions = (brand: {burnCaptions: CaptionSetting; cast?: CastSetting}, format: VideoFormatId | undefined): boolean =>
-  brand.burnCaptions === true || (brand.burnCaptions === 'cast' && drawsCast(brand, format));
+export const burnsCaptions = (brand: {burnCaptions: CaptionSetting}, format: VideoFormatId | undefined): boolean => brand.burnCaptions === true || lowCaptions(brand, format);
 
-/**
- * The design a video of `format` draws the channel's cast in, or null when it draws none (`drawsCast`). It is what a
- * produce run records as `cast` in its report, and what upload and the publish job hold a finished video to.
- */
-export const castDrawnIn = (brand: {cast?: CastSetting}, format: VideoFormatId | undefined): CastDesignId | null =>
-  drawsCast(brand, format) ? brand.cast!.design : null;
+/** The caption setting of a sample drawn with captions whatever the channel says: the channel's own where it has them. */
+export const captionsOn = (brand: {burnCaptions: CaptionSetting}, format: VideoFormatId | undefined): CaptionSetting => (burnsCaptions(brand, format) ? brand.burnCaptions : true);
 
 /** Audio samples in one frame of video: exactly 1,600, which is why a whole number of frames is sample-exact. */
 export const SAMPLES_PER_FRAME = SAMPLE_RATE / FPS;
