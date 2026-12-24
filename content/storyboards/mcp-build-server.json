@@ -1,0 +1,667 @@
+{
+  "schemaVersion": 1,
+  "topicId": "mcp-build-server",
+  "title": "Build Your First MCP Server",
+  "kicker": "MCP",
+  "hook": "3 steps. Your own MCP server.",
+  "scenes": [
+    {
+      "id": "gap",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "host"
+          ],
+          [
+            "tool",
+            "sdk"
+          ],
+          [
+            "api"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "sdk",
+            "kind": "mcp",
+            "label": "McpServer",
+            "hidden": true
+          },
+          {
+            "id": "tool",
+            "kind": "tool",
+            "label": "get_weather",
+            "hidden": true
+          },
+          {
+            "id": "api",
+            "kind": "cloud",
+            "label": "Weather API"
+          }
+        ],
+        "edges": [
+          {
+            "from": "host",
+            "to": "sdk",
+            "both": true,
+            "hidden": true
+          },
+          {
+            "from": "sdk",
+            "to": "tool"
+          },
+          {
+            "from": "tool",
+            "to": "api",
+            "hidden": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "server",
+            "label": "Server",
+            "members": [
+              "sdk",
+              "tool"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "host",
+            "do": "pulse",
+            "ids": [
+              "host"
+            ]
+          },
+          {
+            "at": "api",
+            "do": "pulse",
+            "ids": [
+              "api"
+            ]
+          },
+          {
+            "at": "mcp",
+            "do": "badge",
+            "id": "host",
+            "text": "MCP",
+            "color": "green"
+          },
+          {
+            "at": "no",
+            "do": "badge",
+            "id": "api",
+            "text": "no MCP",
+            "color": "red"
+          },
+          {
+            "at": "server",
+            "do": "highlight",
+            "ids": [
+              "server"
+            ],
+            "color": "cyan"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Want an AI {host}host to use your {api}weather API? The host speaks {mcp}MCP and your API {no}doesn't, so you build an {server}MCP server in between, in three steps."
+      }
+    },
+    {
+      "id": "build",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "host"
+          ],
+          [
+            "tool",
+            "sdk"
+          ],
+          [
+            "api"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "sdk",
+            "kind": "mcp",
+            "label": "McpServer",
+            "hidden": true
+          },
+          {
+            "id": "tool",
+            "kind": "tool",
+            "label": "get_weather",
+            "hidden": true
+          },
+          {
+            "id": "api",
+            "kind": "cloud",
+            "label": "Weather API"
+          }
+        ],
+        "edges": [
+          {
+            "from": "host",
+            "to": "sdk",
+            "both": true,
+            "hidden": true
+          },
+          {
+            "from": "sdk",
+            "to": "tool"
+          },
+          {
+            "from": "tool",
+            "to": "api",
+            "hidden": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "server",
+            "label": "Server",
+            "members": [
+              "sdk",
+              "tool"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "create",
+            "do": "show",
+            "ids": [
+              "sdk"
+            ]
+          },
+          {
+            "at": "sname",
+            "do": "set",
+            "id": "sdk",
+            "sub": "weather 1.0.0"
+          },
+          {
+            "at": "register",
+            "do": "show",
+            "ids": [
+              "tool"
+            ]
+          },
+          {
+            "at": "register",
+            "do": "note",
+            "text": "registerTool(name, config, handler)"
+          },
+          {
+            "at": "tname",
+            "do": "pulse",
+            "ids": [
+              "tool"
+            ]
+          },
+          {
+            "at": "desc",
+            "do": "note",
+            "text": "\"Current weather for one city\"",
+            "color": "violet"
+          },
+          {
+            "at": "schema",
+            "do": "set",
+            "id": "tool",
+            "sub": "city: string"
+          },
+          {
+            "at": "handler",
+            "do": "show",
+            "ids": [
+              "tool>api"
+            ]
+          },
+          {
+            "at": "handler",
+            "do": "pulse",
+            "ids": [
+              "tool"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "With the TypeScript SDK, {create}create the server: a {sname}name and a version. Then {register}register a tool with four things: a {tname}name, a {desc}description the model reads, an {schema}input schema, and a {handler}handler that calls your API."
+      }
+    },
+    {
+      "id": "transport",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "host"
+          ],
+          [
+            "tool",
+            "sdk"
+          ],
+          [
+            "api"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "sdk",
+            "kind": "mcp",
+            "label": "McpServer",
+            "sub": "weather 1.0.0"
+          },
+          {
+            "id": "tool",
+            "kind": "tool",
+            "label": "get_weather",
+            "sub": "city: string"
+          },
+          {
+            "id": "api",
+            "kind": "cloud",
+            "label": "Weather API"
+          }
+        ],
+        "edges": [
+          {
+            "from": "host",
+            "to": "sdk",
+            "both": true,
+            "hidden": true,
+            "label": "stdio"
+          },
+          {
+            "from": "sdk",
+            "to": "tool"
+          },
+          {
+            "from": "tool",
+            "to": "api"
+          }
+        ],
+        "groups": [
+          {
+            "id": "server",
+            "label": "Server",
+            "members": [
+              "sdk",
+              "tool"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "serve",
+            "do": "pulse",
+            "ids": [
+              "host",
+              "sdk"
+            ]
+          },
+          {
+            "at": "stdio",
+            "do": "show",
+            "ids": [
+              "host>sdk"
+            ]
+          },
+          {
+            "at": "local",
+            "do": "send",
+            "path": [
+              "host",
+              "sdk",
+              "host"
+            ]
+          },
+          {
+            "at": "http",
+            "do": "note",
+            "text": "Remote: Streamable HTTP"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Last, pick a {serve}transport: {stdio}standard IO when the host launches your server {local}locally, {http}Streamable HTTP when it's remote."
+      }
+    },
+    {
+      "id": "sdk",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "host"
+          ],
+          [
+            "tool",
+            "sdk"
+          ],
+          [
+            "api"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "sdk",
+            "kind": "mcp",
+            "label": "McpServer",
+            "sub": "weather 1.0.0"
+          },
+          {
+            "id": "tool",
+            "kind": "tool",
+            "label": "get_weather",
+            "sub": "city: string"
+          },
+          {
+            "id": "api",
+            "kind": "cloud",
+            "label": "Weather API"
+          }
+        ],
+        "edges": [
+          {
+            "from": "host",
+            "to": "sdk",
+            "both": true
+          },
+          {
+            "from": "sdk",
+            "to": "tool"
+          },
+          {
+            "from": "tool",
+            "to": "api"
+          }
+        ],
+        "groups": [
+          {
+            "id": "server",
+            "label": "Server",
+            "members": [
+              "sdk",
+              "tool"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "list",
+            "do": "send",
+            "path": [
+              "host",
+              "sdk"
+            ],
+            "label": "tools/list"
+          },
+          {
+            "at": "answers",
+            "do": "pulse",
+            "ids": [
+              "tool"
+            ]
+          },
+          {
+            "at": "answers",
+            "do": "send",
+            "path": [
+              "sdk",
+              "host"
+            ],
+            "label": "get_weather",
+            "outcome": "ok"
+          },
+          {
+            "at": "call",
+            "do": "send",
+            "path": [
+              "host",
+              "sdk"
+            ],
+            "label": "tools/call"
+          },
+          {
+            "at": "checks",
+            "do": "highlight",
+            "ids": [
+              "sdk"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "checks",
+            "do": "badge",
+            "id": "sdk",
+            "text": "valid",
+            "color": "green"
+          },
+          {
+            "at": "runs",
+            "do": "send",
+            "path": [
+              "sdk",
+              "tool",
+              "api"
+            ]
+          },
+          {
+            "at": "returns",
+            "do": "send",
+            "path": [
+              "api",
+              "tool",
+              "sdk",
+              "host"
+            ],
+            "color": "green",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "The host sends {list}tools list, and the SDK {answers}answers from what you registered. On {call}tools call, it {checks}checks the arguments, {runs}runs your handler, and {returns}returns its result."
+      }
+    },
+    {
+      "id": "guard",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "host"
+          ],
+          [
+            "tool",
+            "sdk"
+          ],
+          [
+            "api"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "sdk",
+            "kind": "mcp",
+            "label": "McpServer",
+            "sub": "weather 1.0.0"
+          },
+          {
+            "id": "tool",
+            "kind": "tool",
+            "label": "get_weather",
+            "sub": "city: string"
+          },
+          {
+            "id": "api",
+            "kind": "cloud",
+            "label": "Weather API"
+          }
+        ],
+        "edges": [
+          {
+            "from": "host",
+            "to": "sdk",
+            "both": true
+          },
+          {
+            "from": "sdk",
+            "to": "tool"
+          },
+          {
+            "from": "tool",
+            "to": "api"
+          }
+        ],
+        "groups": [
+          {
+            "id": "server",
+            "label": "Server",
+            "members": [
+              "sdk",
+              "tool"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "bad",
+            "do": "send",
+            "path": [
+              "host",
+              "sdk"
+            ],
+            "label": "city: 42",
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
+            "at": "never",
+            "do": "dim",
+            "ids": [
+              "tool",
+              "tool>api",
+              "api"
+            ]
+          },
+          {
+            "at": "error",
+            "do": "send",
+            "path": [
+              "sdk",
+              "host"
+            ],
+            "label": "isError",
+            "color": "red"
+          },
+          {
+            "at": "retry",
+            "do": "clear"
+          },
+          {
+            "at": "retry",
+            "do": "send",
+            "path": [
+              "host",
+              "sdk"
+            ],
+            "label": "city: Paris",
+            "color": "green"
+          },
+          {
+            "at": "@68%",
+            "do": "send",
+            "path": [
+              "sdk",
+              "tool"
+            ],
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "tool",
+            "do": "highlight",
+            "ids": [
+              "tool"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "speaks",
+            "do": "highlight",
+            "ids": [
+              "sdk",
+              "host>sdk"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Arguments that {bad}break your schema never {never}reach your handler: the SDK {error}returns an error result, so the {retry}model can retry. You write the {tool}tool, the SDK {speaks}speaks MCP for you."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Let an AI app use your API in 3 steps | Build Your First MCP Server",
+      "description": "Wrap a weather API in your first MCP server. With the official TypeScript SDK you create the server with a name and a version, register a tool with server.registerTool(name, config, handler), giving it a name, a description, an input schema and a handler, then pick a transport: stdio for a local server, Streamable HTTP for a remote one. The SDK answers tools/list from what you registered, checks every tools/call against your schema before your handler runs, and sends back an isError result when the arguments do not fit, so the model can try again.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "mcp",
+        "model context protocol",
+        "mcp server",
+        "build mcp server",
+        "mcp typescript sdk",
+        "mcp tools",
+        "registerTool",
+        "ai agents",
+        "tool calling"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#aiagents"
+      ]
+    }
+  }
+}

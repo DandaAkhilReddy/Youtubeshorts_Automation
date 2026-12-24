@@ -1,0 +1,2971 @@
+{
+  "schemaVersion": 2,
+  "format": "short3",
+  "topicId": "mcp-tools-list",
+  "title": "How AI Sees Its Tools",
+  "kicker": "MCP",
+  "hook": "Never learned it. Books an Uber?",
+  "parts": [
+    {
+      "id": "ride",
+      "title": "A ride to the airport"
+    },
+    {
+      "id": "menu",
+      "title": "Ask for the menu"
+    },
+    {
+      "id": "read",
+      "title": "Reading one tool"
+    },
+    {
+      "id": "call",
+      "title": "Booking the ride"
+    }
+  ],
+  "terms": [
+    "model",
+    "MCP server",
+    "tool",
+    "tools slash list",
+    "description",
+    "input schema",
+    "JSON Schema",
+    "arguments",
+    "tools slash call"
+  ],
+  "scenes": [
+    {
+      "id": "hook",
+      "role": "hook",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "uber"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "your app"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "rides"
+          },
+          {
+            "id": "uber",
+            "kind": "cloud",
+            "label": "Uber",
+            "sub": "car booking"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "uber",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "can",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "never",
+            "do": "badge",
+            "id": "model",
+            "text": "old text",
+            "color": "slate"
+          },
+          {
+            "at": "never",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "know",
+            "do": "show",
+            "ids": [
+              "uber"
+            ]
+          },
+          {
+            "at": "uber",
+            "do": "pulse",
+            "ids": [
+              "uber"
+            ]
+          },
+          {
+            "at": "uber",
+            "do": "badge",
+            "id": "model",
+            "text": "?",
+            "color": "red"
+          },
+          {
+            "at": "day",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "want",
+            "do": "pulse",
+            "ids": [
+              "uber"
+            ]
+          },
+          {
+            "at": "want",
+            "do": "highlight",
+            "ids": [
+              "uber"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "here",
+            "do": "clear"
+          },
+          {
+            "at": "here",
+            "do": "badge",
+            "id": "model",
+            "text": ""
+          },
+          {
+            "at": "here",
+            "do": "dim",
+            "ids": [
+              "model",
+              "uber"
+            ]
+          },
+          {
+            "at": "here",
+            "do": "show",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "here",
+            "do": "highlight",
+            "ids": [
+              "you"
+            ],
+            "color": "blue"
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[curious] {can}Can an AI that {never}never learned your apps {know}know enough to book an {uber}Uber? {day}Day three of learning AI, from zero to hero. {want}Want to know how? {here}Here's how.",
+        "te": "[curious] {can}మీ apps ని {never}నేర్చుకోని AI, {know}వాటిని తెలుసుకుని {uber}Uber book చేయగలదా? {day}Day three, AI ని zero to hero నేర్చుకుందాం. {want}ఎలాగో తెలుసుకోవాలా? {here}ఇదిగో ఇలా."
+      }
+    },
+    {
+      "id": "ask",
+      "role": "teach",
+      "part": "ride",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "uber"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "your app"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "rides"
+          },
+          {
+            "id": "uber",
+            "kind": "cloud",
+            "label": "Uber",
+            "sub": "car booking"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "uber",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "model",
+              "uber"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "dim",
+            "ids": [
+              "model",
+              "uber"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "you"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "say",
+            "do": "pulse",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "flight",
+            "do": "badge",
+            "id": "you",
+            "text": "late",
+            "color": "red"
+          },
+          {
+            "at": "chatgpt",
+            "do": "show",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "chatgpt",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "and",
+            "do": "send",
+            "path": [
+              "you",
+              "chat"
+            ],
+            "label": "Uber?",
+            "color": "amber"
+          },
+          {
+            "at": "book",
+            "do": "note",
+            "text": "Book me an Uber, airport",
+            "color": "amber"
+          },
+          {
+            "at": "airport",
+            "do": "pulse",
+            "ids": [
+              "uber"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{say}Say you're late for a {flight}flight. You open {chatgpt}ChatGPT or Claude {and}and type: {book}book me an Uber {airport}to the airport.",
+        "te": "{say}మీకు {flight}flight కి late అయింది. {chatgpt}Phone లో ChatGPT లేదా Claude లో {and}ఇలా type చేశారు: {book}ఒక Uber book చెయ్, {airport}airport కి."
+      }
+    },
+    {
+      "id": "model",
+      "role": "teach",
+      "part": "ride",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "uber"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "your app"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "rides"
+          },
+          {
+            "id": "uber",
+            "kind": "cloud",
+            "label": "Uber",
+            "sub": "car booking"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "uber",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "you",
+            "text": "late",
+            "color": "red"
+          },
+          {
+            "at": "inside",
+            "do": "clear"
+          },
+          {
+            "at": "inside",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "model",
+            "do": "show",
+            "ids": [
+              "model",
+              "model>chat"
+            ]
+          },
+          {
+            "at": "model",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "writes",
+            "do": "send",
+            "path": [
+              "chat",
+              "model"
+            ],
+            "label": "Uber?",
+            "color": "amber"
+          },
+          {
+            "at": "learned",
+            "do": "badge",
+            "id": "model",
+            "text": "old text",
+            "color": "slate"
+          },
+          {
+            "at": "months",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "slate"
+          },
+          {
+            "at": "never",
+            "do": "dim",
+            "ids": [
+              "uber"
+            ]
+          },
+          {
+            "at": "never",
+            "do": "note",
+            "text": "Never saw your apps",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{inside}Inside the app is a {model}model, the AI that {writes}writes the replies. It {learned}learned from a lot of text, {months}months ago. [serious] {never}It never saw what your apps can do today.",
+        "te": "{inside}App లోపల ఒక {model}model, {writes}reply రాసే AI. అది {learned}text నుంచి నేర్చుకుంది, {months}నెలల క్రితం. [serious] {never}మీ apps ఈరోజు ఏం చేయగలవో అది చూడలేదు."
+      }
+    },
+    {
+      "id": "server",
+      "role": "teach",
+      "part": "ride",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "uber"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "your app"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "rides"
+          },
+          {
+            "id": "uber",
+            "kind": "cloud",
+            "label": "Uber",
+            "sub": "car booking"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "uber",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "model",
+            "text": "old text",
+            "color": "slate"
+          },
+          {
+            "at": "say",
+            "do": "clear"
+          },
+          {
+            "at": "say",
+            "do": "pulse",
+            "ids": [
+              "uber"
+            ]
+          },
+          {
+            "at": "mcp",
+            "do": "show",
+            "ids": [
+              "srv",
+              "chat>srv"
+            ]
+          },
+          {
+            "at": "mcp",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "program",
+            "do": "set",
+            "id": "srv",
+            "sub": "rides"
+          },
+          {
+            "at": "books",
+            "do": "highlight",
+            "ids": [
+              "srv>uber"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "books",
+            "do": "pulse",
+            "ids": [
+              "uber"
+            ]
+          },
+          {
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "ask",
+            "do": "badge",
+            "id": "srv",
+            "text": "?",
+            "color": "red"
+          },
+          {
+            "at": "ask",
+            "do": "note",
+            "text": "What should it ask for?",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{say}Say Uber runs an {mcp}MCP server, {program}the program that {books}books its rides. [curious] {but}But what exactly {ask}should the model ask it for?",
+        "te": "{say}Uber ఒక {mcp}MCP server నడుపుతోంది అనుకోండి, {program}rides ని {books}book చేసే program. [curious] {but}కానీ model దాన్ని {ask}ఏం అడగాలి?"
+      }
+    },
+    {
+      "id": "guess",
+      "role": "teach",
+      "part": "menu",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "uber"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "your app"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "rides"
+          },
+          {
+            "id": "uber",
+            "kind": "cloud",
+            "label": "Uber",
+            "sub": "car booking"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "uber",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "srv",
+            "text": "?",
+            "color": "red"
+          },
+          {
+            "at": "so",
+            "do": "clear"
+          },
+          {
+            "at": "so",
+            "do": "badge",
+            "id": "srv",
+            "text": ""
+          },
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "guess",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "cab",
+            "do": "send",
+            "path": [
+              "model",
+              "chat"
+            ],
+            "label": "order_cab",
+            "color": "amber"
+          },
+          {
+            "at": "but",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "order_cab",
+            "color": "amber"
+          },
+          {
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "no",
+            "do": "badge",
+            "id": "srv",
+            "text": "none",
+            "color": "red"
+          },
+          {
+            "at": "error",
+            "do": "badge",
+            "id": "srv",
+            "text": ""
+          },
+          {
+            "at": "error",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat"
+            ],
+            "label": "error",
+            "color": "red",
+            "wait": false
+          },
+          {
+            "at": "nothing",
+            "do": "stamp",
+            "id": "uber",
+            "stamp": "fail"
+          },
+          {
+            "at": "nothing",
+            "do": "note",
+            "text": "A guess books nothing",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{so}So the model could {guess}guess. It writes {cab}order cab, now. [serious] {but}But the server has {no}no action by that name. {error}Then back comes an error. {nothing}Nothing gets booked, and you're late.",
+        "te": "{so}Model {guess}guess చేయొచ్చు: {cab}order cab, now. [serious] {but}కానీ server లో {no}ఆ పేరుతో action లేదు. {error}Error వస్తుంది. {nothing}ఏదీ book అవ్వదు."
+      }
+    },
+    {
+      "id": "turn",
+      "role": "teach",
+      "part": "menu",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "uber"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "your app"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "rides"
+          },
+          {
+            "id": "uber",
+            "kind": "cloud",
+            "label": "Uber",
+            "sub": "car booking"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "uber",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "stamp",
+            "id": "uber",
+            "stamp": "fail"
+          },
+          {
+            "at": "so",
+            "do": "clear"
+          },
+          {
+            "at": "so",
+            "do": "stamp",
+            "id": "uber",
+            "stamp": "none"
+          },
+          {
+            "at": "so",
+            "do": "badge",
+            "id": "srv",
+            "text": ""
+          },
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "what",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "think",
+            "do": "note",
+            "text": "A restaurant: ask for the menu",
+            "color": "slate"
+          },
+          {
+            "at": "you",
+            "do": "pulse",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "you",
+            "do": "badge",
+            "id": "you",
+            "text": "?",
+            "color": "slate"
+          },
+          {
+            "at": "menu",
+            "do": "highlight",
+            "ids": [
+              "srv"
+            ],
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So how do you find out {what}what's possible? {think}Think of a restaurant. {you}You don't guess the dishes. {menu}You ask for the menu, and you pick from it.",
+        "te": "[curious] {so}మరి {what}ఏం చేయొచ్చో ఎలా తెలుసుకోవాలి? {think}Restaurant లో {you}dishes ని guess చేయరు. {menu}Menu అడుగుతారు."
+      }
+    },
+    {
+      "id": "list",
+      "role": "teach",
+      "part": "menu",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "uber"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "your app"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "rides"
+          },
+          {
+            "id": "uber",
+            "kind": "cloud",
+            "label": "Uber",
+            "sub": "car booking"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "uber",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "srv"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "your",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "before",
+            "do": "dim",
+            "ids": [
+              "model",
+              "model>chat"
+            ]
+          },
+          {
+            "at": "asks",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "menu?",
+            "color": "amber"
+          },
+          {
+            "at": "what",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "back",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat"
+            ],
+            "label": "menu",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "of",
+            "do": "badge",
+            "id": "chat",
+            "text": "menu",
+            "color": "amber"
+          },
+          {
+            "at": "of",
+            "do": "highlight",
+            "ids": [
+              "chat>srv"
+            ],
+            "color": "cyan"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{your}Your app does the same. {before}Before the model writes a single word, {asks}your app asks the server: {what}what can you do? {back}Back comes a menu {of}of actions it can run.",
+        "te": "{your}మీ app అదే చేస్తుంది. {before}Model రాయకముందే, {asks}app server ని అడుగుతుంది: {what}ఏం చేయగలవు? {back}ఒక menu వస్తుంది, {of}actions తో."
+      }
+    },
+    {
+      "id": "ask2",
+      "role": "subscribe",
+      "part": "menu",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "uber"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "your app"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "rides"
+          },
+          {
+            "id": "uber",
+            "kind": "cloud",
+            "label": "Uber",
+            "sub": "car booking"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "uber",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "chat>srv"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "chat",
+            "text": "menu",
+            "color": "amber"
+          },
+          {
+            "at": "if",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "tap",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{if}If this is helping, {tap}tap subscribe.",
+        "te": "{if}ఇది help అవుతుంటే, {tap}subscribe నొక్కండి."
+      }
+    },
+    {
+      "id": "name",
+      "role": "teach",
+      "part": "menu",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "uber"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "your app"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "rides"
+          },
+          {
+            "id": "uber",
+            "kind": "cloud",
+            "label": "Uber",
+            "sub": "car booking"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "uber",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "chat>srv"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "chat",
+            "text": "menu",
+            "color": "amber"
+          },
+          {
+            "at": "each",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "tool",
+            "do": "set",
+            "id": "srv",
+            "sub": "tools"
+          },
+          {
+            "at": "thing",
+            "do": "note",
+            "text": "Tool: one thing it can do",
+            "color": "cyan"
+          },
+          {
+            "at": "request",
+            "do": "badge",
+            "id": "chat",
+            "text": ""
+          },
+          {
+            "at": "list",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "tools/list",
+            "color": "amber"
+          },
+          {
+            "at": "menu",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat"
+            ],
+            "label": "tool list",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "now",
+            "do": "badge",
+            "id": "chat",
+            "text": "tools",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{each}Each action is a {tool}tool, {thing}one thing the server can do for you. {request}The request is {list}tools slash list. [pause] {menu}Its answer lists the tools {now}the server offers you right now.",
+        "te": "{each}ప్రతి action ఒక {tool}tool, {thing}server చేసే ఒక పని. {request}ఆ request {list}tools slash list. [pause] {menu}Answer లో tools ఉంటాయి, {now}server ఇప్పుడు ఇచ్చేవన్నీ."
+      }
+    },
+    {
+      "id": "rehook",
+      "role": "teach",
+      "part": "read",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "uber"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "your app"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "tools"
+          },
+          {
+            "id": "uber",
+            "kind": "cloud",
+            "label": "Uber",
+            "sub": "car booking"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "uber",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "model",
+              "chat",
+              "srv",
+              "uber"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you>chat",
+              "model>chat",
+              "chat>srv",
+              "srv>uber"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "chat",
+            "text": "tools",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "chat>srv"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "never",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "never",
+            "do": "badge",
+            "id": "model",
+            "text": "old text",
+            "color": "slate"
+          },
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "tell",
+            "do": "badge",
+            "id": "chat",
+            "text": ""
+          },
+          {
+            "at": "tell",
+            "do": "send",
+            "path": [
+              "chat",
+              "model"
+            ],
+            "label": "tools",
+            "color": "amber"
+          },
+          {
+            "at": "which",
+            "do": "badge",
+            "id": "model",
+            "text": "?",
+            "color": "red"
+          },
+          {
+            "at": "fill",
+            "do": "note",
+            "text": "Which tool? What to fill in?",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "But the model {never}never learned this menu. [curious] {so}So how does a list {tell}tell it {which}which tool to pick, {fill}and what to fill in?",
+        "te": "కానీ model ఈ menu ని {never}నేర్చుకోలేదు. [curious] {so}మరి list {tell}దానికి {which}ride book చేసే tool ఏదో, {fill}ఏం fill చేయాలో ఎలా చెప్తుంది?"
+      }
+    },
+    {
+      "id": "tool",
+      "role": "teach",
+      "part": "read",
+      "visual": {
+        "type": "code",
+        "title": "one tool",
+        "lines": [
+          "{",
+          "  \"name\": \"book_ride\",",
+          "  \"description\":",
+          "    \"Book a car to a place\",",
+          "  \"inputSchema\": {...}",
+          "}"
+        ],
+        "steps": [
+          {
+            "at": "here",
+            "do": "show",
+            "lines": [
+              1,
+              6
+            ]
+          },
+          {
+            "at": "here",
+            "do": "note",
+            "text": "One entry of tools/list",
+            "color": "slate"
+          },
+          {
+            "at": "name",
+            "do": "show",
+            "lines": [
+              2
+            ]
+          },
+          {
+            "at": "book",
+            "do": "note",
+            "text": "The name: book_ride",
+            "color": "amber"
+          },
+          {
+            "at": "desc",
+            "do": "show",
+            "lines": [
+              3
+            ]
+          },
+          {
+            "at": "plain",
+            "do": "show",
+            "lines": [
+              4
+            ]
+          },
+          {
+            "at": "that",
+            "do": "show",
+            "lines": [
+              5
+            ]
+          },
+          {
+            "at": "use",
+            "do": "note",
+            "text": "When to use it",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{here}Here's one tool from the list. {name}Its name: {book}book ride. {desc}Then a description, {plain}in plain English: book a car to a place. {that}That one line tells the model {use}when to use it.",
+        "te": "{here}List లో ఒక tool ఇదిగో. {name}Name: {book}book ride, server కి తెలిసిన పేరు. {desc}తర్వాత description, {plain}simple English లో: book a car to a place. {that}ఆ line model కి {use}ఎప్పుడు వాడాలో చెప్తుంది."
+      }
+    },
+    {
+      "id": "schema",
+      "role": "teach",
+      "part": "read",
+      "visual": {
+        "type": "code",
+        "title": "inputSchema",
+        "lines": [
+          "\"inputSchema\": {",
+          "  \"type\": \"object\",",
+          "  \"properties\": {",
+          "    \"dropoff\": {",
+          "      \"type\": \"string\" }",
+          "  },",
+          "  \"required\": [\"dropoff\"]",
+          "}"
+        ],
+        "steps": [
+          {
+            "at": "then",
+            "do": "show",
+            "lines": [
+              1,
+              8
+            ]
+          },
+          {
+            "at": "form",
+            "do": "note",
+            "text": "The form to fill in",
+            "color": "slate"
+          },
+          {
+            "at": "json",
+            "do": "show",
+            "lines": [
+              2
+            ]
+          },
+          {
+            "at": "standard",
+            "do": "note",
+            "text": "JSON Schema: a standard",
+            "color": "slate"
+          },
+          {
+            "at": "one",
+            "do": "show",
+            "lines": [
+              3,
+              6
+            ]
+          },
+          {
+            "at": "drop",
+            "do": "show",
+            "lines": [
+              4
+            ]
+          },
+          {
+            "at": "text",
+            "do": "show",
+            "lines": [
+              5
+            ]
+          },
+          {
+            "at": "text",
+            "do": "mark",
+            "lines": [
+              4,
+              5
+            ]
+          },
+          {
+            "at": "required",
+            "do": "show",
+            "lines": [
+              7
+            ]
+          },
+          {
+            "at": "required",
+            "do": "mark",
+            "lines": [
+              7
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{then}Then its input schema, {form}the form to fill in. {json}It's written in JSON Schema, {standard}a standard way to describe a tool's inputs. {one}One field, {drop}drop off: {text}a string of text. {required}And it's required: no place, no ride.",
+        "te": "{then}తర్వాత input schema, {form}fill చేయాల్సిన form. {json}అది JSON Schema లో, {standard}inputs ని చెప్పే standard పద్ధతి. {one}ఒకే field, {drop}drop off: {text}ఒక text string. {required}అది required."
+      }
+    },
+    {
+      "id": "text",
+      "role": "teach",
+      "part": "read",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "uber"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "your app"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "tools"
+          },
+          {
+            "id": "uber",
+            "kind": "cloud",
+            "label": "Uber",
+            "sub": "car booking"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "uber",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "model",
+              "chat",
+              "srv",
+              "uber"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you>chat",
+              "model>chat",
+              "chat>srv",
+              "srv>uber"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "chat>srv"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "chat",
+            "text": "tools",
+            "color": "amber"
+          },
+          {
+            "at": "your",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "hands",
+            "do": "badge",
+            "id": "chat",
+            "text": ""
+          },
+          {
+            "at": "to",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "hands",
+            "do": "send",
+            "path": [
+              "chat",
+              "model"
+            ],
+            "label": "all tools",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "as",
+            "do": "badge",
+            "id": "model",
+            "text": "text",
+            "color": "amber"
+          },
+          {
+            "at": "with",
+            "do": "pulse",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "now",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "every",
+            "do": "note",
+            "text": "Every tool, as plain text",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{your}Your app {hands}hands the whole menu {to}to the model {as}as plain text, {with}next to your words. [excited] {now}Now it sees {every}every tool, what it does, and what it needs.",
+        "te": "{your}మీ app {hands}మొత్తం menu ని {to}model కి {as}plain text గా ఇస్తుంది, {with}మీ మాటలతో పాటు. [excited] {now}ఇప్పుడు దానికి {every}ప్రతి tool, దానికి ఏం కావాలో కనిపిస్తుంది."
+      }
+    },
+    {
+      "id": "pick",
+      "role": "teach",
+      "part": "call",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "uber"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "your app"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "tools"
+          },
+          {
+            "id": "uber",
+            "kind": "cloud",
+            "label": "Uber",
+            "sub": "car booking"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "uber",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "model",
+            "text": "text",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "chat>srv"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "it",
+            "do": "clear"
+          },
+          {
+            "at": "it",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "your",
+            "do": "note",
+            "text": "Uber to the airport",
+            "color": "amber"
+          },
+          {
+            "at": "menu",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "car",
+            "do": "note",
+            "text": "Book a car to a place",
+            "color": "slate"
+          },
+          {
+            "at": "match",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "picks",
+            "do": "set",
+            "id": "model",
+            "sub": "book_ride"
+          },
+          {
+            "at": "picks",
+            "do": "badge",
+            "id": "model",
+            "text": ""
+          }
+        ]
+      },
+      "narration": {
+        "en": "{it}It reads {your}your words: Uber to the airport. {menu}It reads the menu: {car}book a car to a place. {match}That matches. {picks}So it picks book ride.",
+        "te": "{it}అది {your}మీ మాటలు చదువుతుంది: airport కి Uber. {menu}Menu లో: {car}book a car to a place. {match}Match అయింది. {picks}book ride ని ఎంచుకుంటుంది."
+      }
+    },
+    {
+      "id": "fill",
+      "role": "teach",
+      "part": "call",
+      "visual": {
+        "type": "code",
+        "title": "the model writes",
+        "lines": [
+          "{",
+          "  \"name\": \"book_ride\",",
+          "  \"arguments\": {",
+          "    \"dropoff\": \"Airport\"",
+          "  }",
+          "}"
+        ],
+        "steps": [
+          {
+            "at": "then",
+            "do": "show",
+            "lines": [
+              1,
+              6
+            ]
+          },
+          {
+            "at": "name",
+            "do": "show",
+            "lines": [
+              2
+            ]
+          },
+          {
+            "at": "args",
+            "do": "show",
+            "lines": [
+              3,
+              5
+            ]
+          },
+          {
+            "at": "drop",
+            "do": "show",
+            "lines": [
+              4
+            ]
+          },
+          {
+            "at": "airport",
+            "do": "note",
+            "text": "Filled from your words",
+            "color": "amber"
+          },
+          {
+            "at": "runs",
+            "do": "note",
+            "text": "It runs nothing",
+            "color": "red"
+          },
+          {
+            "at": "writes",
+            "do": "note",
+            "text": "It only writes",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{then}Then it fills in the form. {name}Name: book ride. {args}Its arguments: {drop}drop off, {airport}the airport. [pause] {runs}It runs nothing itself. {writes}It only writes.",
+        "te": "{then}తర్వాత form fill చేస్తుంది. {name}Name: book ride. {args}Arguments: {drop}drop off, {airport}airport. [pause] {runs}అది ఏదీ run చేయదు. {writes}రాస్తుంది, అంతే."
+      }
+    },
+    {
+      "id": "call",
+      "role": "teach",
+      "part": "call",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "uber"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "book_ride"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "your app"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "tools"
+          },
+          {
+            "id": "uber",
+            "kind": "cloud",
+            "label": "Uber",
+            "sub": "car booking"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "uber",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "model",
+              "chat",
+              "srv",
+              "uber"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you>chat",
+              "model>chat",
+              "chat>srv",
+              "srv>uber"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "chat>srv"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "your",
+            "do": "send",
+            "path": [
+              "model",
+              "chat"
+            ],
+            "label": "book_ride",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "as",
+            "do": "set",
+            "id": "chat",
+            "sub": "tools/call"
+          },
+          {
+            "at": "as",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "should",
+            "do": "send",
+            "path": [
+              "chat",
+              "you"
+            ],
+            "label": "OK?",
+            "color": "amber"
+          },
+          {
+            "at": "yes",
+            "do": "send",
+            "path": [
+              "you",
+              "chat"
+            ],
+            "label": "yes",
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "server",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "tools/call",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{your}Your app wraps it {as}as tools slash call. {should}It should check with you first. {yes}You say yes, {server}and off it goes to Uber's server.",
+        "te": "{your}మీ app దాన్ని {as}tools slash call లో పెడుతుంది. {should}ముందు మిమ్మల్ని ఒకసారి అడగాలి. {yes}మీరు yes అంటారు, {server}అది server కి వెళ్తుంది."
+      }
+    },
+    {
+      "id": "done",
+      "role": "teach",
+      "part": "call",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "uber"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "book_ride"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "tools/call"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "tools"
+          },
+          {
+            "id": "uber",
+            "kind": "cloud",
+            "label": "Uber",
+            "sub": "car booking"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "uber",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "chat>srv"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "the",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "checks",
+            "do": "set",
+            "id": "srv",
+            "sub": "checks input"
+          },
+          {
+            "at": "against",
+            "do": "badge",
+            "id": "srv",
+            "text": "schema",
+            "color": "green"
+          },
+          {
+            "at": "books",
+            "do": "send",
+            "path": [
+              "srv",
+              "uber"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "with",
+            "do": "highlight",
+            "ids": [
+              "uber"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "result",
+            "do": "badge",
+            "id": "srv",
+            "text": ""
+          },
+          {
+            "at": "result",
+            "do": "send",
+            "path": [
+              "uber",
+              "srv",
+              "chat"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "result",
+            "do": "note",
+            "text": "Driver on the way",
+            "color": "green"
+          },
+          {
+            "at": "model",
+            "do": "send",
+            "path": [
+              "chat",
+              "model"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "tells",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "four",
+            "do": "send",
+            "path": [
+              "model",
+              "chat",
+              "you"
+            ],
+            "label": "4 min",
+            "color": "amber",
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "in",
+            "do": "highlight",
+            "ids": [
+              "you"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "in",
+            "do": "note",
+            "text": "Uber in 4 minutes",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{the}The server {checks}checks the input {against}against its own schema, {books}then books the ride {with}with Uber. {result}Back comes the result, {model}and your app hands it to the model. {tells}Your AI tells you: [pause] {four}your Uber arrives {in}in four minutes.",
+        "te": "{the}Server {checks}input ని {against}schema తో check చేసి, {books}ride ని {with}Uber తో book చేస్తుంది. {result}Result తిరిగొస్తుంది, {model}app దాన్ని model కి ఇస్తుంది. {tells}మీ AI చెప్తుంది: [pause] {four}మీ Uber {in}నాలుగు నిమిషాల్లో వస్తుంది."
+      }
+    },
+    {
+      "id": "why",
+      "role": "why",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "uber"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "book_ride"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "tools/call"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "tools"
+          },
+          {
+            "id": "uber",
+            "kind": "cloud",
+            "label": "Uber",
+            "sub": "car booking"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "uber",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "you"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "so",
+            "do": "dim",
+            "ids": [
+              "you",
+              "chat",
+              "srv",
+              "you>chat",
+              "model>chat",
+              "chat>srv",
+              "srv>uber"
+            ]
+          },
+          {
+            "at": "never",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "never",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "book",
+            "do": "pulse",
+            "ids": [
+              "uber"
+            ]
+          },
+          {
+            "at": "book",
+            "do": "highlight",
+            "ids": [
+              "uber"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So how did an AI that {never}never learned your apps {book}book an Uber?",
+        "te": "[curious] {so}మరి మీ apps ని {never}ఎప్పుడూ నేర్చుకోని AI, {book}Uber ని ఎలా book చేసింది?"
+      }
+    },
+    {
+      "id": "recap",
+      "role": "recap",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "uber"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "your app"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "tools"
+          },
+          {
+            "id": "uber",
+            "kind": "cloud",
+            "label": "Uber",
+            "sub": "car booking"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "uber",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "asked",
+            "do": "clear"
+          },
+          {
+            "at": "asked",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "tools/list",
+            "color": "amber"
+          },
+          {
+            "at": "asked",
+            "do": "note",
+            "text": "Ask for the menu first"
+          },
+          {
+            "at": "list",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "gave",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat"
+            ],
+            "label": "tool list",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "desc",
+            "do": "note",
+            "text": "Name, description, input form"
+          },
+          {
+            "at": "and",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "picked",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "filled",
+            "do": "note",
+            "text": "The model picks and fills in"
+          },
+          {
+            "at": "call",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "tools/call",
+            "color": "amber"
+          },
+          {
+            "at": "call",
+            "do": "note",
+            "text": "tools/call runs it",
+            "color": "cyan"
+          },
+          {
+            "at": "with",
+            "do": "highlight",
+            "ids": [
+              "chat>srv"
+            ],
+            "color": "cyan"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[calm] {asked}It asked for the menu first. {list}Tools slash list {gave}gave each tool a name, {desc}a description {and}and an input form. {picked}The model picked one {filled}and filled in its form. {call}Your app ran it {with}with tools slash call.",
+        "te": "[calm] {asked}ముందు menu అడిగింది. {list}Tools slash list {gave}ప్రతి tool కి name, {desc}description, {and}input form ఇచ్చింది. {picked}Model ఒకటి ఎంచుకుని {filled}fill చేసింది. {call}మీ app దాన్ని {with}tools slash call తో run చేసింది."
+      }
+    },
+    {
+      "id": "next",
+      "role": "next",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "chat"
+          ],
+          [
+            "model"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Your App",
+            "sub": "all tools"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          }
+        ],
+        "edges": [
+          {
+            "from": "chat",
+            "to": "model",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "the",
+            "do": "show",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "the",
+            "do": "highlight",
+            "ids": [
+              "chat"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "to",
+            "do": "send",
+            "path": [
+              "chat",
+              "model"
+            ],
+            "label": "all tools",
+            "color": "amber",
+            "count": 3,
+            "wait": false
+          },
+          {
+            "at": "what",
+            "do": "note",
+            "text": "What does the menu cost?",
+            "color": "slate"
+          },
+          {
+            "at": "what",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[thoughtful] {the}The whole menu goes {to}to the model every time. [pause] {what}What does that cost? [long pause]",
+        "te": "[thoughtful] {the}మొత్తం menu {to}ప్రతిసారీ model కి వెళ్తుంది. [pause] {what}దానికి ఎంత ఖర్చు? [long pause]"
+      }
+    },
+    {
+      "id": "outro",
+      "role": "outro",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "chat"
+          ],
+          [
+            "model"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Your App",
+            "sub": "all tools",
+            "hidden": true
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI",
+            "hidden": true
+          }
+        ],
+        "edges": [],
+        "steps": [
+          {
+            "at": "next",
+            "do": "clear"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: the cost of a tool list. [warmly] Subscribe to Akhil Reddy Danda so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: ఒక tool list ఖర్చు. [warmly] Miss అవ్వకుండా Akhil Reddy Danda channel subscribe చేయండి."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Can an AI that never learned your apps book an Uber? | How AI sees its tools, in 3 minutes",
+      "description": "Can an AI that never learned your apps know enough to book an Uber? Ask ChatGPT or Claude for a ride to the airport, and see how the model finds out what it can do. Before it writes anything, your app asks the MCP server for its menu with tools/list. Each tool comes back with a name, a plain-language description and an input schema in JSON Schema. Your app hands that list to the model as plain text; the model picks book_ride and fills in its arguments, and your app, after checking with you, sends it as tools/call. The server checks the input against the schema, runs it and sends back the result.\n\nOne concept a day, explained with an animated whiteboard. Next: the cost of a tool list.",
+      "tags": [
+        "MCP",
+        "Model Context Protocol",
+        "MCP explained",
+        "MCP tools",
+        "tools/list",
+        "tools/call",
+        "JSON Schema",
+        "tool calling",
+        "function calling",
+        "how AI agents use tools",
+        "MCP server",
+        "AI agents",
+        "system design",
+        "Akhilreddydanda"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#systemdesign"
+      ]
+    },
+    "te": {
+      "title": "మీ apps నేర్చుకోని AI, Uber book చేయగలదా? | AI తన tools ని ఎలా చూస్తుంది, 3 నిమిషాల్లో",
+      "description": "మీ apps ని ఎప్పుడూ నేర్చుకోని AI, Uber book చేసేంత తెలుసుకోగలదా? ChatGPT నో Claude నో airport కి ఒక ride అడగండి, model తను ఏం చేయగలదో ఎలా తెలుసుకుంటుందో చూద్దాం. Model ఏదైనా రాయకముందే, మీ app MCP server ని tools/list తో దాని menu అడుగుతుంది. ప్రతి tool ఒక name, simple description, JSON Schema లో ఒక input schema తో వస్తుంది. మీ app ఆ list ని plain text గా model కి ఇస్తుంది; model book_ride ని ఎంచుకుని దాని arguments fill చేస్తుంది, మీ app మిమ్మల్ని అడిగిన తర్వాత దాన్ని tools/call గా పంపుతుంది. Server input ని schema తో check చేసి, run చేసి, result తిరిగి పంపుతుంది.\n\nరోజుకి ఒక concept, animated whiteboard తో. తర్వాత: ఒక tool list ఖర్చు.",
+      "tags": [
+        "MCP",
+        "MCP in Telugu",
+        "Model Context Protocol",
+        "MCP tools",
+        "tools/list",
+        "tools/call",
+        "JSON Schema",
+        "tool calling",
+        "function calling",
+        "MCP server",
+        "AI agents",
+        "system design Telugu",
+        "Akhilreddydanda"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#telugu"
+      ]
+    }
+  }
+}

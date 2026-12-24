@@ -1,0 +1,16 @@
+# Text files keep LF line endings on every system. Without this, Git for Windows checks them out with CRLF, and the
+# tests that compare the generated guides with their sources, and the shell scripts, break there.
+* text=auto eol=lf
+
+# Pictures, fonts, sound and video are never text.
+*.webp binary
+*.png binary
+*.jpg binary
+*.woff2 binary
+*.mp3 binary
+*.wav binary
+*.mp4 binary
+
+# Windows batch files keep CRLF: cmd.exe can misread one with bare LF line ends.
+*.cmd text eol=crlf
+*.bat text eol=crlf

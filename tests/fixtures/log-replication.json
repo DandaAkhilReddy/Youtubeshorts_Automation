@@ -1,0 +1,427 @@
+{
+  "schemaVersion": 1,
+  "topicId": "log-replication",
+  "title": "Log Replication",
+  "kicker": "Replication",
+  "hook": "One log. Three machines.",
+  "scenes": [
+    {
+      "id": "write",
+      "visual": {
+        "type": "log",
+        "lanes": [
+          {
+            "id": "leader",
+            "kind": "database",
+            "label": "Leader",
+            "color": "cyan"
+          },
+          {
+            "id": "f1",
+            "kind": "database",
+            "label": "Follower 1"
+          },
+          {
+            "id": "f2",
+            "kind": "database",
+            "label": "Follower 2"
+          }
+        ],
+        "steps": [
+          {
+            "at": "w1",
+            "do": "append",
+            "lane": "leader",
+            "text": "x=1"
+          },
+          {
+            "at": "w2",
+            "do": "append",
+            "lane": "leader",
+            "text": "y=2"
+          },
+          {
+            "at": "w3",
+            "do": "append",
+            "lane": "leader",
+            "text": "z=3"
+          },
+          {
+            "at": "only",
+            "do": "highlight",
+            "lanes": [
+              "leader"
+            ]
+          },
+          {
+            "at": "only",
+            "do": "note",
+            "text": "Append only",
+            "color": "cyan"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Every write to a replicated database first lands in a log on one machine, the leader. {w1}Set x. {w2}Set y. {w3}Set z. Each change is appended at the end, in order. Right now {only}only the leader has them."
+      }
+    },
+    {
+      "id": "replicate",
+      "visual": {
+        "type": "log",
+        "lanes": [
+          {
+            "id": "leader",
+            "kind": "database",
+            "label": "Leader",
+            "color": "cyan"
+          },
+          {
+            "id": "f1",
+            "kind": "database",
+            "label": "Follower 1"
+          },
+          {
+            "id": "f2",
+            "kind": "database",
+            "label": "Follower 2"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "leader",
+            "text": "x=1"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "leader",
+            "text": "y=2"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "leader",
+            "text": "z=3"
+          },
+          {
+            "at": "copy",
+            "do": "replicate",
+            "from": "leader",
+            "to": [
+              "f1",
+              "f2"
+            ]
+          },
+          {
+            "at": "maj",
+            "do": "highlight",
+            "lanes": [
+              "leader",
+              "f1"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "commit",
+            "do": "clear"
+          },
+          {
+            "at": "commit",
+            "do": "commit",
+            "index": 3
+          },
+          {
+            "at": "commit",
+            "do": "note",
+            "text": "Committed = safe",
+            "color": "green"
+          },
+          {
+            "at": "read",
+            "do": "read",
+            "lane": "f1",
+            "index": 1
+          },
+          {
+            "at": "@92%",
+            "do": "read",
+            "lane": "f1",
+            "index": 3
+          }
+        ]
+      },
+      "narration": {
+        "en": "So the leader {copy}copies every entry to its followers. Once a {maj}majority has an entry, it is {commit}committed, and it can never be lost. Readers only {read}see what is committed."
+      }
+    },
+    {
+      "id": "failure",
+      "visual": {
+        "type": "log",
+        "lanes": [
+          {
+            "id": "leader",
+            "kind": "database",
+            "label": "Leader",
+            "color": "cyan"
+          },
+          {
+            "id": "f1",
+            "kind": "database",
+            "label": "Follower 1"
+          },
+          {
+            "id": "f2",
+            "kind": "database",
+            "label": "Follower 2"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "leader",
+            "text": "x=1"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "leader",
+            "text": "y=2"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "f1",
+            "text": "x=1"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "f1",
+            "text": "y=2"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "f2",
+            "text": "x=1"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "f2",
+            "text": "y=2"
+          },
+          {
+            "at": "@start",
+            "do": "commit",
+            "index": 2
+          },
+          {
+            "at": "crash",
+            "do": "fail",
+            "lane": "f2"
+          },
+          {
+            "at": "more",
+            "do": "append",
+            "lane": "leader",
+            "text": "z=3"
+          },
+          {
+            "at": "more",
+            "do": "append",
+            "lane": "leader",
+            "text": "x=4"
+          },
+          {
+            "at": "send",
+            "do": "replicate",
+            "from": "leader",
+            "to": [
+              "f1",
+              "f2"
+            ]
+          },
+          {
+            "at": "moves",
+            "do": "commit",
+            "index": 4
+          },
+          {
+            "at": "back",
+            "do": "recover",
+            "lane": "f2"
+          },
+          {
+            "at": "catch",
+            "do": "replicate",
+            "from": "leader",
+            "to": [
+              "f2"
+            ]
+          },
+          {
+            "at": "catch",
+            "do": "note",
+            "text": "Catch up from the log",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Now follower two {crash}crashes. The leader keeps taking {more}writes and {send}sending them out. Follower one still answers, so the commit point {moves}moves on. When follower two {back}comes back, it just {catch}catches up from the log."
+      }
+    },
+    {
+      "id": "conflict",
+      "visual": {
+        "type": "log",
+        "lanes": [
+          {
+            "id": "old",
+            "kind": "database",
+            "label": "Old leader",
+            "color": "amber"
+          },
+          {
+            "id": "new",
+            "kind": "database",
+            "label": "New leader",
+            "color": "cyan"
+          },
+          {
+            "id": "f",
+            "kind": "database",
+            "label": "Follower"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "old",
+            "text": "x=1",
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "new",
+            "text": "x=1"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "f",
+            "text": "x=1",
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "commit",
+            "index": 1
+          },
+          {
+            "at": "stale",
+            "do": "append",
+            "lane": "old",
+            "text": "y=7"
+          },
+          {
+            "at": "stale",
+            "do": "append",
+            "lane": "old",
+            "text": "z=8"
+          },
+          {
+            "at": "down",
+            "do": "fail",
+            "lane": "old"
+          },
+          {
+            "at": "carry",
+            "do": "append",
+            "lane": "new",
+            "text": "y=2"
+          },
+          {
+            "at": "carry",
+            "do": "replicate",
+            "from": "new",
+            "to": [
+              "f"
+            ]
+          },
+          {
+            "at": "rejoin",
+            "do": "recover",
+            "lane": "old"
+          },
+          {
+            "at": "cut",
+            "do": "truncate",
+            "lane": "old",
+            "count": 2
+          },
+          {
+            "at": "cut",
+            "do": "note",
+            "text": "Uncommitted = dropped",
+            "color": "red"
+          },
+          {
+            "at": "copy",
+            "do": "replicate",
+            "from": "new",
+            "to": [
+              "old"
+            ]
+          },
+          {
+            "at": "same",
+            "do": "clear"
+          },
+          {
+            "at": "same",
+            "do": "commit",
+            "index": 2
+          },
+          {
+            "at": "same",
+            "do": "highlight",
+            "lanes": [
+              "old",
+              "new",
+              "f"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "What if an old leader wrote {stale}entries nobody else has, then {down}crashed? A new leader {carry}carries on without it. When the old one {rejoin}rejoins, it {cut}throws those entries away and {copy}copies the new log. One ordered log, the {same}same on every machine."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Log Replication explained in 59 seconds",
+      "description": "How a leader copies its append-only log to followers, what \"committed\" means, and how a crashed replica catches up.",
+      "tags": [
+        "log replication",
+        "raft",
+        "distributed systems",
+        "system design"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#raft"
+      ]
+    }
+  }
+}

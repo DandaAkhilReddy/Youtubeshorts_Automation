@@ -1,0 +1,29 @@
+{
+  "disableClaudeAiConnectors": true,
+  "isolatePeerMachines": true,
+  "permissions": {
+    "defaultMode": "default",
+    "disableBypassPermissionsMode": "disable",
+    "disableAutoMode": "disable",
+    "additionalDirectories": [
+      "__DELIVERY__"
+    ],
+    "deny": [
+      "Bash",
+      "PowerShell",
+      "Edit",
+      "Write",
+      "NotebookEdit",
+      "WebFetch",
+      "WebSearch",
+      "RemoteTrigger",
+      "Read(**/.env)",
+      "Read(~/**/.env)",
+      "mcp__freefall__freefall_run_task",
+      "mcp__freefall__freefall_act",
+      "mcp__freefall__freefall_point",
+      "mcp__freefall__freefall_set_mode",
+      "mcp__freefall__freefall_decide"
+    ]
+  }
+}

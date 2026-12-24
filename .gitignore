@@ -1,0 +1,28 @@
+# Local secrets written by `elevenlabs onboard`
+/.env
+.env.local
+.env.*.local
+
+# Dependencies and build output. No slash after node_modules: a link of that name (a worktree that borrows another
+# checkout's packages) is ignored too, where "node_modules/" would only match a real folder.
+node_modules
+out/
+.cache/
+*.tsbuildinfo
+
+# Credentials that must never be committed (Google's default download names)
+client_secret*.json
+/credentials.json
+/token.json
+/tokens.json
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Scratch git worktrees of agent workflows (removed when their work is merged)
+.claude/worktrees/
+
+# Freefall run logs (they can hold what was on screen or typed)
+runs/

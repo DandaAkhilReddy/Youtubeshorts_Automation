@@ -1,0 +1,735 @@
+{
+  "schemaVersion": 1,
+  "topicId": "tool-argument-evals",
+  "title": "Right Tool, Wrong Arguments",
+  "kicker": "Evals",
+  "hook": "Eval passed. Wrong refund.",
+  "scenes": [
+    {
+      "id": "wrong",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "task",
+            "llm"
+          ],
+          [
+            "name"
+          ],
+          [
+            "schema",
+            "value"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "task",
+            "kind": "file",
+            "label": "Eval Task",
+            "sub": "refund 42, $30"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "name",
+            "kind": "gateway",
+            "label": "Name Check",
+            "color": "cyan"
+          },
+          {
+            "id": "schema",
+            "kind": "gateway",
+            "label": "Schema Fit",
+            "sub": "level 1",
+            "color": "cyan",
+            "hidden": true
+          },
+          {
+            "id": "value",
+            "kind": "gateway",
+            "label": "Value Check",
+            "sub": "level 2",
+            "color": "cyan",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "task",
+            "to": "llm"
+          },
+          {
+            "from": "llm",
+            "to": "name"
+          },
+          {
+            "from": "name",
+            "to": "schema"
+          },
+          {
+            "from": "schema",
+            "to": "value"
+          }
+        ],
+        "steps": [
+          {
+            "at": "ask",
+            "do": "send",
+            "path": [
+              "task",
+              "llm"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "pick",
+            "do": "send",
+            "path": [
+              "llm",
+              "name"
+            ],
+            "label": "refund_order",
+            "color": "violet",
+            "outcome": "ok"
+          },
+          {
+            "at": "pass",
+            "do": "badge",
+            "id": "name",
+            "text": "pass",
+            "color": "green"
+          },
+          {
+            "at": "pass",
+            "do": "highlight",
+            "ids": [
+              "name"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "sent",
+            "do": "note",
+            "text": "order_id: 24, amount: 30",
+            "color": "red"
+          },
+          {
+            "at": "sent",
+            "do": "pulse",
+            "ids": [
+              "task"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "You ask for a {ask}thirty dollar refund on order forty two. The model {pick}picks refund order, the right tool, so a selection eval {pass}passes. But it {sent}sends order twenty four."
+      }
+    },
+    {
+      "id": "valid",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "task",
+            "llm"
+          ],
+          [
+            "name"
+          ],
+          [
+            "schema",
+            "value"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "task",
+            "kind": "file",
+            "label": "Eval Task",
+            "sub": "refund 42, $30"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "name",
+            "kind": "gateway",
+            "label": "Name Check",
+            "color": "cyan"
+          },
+          {
+            "id": "schema",
+            "kind": "gateway",
+            "label": "Schema Fit",
+            "sub": "level 1",
+            "color": "cyan",
+            "hidden": true
+          },
+          {
+            "id": "value",
+            "kind": "gateway",
+            "label": "Value Check",
+            "sub": "level 2",
+            "color": "cyan",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "task",
+            "to": "llm"
+          },
+          {
+            "from": "llm",
+            "to": "name"
+          },
+          {
+            "from": "name",
+            "to": "schema"
+          },
+          {
+            "from": "schema",
+            "to": "value"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "name",
+            "text": "pass",
+            "color": "green"
+          },
+          {
+            "at": "two",
+            "do": "show",
+            "ids": [
+              "schema",
+              "value"
+            ]
+          },
+          {
+            "at": "valid",
+            "do": "highlight",
+            "ids": [
+              "schema"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "req",
+            "do": "note",
+            "text": "required: order_id, amount",
+            "color": "amber"
+          },
+          {
+            "at": "drop",
+            "do": "send",
+            "path": [
+              "llm",
+              "name",
+              "schema"
+            ],
+            "label": "order_id: 42",
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
+            "at": "fail",
+            "do": "badge",
+            "id": "schema",
+            "text": "fail",
+            "color": "red"
+          },
+          {
+            "at": "fail",
+            "do": "highlight",
+            "ids": [
+              "schema"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "fail",
+            "do": "note",
+            "text": "amount missing",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "So grade the arguments at {two}two levels. Level one, {valid}validity: do they fit the tool's input schema, with {req}required fields and right types? Plain code checks that: {drop}drop the amount and it {fail}fails."
+      }
+    },
+    {
+      "id": "strict",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "task",
+            "llm"
+          ],
+          [
+            "name"
+          ],
+          [
+            "schema",
+            "value"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "task",
+            "kind": "file",
+            "label": "Eval Task",
+            "sub": "refund 42, $30"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "name",
+            "kind": "gateway",
+            "label": "Name Check",
+            "color": "cyan"
+          },
+          {
+            "id": "schema",
+            "kind": "gateway",
+            "label": "Schema Fit",
+            "sub": "level 1",
+            "color": "cyan"
+          },
+          {
+            "id": "value",
+            "kind": "gateway",
+            "label": "Value Check",
+            "sub": "level 2",
+            "color": "cyan"
+          }
+        ],
+        "edges": [
+          {
+            "from": "task",
+            "to": "llm"
+          },
+          {
+            "from": "llm",
+            "to": "name"
+          },
+          {
+            "from": "name",
+            "to": "schema"
+          },
+          {
+            "from": "schema",
+            "to": "value"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "name",
+            "text": "pass",
+            "color": "green"
+          },
+          {
+            "at": "strict",
+            "do": "badge",
+            "id": "llm",
+            "text": "strict",
+            "color": "amber"
+          },
+          {
+            "at": "forces",
+            "do": "send",
+            "path": [
+              "llm",
+              "name",
+              "schema"
+            ],
+            "label": "order_id: 24",
+            "color": "amber",
+            "outcome": "ok"
+          },
+          {
+            "at": "valid",
+            "do": "badge",
+            "id": "schema",
+            "text": "pass",
+            "color": "green"
+          },
+          {
+            "at": "valid",
+            "do": "highlight",
+            "ids": [
+              "schema"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "correct",
+            "do": "pulse",
+            "ids": [
+              "value"
+            ]
+          },
+          {
+            "at": "wrong",
+            "do": "note",
+            "text": "order_id: 24, amount: 30",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{strict}Strict mode in some model APIs {forces}forces valid arguments. But {valid}valid is not {correct}correct: order {wrong}twenty four fits the schema too."
+      }
+    },
+    {
+      "id": "correct",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "task",
+            "llm"
+          ],
+          [
+            "name"
+          ],
+          [
+            "schema",
+            "value"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "task",
+            "kind": "file",
+            "label": "Eval Task",
+            "sub": "refund 42, $30"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "name",
+            "kind": "gateway",
+            "label": "Name Check",
+            "color": "cyan"
+          },
+          {
+            "id": "schema",
+            "kind": "gateway",
+            "label": "Schema Fit",
+            "sub": "level 1",
+            "color": "cyan"
+          },
+          {
+            "id": "value",
+            "kind": "gateway",
+            "label": "Value Check",
+            "sub": "level 2",
+            "color": "cyan"
+          }
+        ],
+        "edges": [
+          {
+            "from": "task",
+            "to": "llm"
+          },
+          {
+            "from": "llm",
+            "to": "name"
+          },
+          {
+            "from": "name",
+            "to": "schema"
+          },
+          {
+            "from": "schema",
+            "to": "value"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "name",
+            "text": "pass",
+            "color": "green"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "llm",
+            "text": "strict",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "schema",
+            "text": "pass",
+            "color": "green"
+          },
+          {
+            "at": "right",
+            "do": "highlight",
+            "ids": [
+              "value"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "asked",
+            "do": "pulse",
+            "ids": [
+              "task"
+            ]
+          },
+          {
+            "at": "exact",
+            "do": "set",
+            "id": "value",
+            "sub": "exact match"
+          },
+          {
+            "at": "fail",
+            "do": "send",
+            "path": [
+              "schema",
+              "value"
+            ],
+            "color": "amber",
+            "outcome": "fail"
+          },
+          {
+            "at": "fails",
+            "do": "badge",
+            "id": "value",
+            "text": "fail",
+            "color": "red"
+          },
+          {
+            "at": "fails",
+            "do": "highlight",
+            "ids": [
+              "value"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "fails",
+            "do": "note",
+            "text": "got 24, want 42",
+            "color": "red"
+          },
+          {
+            "at": "pass",
+            "do": "send",
+            "path": [
+              "llm",
+              "name",
+              "schema",
+              "value"
+            ],
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "free",
+            "do": "clear"
+          },
+          {
+            "at": "free",
+            "do": "badge",
+            "id": "value",
+            "text": "pass",
+            "color": "green"
+          },
+          {
+            "at": "fuzzy",
+            "do": "badge",
+            "id": "value",
+            "text": ""
+          },
+          {
+            "at": "fuzzy",
+            "do": "set",
+            "id": "value",
+            "sub": "fuzzy match"
+          },
+          {
+            "at": "fuzzy",
+            "do": "note",
+            "text": "query: \"red running shoes\"",
+            "color": "slate"
+          },
+          {
+            "at": "judge",
+            "do": "set",
+            "id": "value",
+            "kind": "llm",
+            "sub": "model grader",
+            "color": "violet"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Level two, {right}correctness: does each value match the {asked}task? Compare IDs, numbers and enums {exact}exactly: {fail}twenty four {fails}fails, {pass}forty two passes. Free {free}text, like a search query, gets a {fuzzy}fuzzy match or a {judge}model grader."
+      }
+    },
+    {
+      "id": "names",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm"
+          ],
+          [
+            "user",
+            "date"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "user",
+            "kind": "key",
+            "label": "user",
+            "sub": "string"
+          },
+          {
+            "id": "date",
+            "kind": "clock",
+            "label": "date",
+            "sub": "string"
+          }
+        ],
+        "edges": [
+          {
+            "from": "user",
+            "to": "llm"
+          },
+          {
+            "from": "date",
+            "to": "llm"
+          }
+        ],
+        "groups": [
+          {
+            "id": "params",
+            "label": "Schema",
+            "members": [
+              "user",
+              "date"
+            ],
+            "color": "amber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "clear",
+            "do": "pulse",
+            "ids": [
+              "params"
+            ]
+          },
+          {
+            "at": "uid",
+            "do": "set",
+            "id": "user",
+            "label": "user_id"
+          },
+          {
+            "at": "uid",
+            "do": "highlight",
+            "ids": [
+              "user"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "uid",
+            "do": "send",
+            "path": [
+              "user",
+              "llm"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "fmt",
+            "do": "set",
+            "id": "date",
+            "sub": "YYYY-MM-DD"
+          },
+          {
+            "at": "fmt",
+            "do": "highlight",
+            "ids": [
+              "date"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "fmt",
+            "do": "send",
+            "path": [
+              "date",
+              "llm"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Check both levels, and make your schema {clear}clear: {uid}user ID, not user, and the {fmt}date format spelled out."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Your eval passed the wrong refund | Tool Argument Evals",
+      "description": "The model picked refund_order, the right tool, so a selection eval passed, but it sent order 24 instead of 42. Grade tool call arguments at two levels: validity, where code checks them against the tool's inputSchema (required fields, types) and strict mode on some model APIs can enforce it, and correctness, where each value is compared with what the task asked for: IDs, numbers and enums exactly, free text with a fuzzy match or a model grader. Clear parameter names, like user_id instead of user, and formats spelled out in the schema help the model send the right values.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "tool calling",
+        "function calling",
+        "tool call evals",
+        "llm evals",
+        "agent evaluation",
+        "json schema",
+        "structured outputs",
+        "mcp",
+        "model context protocol",
+        "ai agents"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#evals",
+        "#aiagents"
+      ]
+    }
+  }
+}

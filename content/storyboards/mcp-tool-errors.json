@@ -1,0 +1,386 @@
+{
+  "schemaVersion": 1,
+  "topicId": "mcp-tool-errors",
+  "title": "Tool Errors: Two Channels",
+  "kicker": "Tool Calls",
+  "hook": "Tool failed. Does the model know?",
+  "scenes": [
+    {
+      "id": "fail",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "messages": [
+          {
+            "at": "book",
+            "from": "llm",
+            "to": "host",
+            "label": "book_flight(Mar 3)",
+            "kind": "reply"
+          },
+          {
+            "at": "call",
+            "from": "host",
+            "to": "server",
+            "label": "tools/call"
+          },
+          {
+            "at": "fails",
+            "from": "server",
+            "to": "server",
+            "label": "Mar 3 is past"
+          },
+          {
+            "at": "res",
+            "from": "server",
+            "to": "host",
+            "label": "isError: true",
+            "kind": "reply"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Your LLM asks to {book}book a flight for yesterday. The host {call}sends tools call, and the tool {fails}fails. Yet the server still returns a normal {res}result, with isError true: a tool execution error."
+      }
+    },
+    {
+      "id": "retry",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "messages": [
+          {
+            "at": "text",
+            "from": "host",
+            "to": "llm",
+            "label": "text: date is past"
+          },
+          {
+            "at": "fix",
+            "from": "llm",
+            "to": "host",
+            "label": "book_flight(Apr 3)",
+            "kind": "reply"
+          },
+          {
+            "at": "again",
+            "from": "host",
+            "to": "server",
+            "label": "tools/call"
+          },
+          {
+            "at": "booked",
+            "from": "server",
+            "to": "host",
+            "label": "content: booked",
+            "kind": "reply"
+          }
+        ]
+      },
+      "narration": {
+        "en": "The host {text}hands the model its text block, which says why, so the model {fix}fixes the date and {again}tries again. This time the content, a list of blocks, says {booked}booked."
+      }
+    },
+    {
+      "id": "protocol",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm"
+          ],
+          [
+            "host"
+          ],
+          [
+            "server"
+          ],
+          [
+            "tool"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          },
+          {
+            "id": "tool",
+            "kind": "tool",
+            "label": "book_flight"
+          }
+        ],
+        "edges": [
+          {
+            "from": "llm",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "server",
+            "both": true
+          },
+          {
+            "from": "server",
+            "to": "tool",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "bad",
+            "do": "send",
+            "path": [
+              "host",
+              "server"
+            ],
+            "label": "no tool name",
+            "color": "red"
+          },
+          {
+            "at": "none",
+            "do": "dim",
+            "ids": [
+              "tool"
+            ]
+          },
+          {
+            "at": "err",
+            "do": "send",
+            "path": [
+              "server",
+              "host"
+            ],
+            "label": "error -32602",
+            "color": "red"
+          },
+          {
+            "at": "code",
+            "do": "badge",
+            "id": "host",
+            "text": "-32602",
+            "color": "red"
+          },
+          {
+            "at": "proto",
+            "do": "note",
+            "text": "Protocol error",
+            "color": "red"
+          },
+          {
+            "at": "unknown",
+            "do": "send",
+            "path": [
+              "host",
+              "server"
+            ],
+            "label": "book_hotel",
+            "color": "red"
+          },
+          {
+            "at": "fix",
+            "do": "send",
+            "path": [
+              "server",
+              "host"
+            ],
+            "label": "error -32602",
+            "color": "red"
+          },
+          {
+            "at": "fix",
+            "do": "dim",
+            "ids": [
+              "llm"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "A malformed request is different: send tools call {bad}without a tool name, and {none}no tool runs. No result, just a {err}JSON-RPC error with a {code}code. That is a {proto}protocol error, and so is calling an {unknown}unknown tool. The model is less likely to {fix}fix those."
+      }
+    },
+    {
+      "id": "rule",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm"
+          ],
+          [
+            "host"
+          ],
+          [
+            "server"
+          ],
+          [
+            "tool"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          },
+          {
+            "id": "tool",
+            "kind": "tool",
+            "label": "book_flight"
+          }
+        ],
+        "edges": [
+          {
+            "from": "llm",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "server",
+            "both": true
+          },
+          {
+            "from": "server",
+            "to": "tool",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "result",
+            "do": "send",
+            "path": [
+              "tool",
+              "server",
+              "host",
+              "llm"
+            ],
+            "label": "isError: true",
+            "color": "amber"
+          },
+          {
+            "at": "never",
+            "do": "send",
+            "path": [
+              "server",
+              "host"
+            ],
+            "label": "protocol error",
+            "color": "red"
+          },
+          {
+            "at": "never",
+            "do": "dim",
+            "ids": [
+              "llm"
+            ]
+          },
+          {
+            "at": "write",
+            "do": "clear"
+          },
+          {
+            "at": "write",
+            "do": "note",
+            "text": "Date is past. Today is Mar 4.",
+            "color": "amber"
+          },
+          {
+            "at": "how",
+            "do": "send",
+            "path": [
+              "llm",
+              "host",
+              "server",
+              "tool"
+            ],
+            "label": "date: Apr 3",
+            "color": "green",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "So when your tool fails, {result}return a result with isError, {never}not a protocol error, or the model may never see it. And {write}write text that says {how}how to fix the call, not just that it failed."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Your tool failed. Does the model know? | MCP Tool Errors",
+      "description": "When an MCP tool fails, like a booking for a date that has already passed, the server still returns a normal tools/call result: content blocks with text that says why, and isError set to true, so the model can fix its arguments and try again. A malformed request or an unknown tool is different: no tool runs, and the host gets a JSON-RPC error with a code instead, a protocol error the model is less likely to fix. So report tool failures in the result, and write error text that says how to fix the call.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "mcp",
+        "model context protocol",
+        "mcp tools",
+        "mcp server",
+        "tool calling",
+        "tool errors",
+        "isError",
+        "json-rpc",
+        "ai agents"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#aiagents"
+      ]
+    }
+  }
+}

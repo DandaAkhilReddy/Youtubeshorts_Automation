@@ -1,0 +1,982 @@
+{
+  "schemaVersion": 1,
+  "topicId": "autoscaling",
+  "title": "Autoscaling",
+  "kicker": "Scalability",
+  "hook": "Traffic spikes. Who adds servers?",
+  "scenes": [
+    {
+      "id": "spike",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3"
+          ],
+          [
+            "as"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1",
+            "sub": "CPU 60%"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2",
+            "sub": "CPU 60%"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "Server 3",
+            "sub": "booting",
+            "hidden": true
+          },
+          {
+            "id": "as",
+            "kind": "worker",
+            "label": "Autoscaler",
+            "color": "violet"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "s1"
+          },
+          {
+            "from": "lb",
+            "to": "s2"
+          },
+          {
+            "from": "lb",
+            "to": "s3",
+            "hidden": true
+          },
+          {
+            "from": "as",
+            "to": "s1",
+            "dashed": true,
+            "both": true
+          },
+          {
+            "from": "as",
+            "to": "s2",
+            "dashed": true,
+            "both": true
+          },
+          {
+            "from": "as",
+            "to": "s3",
+            "dashed": true,
+            "both": true,
+            "hidden": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "spike",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s1"
+            ],
+            "count": 4,
+            "color": "blue"
+          },
+          {
+            "at": "spike",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s2"
+            ],
+            "count": 4,
+            "color": "blue"
+          },
+          {
+            "at": "hot",
+            "do": "set",
+            "id": "s1",
+            "sub": "CPU 90%",
+            "color": "amber"
+          },
+          {
+            "at": "hot",
+            "do": "set",
+            "id": "s2",
+            "sub": "CPU 90%",
+            "color": "amber"
+          },
+          {
+            "at": "third",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s1"
+            ],
+            "count": 3,
+            "color": "blue"
+          },
+          {
+            "at": "third",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s2"
+            ],
+            "count": 3,
+            "color": "blue"
+          },
+          {
+            "at": "auto",
+            "do": "pulse",
+            "ids": [
+              "as"
+            ]
+          },
+          {
+            "at": "auto",
+            "do": "highlight",
+            "ids": [
+              "as"
+            ],
+            "color": "violet"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Traffic {spike}spikes while you sleep, and your two servers {hot}hit ninety percent CPU. You can't add a {third}third, but an {auto}autoscaler can."
+      }
+    },
+    {
+      "id": "target",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3"
+          ],
+          [
+            "as"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1",
+            "sub": "CPU 60%"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2",
+            "sub": "CPU 60%"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "Server 3",
+            "sub": "booting",
+            "hidden": true
+          },
+          {
+            "id": "as",
+            "kind": "worker",
+            "label": "Autoscaler",
+            "color": "violet"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "s1"
+          },
+          {
+            "from": "lb",
+            "to": "s2"
+          },
+          {
+            "from": "lb",
+            "to": "s3",
+            "hidden": true
+          },
+          {
+            "from": "as",
+            "to": "s1",
+            "dashed": true,
+            "both": true
+          },
+          {
+            "from": "as",
+            "to": "s2",
+            "dashed": true,
+            "both": true
+          },
+          {
+            "from": "as",
+            "to": "s3",
+            "dashed": true,
+            "both": true,
+            "hidden": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "s1",
+            "sub": "CPU 90%",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "s2",
+            "sub": "CPU 90%",
+            "color": "amber"
+          },
+          {
+            "at": "metric",
+            "do": "send",
+            "path": [
+              "s1",
+              "as"
+            ],
+            "label": "CPU 90%",
+            "color": "amber"
+          },
+          {
+            "at": "metric",
+            "do": "send",
+            "path": [
+              "s2",
+              "as"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "target",
+            "do": "set",
+            "id": "as",
+            "sub": "target 60%"
+          },
+          {
+            "at": "two",
+            "do": "pulse",
+            "ids": [
+              "s1",
+              "s2"
+            ]
+          },
+          {
+            "at": "three",
+            "do": "note",
+            "text": "2 x 90% = 3 x 60%"
+          },
+          {
+            "at": "wants",
+            "do": "badge",
+            "id": "as",
+            "text": "want 3",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "It compares a {metric}metric, average CPU, with a {target}target, say sixty percent. {two}Two servers at ninety do the work of {three}three at sixty, so it {wants}wants three."
+      }
+    },
+    {
+      "id": "launch",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3"
+          ],
+          [
+            "as"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1",
+            "sub": "CPU 60%"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2",
+            "sub": "CPU 60%"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "Server 3",
+            "hidden": true
+          },
+          {
+            "id": "as",
+            "kind": "worker",
+            "label": "Autoscaler",
+            "color": "violet"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "s1"
+          },
+          {
+            "from": "lb",
+            "to": "s2"
+          },
+          {
+            "from": "lb",
+            "to": "s3",
+            "hidden": true
+          },
+          {
+            "from": "as",
+            "to": "s1",
+            "dashed": true,
+            "both": true
+          },
+          {
+            "from": "as",
+            "to": "s2",
+            "dashed": true,
+            "both": true
+          },
+          {
+            "from": "as",
+            "to": "s3",
+            "dashed": true,
+            "both": true,
+            "hidden": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "s1",
+            "sub": "CPU 90%",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "s2",
+            "sub": "CPU 90%",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "as",
+            "sub": "target 60%"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "as",
+            "text": "want 3",
+            "color": "amber"
+          },
+          {
+            "at": "launch",
+            "do": "send",
+            "path": [
+              "as",
+              "s3"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "launch",
+            "do": "set",
+            "id": "s3",
+            "sub": "booting",
+            "color": "amber"
+          },
+          {
+            "at": "warm",
+            "do": "set",
+            "id": "s3",
+            "sub": "warming up"
+          },
+          {
+            "at": "room",
+            "do": "note",
+            "text": "60% target: 40% headroom"
+          },
+          {
+            "at": "room",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s1"
+            ],
+            "count": 3,
+            "color": "blue"
+          },
+          {
+            "at": "room",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s2"
+            ],
+            "count": 3,
+            "color": "blue"
+          },
+          {
+            "at": "join",
+            "do": "show",
+            "ids": [
+              "lb>s3"
+            ]
+          },
+          {
+            "at": "join",
+            "do": "set",
+            "id": "s3",
+            "sub": "ready",
+            "color": "green"
+          },
+          {
+            "at": "join",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s3"
+            ],
+            "count": 2,
+            "color": "blue"
+          },
+          {
+            "at": "spread",
+            "do": "set",
+            "id": "s1",
+            "sub": "CPU 60%",
+            "color": "cyan"
+          },
+          {
+            "at": "spread",
+            "do": "set",
+            "id": "s2",
+            "sub": "CPU 60%",
+            "color": "cyan"
+          },
+          {
+            "at": "spread",
+            "do": "set",
+            "id": "s3",
+            "sub": "CPU 60%",
+            "color": "cyan"
+          },
+          {
+            "at": "spread",
+            "do": "highlight",
+            "ids": [
+              "s1",
+              "s2",
+              "s3"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "spread",
+            "do": "badge",
+            "id": "as",
+            "text": ""
+          }
+        ]
+      },
+      "narration": {
+        "en": "It {launch}starts server three, which can take minutes to boot and {warm}warm up. Meanwhile, the {room}headroom you kept absorbs the spike. Then server three {join}joins the load balancer, and the load {spread}evens out at sixty."
+      }
+    },
+    {
+      "id": "scalein",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3"
+          ],
+          [
+            "as"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1",
+            "sub": "CPU 60%"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2",
+            "sub": "CPU 60%"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "Server 3",
+            "sub": "booting"
+          },
+          {
+            "id": "as",
+            "kind": "worker",
+            "label": "Autoscaler",
+            "color": "violet"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "s1"
+          },
+          {
+            "from": "lb",
+            "to": "s2"
+          },
+          {
+            "from": "lb",
+            "to": "s3"
+          },
+          {
+            "from": "as",
+            "to": "s1",
+            "dashed": true,
+            "both": true
+          },
+          {
+            "from": "as",
+            "to": "s2",
+            "dashed": true,
+            "both": true
+          },
+          {
+            "from": "as",
+            "to": "s3",
+            "dashed": true,
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "s3",
+            "sub": "CPU 60%"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "as",
+            "sub": "target 60%"
+          },
+          {
+            "at": "falls",
+            "do": "set",
+            "id": "s1",
+            "sub": "CPU 40%"
+          },
+          {
+            "at": "falls",
+            "do": "set",
+            "id": "s2",
+            "sub": "CPU 40%"
+          },
+          {
+            "at": "falls",
+            "do": "set",
+            "id": "s3",
+            "sub": "CPU 40%"
+          },
+          {
+            "at": "sure",
+            "do": "badge",
+            "id": "as",
+            "text": "wait",
+            "color": "amber"
+          },
+          {
+            "at": "drain",
+            "do": "badge",
+            "id": "as",
+            "text": ""
+          },
+          {
+            "at": "drain",
+            "do": "dim",
+            "ids": [
+              "lb>s3"
+            ]
+          },
+          {
+            "at": "drain",
+            "do": "set",
+            "id": "s3",
+            "sub": "draining",
+            "color": "amber"
+          },
+          {
+            "at": "drain",
+            "do": "set",
+            "id": "s1",
+            "sub": "CPU 60%"
+          },
+          {
+            "at": "drain",
+            "do": "set",
+            "id": "s2",
+            "sub": "CPU 60%"
+          },
+          {
+            "at": "open",
+            "do": "send",
+            "path": [
+              "s3",
+              "lb",
+              "users"
+            ],
+            "count": 2,
+            "color": "green"
+          },
+          {
+            "at": "remove",
+            "do": "send",
+            "path": [
+              "as",
+              "s3"
+            ],
+            "label": "remove",
+            "color": "violet"
+          },
+          {
+            "at": "save",
+            "do": "hide",
+            "ids": [
+              "s3"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "When traffic {falls}falls, it waits to be {sure}sure the drop lasts, then {drain}drains a server, letting {open}open requests finish, and {remove}removes it to {save}save money."
+      }
+    },
+    {
+      "id": "limits",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3"
+          ],
+          [
+            "as"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1",
+            "sub": "CPU 60%"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2",
+            "sub": "CPU 60%"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "Server 3",
+            "sub": "booting",
+            "hidden": true
+          },
+          {
+            "id": "as",
+            "kind": "worker",
+            "label": "Autoscaler",
+            "color": "violet"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "s1"
+          },
+          {
+            "from": "lb",
+            "to": "s2"
+          },
+          {
+            "from": "lb",
+            "to": "s3",
+            "hidden": true
+          },
+          {
+            "from": "as",
+            "to": "s1",
+            "dashed": true,
+            "both": true
+          },
+          {
+            "from": "as",
+            "to": "s2",
+            "dashed": true,
+            "both": true
+          },
+          {
+            "from": "as",
+            "to": "s3",
+            "dashed": true,
+            "both": true,
+            "hidden": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "as",
+            "sub": "target 60%"
+          },
+          {
+            "at": "cool",
+            "do": "set",
+            "id": "as",
+            "sub": "cooldown"
+          },
+          {
+            "at": "cool",
+            "do": "pulse",
+            "ids": [
+              "as"
+            ]
+          },
+          {
+            "at": "flap",
+            "do": "badge",
+            "id": "as",
+            "text": "wait",
+            "color": "amber"
+          },
+          {
+            "at": "min",
+            "do": "badge",
+            "id": "as",
+            "text": ""
+          },
+          {
+            "at": "min",
+            "do": "set",
+            "id": "as",
+            "sub": "min 2"
+          },
+          {
+            "at": "min",
+            "do": "highlight",
+            "ids": [
+              "s1",
+              "s2"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "max",
+            "do": "set",
+            "id": "as",
+            "sub": "min 2, max 10"
+          },
+          {
+            "at": "headroom",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s1"
+            ],
+            "count": 2,
+            "color": "blue",
+            "outcome": "ok"
+          },
+          {
+            "at": "headroom",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s2"
+            ],
+            "count": 2,
+            "color": "blue",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "A {cool}cooldown between changes keeps it from {flap}flapping up and down, a {min}minimum sets a floor, and a {max}maximum caps your server bill. Keep {headroom}headroom, scale out early, scale in slowly."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Your servers hit 90% CPU while you sleep | Autoscaling",
+      "description": "Traffic spikes while you sleep, and your two servers hit 90 percent CPU: an autoscaler compares average CPU with a target of 60 percent and, since two servers at 90 do the work of three at 60, starts a third. The headroom you kept absorbs the spike until the new server boots, warms up and joins the load balancer; when traffic falls, the autoscaler waits to be sure the drop lasts, then drains a server and removes it to save money. A cooldown between changes keeps it from flapping up and down, a minimum sets a floor and a maximum caps your server bill: keep headroom, scale out early, scale in slowly.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "autoscaling",
+        "auto scaling",
+        "autoscaler",
+        "horizontal scaling",
+        "scale out",
+        "scalability",
+        "system design",
+        "load balancer",
+        "cloud computing",
+        "backend"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#autoscaling",
+        "#backend"
+      ]
+    }
+  }
+}

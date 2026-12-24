@@ -1,0 +1,311 @@
+{
+  "schemaVersion": 1,
+  "topicId": "log-partitions",
+  "title": "Partitions and Offsets",
+  "kicker": "Messaging",
+  "scenes": [
+    {
+      "id": "topic",
+      "visual": {
+        "type": "log",
+        "capacity": 8,
+        "lanes": [
+          {
+            "id": "p0",
+            "kind": "queue",
+            "label": "orders-eu-p0"
+          },
+          {
+            "id": "p1",
+            "kind": "broker",
+            "label": "Partition 01",
+            "color": "violet"
+          },
+          {
+            "id": "p2",
+            "label": "Replica us-2",
+            "color": "blue"
+          },
+          {
+            "id": "p3",
+            "kind": "storage",
+            "label": "Follower two",
+            "color": "amber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "e1",
+            "do": "append",
+            "lane": "p0",
+            "text": "ord-1"
+          },
+          {
+            "at": "e2",
+            "do": "append",
+            "lane": "p0",
+            "text": "ord-2"
+          },
+          {
+            "at": "e3",
+            "do": "append",
+            "lane": "p0",
+            "text": "pay-3",
+            "color": "pink"
+          },
+          {
+            "at": "e4",
+            "do": "append",
+            "lane": "p0",
+            "text": "ord-4"
+          },
+          {
+            "at": "e5",
+            "do": "append",
+            "lane": "p0",
+            "text": "pay-5",
+            "color": "pink"
+          },
+          {
+            "at": "e6",
+            "do": "append",
+            "lane": "p0",
+            "text": "ord-6"
+          },
+          {
+            "at": "e7",
+            "do": "append",
+            "lane": "p0",
+            "text": "ref-7",
+            "color": "green"
+          },
+          {
+            "at": "e8",
+            "do": "append",
+            "lane": "p0",
+            "text": "ord-8"
+          },
+          {
+            "at": "fan",
+            "do": "replicate",
+            "from": "p0",
+            "to": [
+              "p1",
+              "p2",
+              "p3"
+            ]
+          },
+          {
+            "at": "mark",
+            "do": "commit",
+            "index": 8
+          },
+          {
+            "at": "first",
+            "do": "read",
+            "lane": "p0",
+            "index": 1
+          },
+          {
+            "at": "last",
+            "do": "read",
+            "lane": "p1",
+            "index": 8
+          },
+          {
+            "at": "lag",
+            "do": "fail",
+            "lane": "p3"
+          },
+          {
+            "at": "lag",
+            "do": "truncate",
+            "lane": "p2",
+            "count": 3
+          },
+          {
+            "at": "pair",
+            "do": "highlight",
+            "lanes": [
+              "p0",
+              "p1"
+            ],
+            "color": "pink"
+          },
+          {
+            "at": "pair",
+            "do": "note",
+            "text": "High watermark = last safe offset!!!",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "A busy topic is just a log. Events arrive: {e1}one, {e2}two, {e3}three, {e4}four, {e5}five, {e6}six, {e7}seven, {e8}eight. The broker {fan}fans every entry out to its replicas, then moves the high water {mark}mark. One consumer starts at the {first}beginning, another is already at the {last}end. If a replica falls {lag}behind or fails, the {pair}in-sync pair keeps serving."
+      }
+    },
+    {
+      "id": "wal",
+      "visual": {
+        "type": "log",
+        "capacity": 4,
+        "lanes": [
+          {
+            "id": "wal",
+            "label": "WAL"
+          }
+        ],
+        "steps": [
+          {
+            "at": "a",
+            "do": "append",
+            "lane": "wal",
+            "text": "put A"
+          },
+          {
+            "at": "b",
+            "do": "append",
+            "lane": "wal",
+            "text": "put B"
+          },
+          {
+            "at": "c",
+            "do": "append",
+            "lane": "wal",
+            "text": "del A",
+            "color": "red"
+          },
+          {
+            "at": "sync",
+            "do": "commit",
+            "index": 2
+          },
+          {
+            "at": "replay",
+            "do": "read",
+            "lane": "wal",
+            "index": 1
+          },
+          {
+            "at": "next",
+            "do": "read",
+            "lane": "wal",
+            "index": 2
+          },
+          {
+            "at": "full",
+            "do": "append",
+            "lane": "wal",
+            "text": "put C"
+          },
+          {
+            "at": "over",
+            "do": "append",
+            "lane": "wal",
+            "text": "put D"
+          },
+          {
+            "at": "over",
+            "do": "note",
+            "text": "Segment full",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "On a single machine the same idea is called a write-ahead log. {a}Put A, {b}put B, {c}delete A. Whatever has been {sync}synced to disk survives a crash. After a restart the database {replay}replays the log from the start, entry {next}by entry. When the segment is {full}full, the next write {over}has to wait for a new one."
+      }
+    },
+    {
+      "id": "pair",
+      "visual": {
+        "type": "log",
+        "lanes": [
+          {
+            "id": "primary",
+            "kind": "database",
+            "label": "Primary"
+          },
+          {
+            "id": "replica",
+            "kind": "database",
+            "label": "Replica",
+            "color": "pink"
+          }
+        ],
+        "steps": [
+          {
+            "at": "one",
+            "do": "append",
+            "lane": "primary",
+            "text": "A"
+          },
+          {
+            "at": "two",
+            "do": "append",
+            "lane": "primary",
+            "text": "B"
+          },
+          {
+            "at": "ship",
+            "do": "replicate",
+            "from": "primary",
+            "to": [
+              "replica"
+            ]
+          },
+          {
+            "at": "dies",
+            "do": "fail",
+            "lane": "replica"
+          },
+          {
+            "at": "lost",
+            "do": "append",
+            "lane": "primary",
+            "text": "C"
+          },
+          {
+            "at": "lost",
+            "do": "replicate",
+            "from": "primary",
+            "to": [
+              "replica"
+            ]
+          },
+          {
+            "at": "heal",
+            "do": "recover",
+            "lane": "replica"
+          },
+          {
+            "at": "heal",
+            "do": "replicate",
+            "from": "primary",
+            "to": [
+              "replica"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "The smallest setup is a primary and one replica. Write {one}A, write {two}B, and {ship}ship them across. If the replica {dies}dies, the next write {lost}never arrives. Once it is {heal}healthy again, the log tells it exactly what it missed."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Partitions, offsets and the write-ahead log",
+      "description": "A layout stress test for the log scene: four lanes of eight cells, one lane of four, and a plain pair.",
+      "tags": [
+        "kafka",
+        "write-ahead log",
+        "distributed systems"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#kafka"
+      ]
+    }
+  }
+}

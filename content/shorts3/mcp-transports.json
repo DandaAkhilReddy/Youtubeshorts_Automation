@@ -1,0 +1,2562 @@
+{
+  "schemaVersion": 2,
+  "format": "short3",
+  "topicId": "mcp-transports",
+  "title": "How the Message Travels",
+  "kicker": "MCP",
+  "hook": "One note: laptop and world?",
+  "parts": [
+    {
+      "id": "laptop",
+      "title": "A pipe on your laptop"
+    },
+    {
+      "id": "web",
+      "title": "One POST per message"
+    },
+    {
+      "id": "time",
+      "title": "Where the time goes"
+    }
+  ],
+  "terms": [
+    "pipe",
+    "stdio",
+    "MCP endpoint",
+    "HTTP POST",
+    "SSE",
+    "transport",
+    "Streamable HTTP"
+  ],
+  "scenes": [
+    {
+      "id": "hook",
+      "role": "hook",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "local",
+            "app"
+          ],
+          [
+            "net"
+          ],
+          [
+            "remote"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "local",
+            "kind": "mcp",
+            "label": "Calendar MCP",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "AI App"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "remote",
+            "kind": "mcp",
+            "label": "Calendar MCP",
+            "sub": "on the web"
+          }
+        ],
+        "edges": [
+          {
+            "from": "local",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "remote",
+            "medium": "fiber"
+          }
+        ],
+        "groups": [
+          {
+            "id": "laptop",
+            "label": "Your Laptop",
+            "members": [
+              "local",
+              "app"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "can",
+            "do": "show",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "note",
+            "do": "badge",
+            "id": "app",
+            "text": "note",
+            "color": "amber"
+          },
+          {
+            "at": "laptop",
+            "do": "show",
+            "ids": [
+              "local",
+              "laptop"
+            ]
+          },
+          {
+            "at": "laptop",
+            "do": "send",
+            "path": [
+              "app",
+              "local"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "across",
+            "do": "show",
+            "ids": [
+              "net",
+              "remote"
+            ]
+          },
+          {
+            "at": "world",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "remote"
+            ],
+            "label": "tools/call",
+            "color": "amber"
+          },
+          {
+            "at": "day",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "want",
+            "do": "highlight",
+            "ids": [
+              "local>app",
+              "app>net",
+              "net>remote"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "want",
+            "do": "pulse",
+            "ids": [
+              "local",
+              "remote"
+            ]
+          },
+          {
+            "at": "heres",
+            "do": "clear"
+          },
+          {
+            "at": "heres",
+            "do": "badge",
+            "id": "app",
+            "text": ""
+          },
+          {
+            "at": "heres",
+            "do": "dim",
+            "ids": [
+              "net",
+              "remote",
+              "app>net",
+              "net>remote"
+            ]
+          },
+          {
+            "at": "heres",
+            "do": "highlight",
+            "ids": [
+              "local",
+              "local>app"
+            ],
+            "color": "cyan"
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[curious] {can}Can one tiny {note}note reach your {laptop}laptop and a server {across}across the {world}world? {day}Day two of learning AI, from zero to hero. {want}Want to know how? {heres}Here's how.",
+        "te": "[curious] {can}ఒక్క చిన్న {note}note, మీ {laptop}laptop కీ, {across}ప్రపంచం అవతలి server కీ {world}చేరగలదా? {day}Day two, AI ని zero to hero నేర్చుకుందాం. {want}ఎలాగో తెలుసుకోవాలా? {heres}ఇదిగో ఇలా."
+      }
+    },
+    {
+      "id": "ask",
+      "role": "teach",
+      "part": "laptop",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "watch",
+            "you"
+          ],
+          [
+            "local",
+            "app"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.0 ms"
+          },
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "AI App",
+            "sub": "Claude"
+          },
+          {
+            "id": "local",
+            "kind": "mcp",
+            "label": "Calendar MCP",
+            "sub": "on your laptop"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "local",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "say",
+            "do": "show",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "free",
+            "do": "show",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "free",
+            "do": "send",
+            "path": [
+              "you",
+              "app"
+            ],
+            "label": "Free Friday?",
+            "color": "amber"
+          },
+          {
+            "at": "your",
+            "do": "note",
+            "text": "Plans: Google Calendar",
+            "color": "slate"
+          },
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "so",
+            "do": "badge",
+            "id": "app",
+            "text": "note",
+            "color": "amber"
+          },
+          {
+            "at": "asking",
+            "do": "highlight",
+            "ids": [
+              "app"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "asking",
+            "do": "note",
+            "text": "To: a calendar server",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{say}Say you ask Claude or ChatGPT: {free}am I free on Friday? {your}Your plans live in Google Calendar. {so}So the app writes one small note, {asking}asking a calendar server for Friday's events.",
+        "te": "{say}Claude నో ChatGPT నో అడిగారు: {free}Friday నేను free నా? {your}మీ plans Google Calendar లో ఉంటాయి. {so}అందుకే app ఒక చిన్న note రాస్తుంది, {asking}calendar server ని Friday గురించి అడుగుతూ."
+      }
+    },
+    {
+      "id": "where",
+      "role": "teach",
+      "part": "laptop",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "watch",
+            "you"
+          ],
+          [
+            "local",
+            "app"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.0 ms"
+          },
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "AI App",
+            "sub": "Claude"
+          },
+          {
+            "id": "local",
+            "kind": "mcp",
+            "label": "Calendar MCP",
+            "sub": "on your laptop"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "local",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "app",
+            "text": "note",
+            "color": "amber"
+          },
+          {
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "sometimes",
+            "do": "highlight",
+            "ids": [
+              "app"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "right",
+            "do": "show",
+            "ids": [
+              "local"
+            ]
+          },
+          {
+            "at": "right",
+            "do": "note",
+            "text": "On your own laptop",
+            "color": "cyan"
+          },
+          {
+            "at": "claude",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "starts",
+            "do": "pulse",
+            "ids": [
+              "local"
+            ]
+          },
+          {
+            "at": "starts",
+            "do": "highlight",
+            "ids": [
+              "local"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "own",
+            "do": "note",
+            "text": "A program of its own",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {but}But where does that server run? {sometimes}Sometimes, {right}right there on your laptop. {claude}The Claude desktop app {starts}starts it {own}as its own small program, in the background.",
+        "te": "[curious] {but}ఆ server ఎక్కడ run అవుతుంది? {sometimes}కొన్నిసార్లు {right}మీ laptop లోనే. {claude}Claude desktop app {starts}దాన్ని start చేస్తుంది, {own}తన సొంత చిన్న program గా."
+      }
+    },
+    {
+      "id": "pipe",
+      "role": "teach",
+      "part": "laptop",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "watch",
+            "you"
+          ],
+          [
+            "local",
+            "app"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.0 ms"
+          },
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "AI App",
+            "sub": "Claude"
+          },
+          {
+            "id": "local",
+            "kind": "mcp",
+            "label": "Calendar MCP",
+            "sub": "on your laptop"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "local",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "app",
+            "text": "note",
+            "color": "amber"
+          },
+          {
+            "at": "between",
+            "do": "highlight",
+            "ids": [
+              "app>local"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "text",
+            "do": "send",
+            "path": [
+              "app",
+              "local"
+            ],
+            "color": "slate",
+            "wait": false
+          },
+          {
+            "at": "out",
+            "do": "send",
+            "path": [
+              "local",
+              "app"
+            ],
+            "color": "slate",
+            "wait": false
+          },
+          {
+            "at": "app",
+            "do": "badge",
+            "id": "app",
+            "text": ""
+          },
+          {
+            "at": "app",
+            "do": "send",
+            "path": [
+              "app",
+              "local"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "in",
+            "do": "pulse",
+            "ids": [
+              "local"
+            ]
+          },
+          {
+            "at": "comes",
+            "do": "send",
+            "path": [
+              "local",
+              "app"
+            ],
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "in",
+            "do": "note",
+            "text": "In: the server's input",
+            "color": "amber"
+          },
+          {
+            "at": "comes",
+            "do": "note",
+            "text": "Out: the server's output",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{between}Between them runs a pipe: {text}text goes in one end {out}and out the other. {app}The app writes the note {in}into the server's input. The answer {comes}comes back on the server's output.",
+        "te": "{between}వాటి మధ్య ఒక pipe: {text}text ఒక వైపు లోపలికి, {out}ఇంకో వైపు బయటికి. {app}App note ని {in}server input లోకి రాస్తుంది. Answer {comes}దాని output లో తిరిగొస్తుంది."
+      }
+    },
+    {
+      "id": "line",
+      "role": "teach",
+      "part": "laptop",
+      "visual": {
+        "type": "code",
+        "title": "server input",
+        "lines": [
+          "{\"jsonrpc\":\"2.0\",\"id\":1,...}",
+          "{\"jsonrpc\":\"2.0\",\"id\":2,...}",
+          "{\"jsonrpc\":\"2.0\",\"id\":3,...}"
+        ],
+        "steps": [
+          {
+            "at": "each",
+            "do": "show",
+            "lines": [
+              1
+            ]
+          },
+          {
+            "at": "one",
+            "do": "note",
+            "text": "One note, one line"
+          },
+          {
+            "at": "a",
+            "do": "note",
+            "text": "A new line ends each note"
+          },
+          {
+            "at": "ends",
+            "do": "show",
+            "lines": [
+              2
+            ]
+          },
+          {
+            "at": "so",
+            "do": "show",
+            "lines": [
+              3
+            ]
+          },
+          {
+            "at": "holds",
+            "do": "mark",
+            "lines": [
+              3
+            ]
+          },
+          {
+            "at": "this",
+            "do": "mark",
+            "lines": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "at": "standard",
+            "do": "note",
+            "text": "stdio: standard input, output"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{each}Each note is {one}one line of text, {a}and a new line {ends}ends it. {so}So a note never {holds}holds a line break inside. {this}This way of carrying notes is called stdio: {standard}standard input and output.",
+        "te": "{each}ప్రతి note {one}ఒకే line text, {a}new line {ends}దాన్ని ముగిస్తుంది. {so}అందుకే note లోపల {holds}line break ఉండకూడదు. {this}ఈ పద్ధతి పేరు stdio: {standard}standard input, output."
+      }
+    },
+    {
+      "id": "fast",
+      "role": "teach",
+      "part": "laptop",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "watch",
+            "you"
+          ],
+          [
+            "local",
+            "app"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.0 ms"
+          },
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "AI App",
+            "sub": "Claude"
+          },
+          {
+            "id": "local",
+            "kind": "mcp",
+            "label": "Calendar MCP",
+            "sub": "on your laptop"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "local",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "app",
+              "local",
+              "you>app",
+              "app>local"
+            ]
+          },
+          {
+            "at": "start",
+            "do": "show",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "start",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0,
+            "decimals": 1,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "no",
+            "do": "highlight",
+            "ids": [
+              "app>local"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "through",
+            "do": "send",
+            "path": [
+              "app",
+              "local"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "a",
+            "do": "pulse",
+            "ids": [
+              "local"
+            ]
+          },
+          {
+            "at": "under",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0.2,
+            "decimals": 1,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 2,
+            "color": "green"
+          },
+          {
+            "at": "under",
+            "do": "note",
+            "text": "Under one millisecond",
+            "color": "green"
+          },
+          {
+            "at": "far",
+            "do": "pulse",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "blink",
+            "do": "stamp",
+            "id": "watch",
+            "stamp": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{start}Start the clock. {no}No internet on this hop: {through}through the pipe, {a}a note takes {under}under a millisecond. [excited] {far}Far faster than a {blink}blink!",
+        "te": "{start}Clock start. {no}ఈ hop లో internet లేదు: {through}pipe లో {a}note కి {under}millisecond కూడా పట్టదు. [excited] {far}రెప్పపాటు {blink}కన్నా చాలా fast!"
+      }
+    },
+    {
+      "id": "subscribe",
+      "role": "subscribe",
+      "part": "laptop",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "watch",
+            "you"
+          ],
+          [
+            "local",
+            "app"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.0 ms"
+          },
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "AI App",
+            "sub": "Claude"
+          },
+          {
+            "id": "local",
+            "kind": "mcp",
+            "label": "Calendar MCP",
+            "sub": "on your laptop"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "local",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "watch",
+              "app",
+              "local",
+              "you>app",
+              "app>local"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 0.2,
+            "to": 0.2,
+            "decimals": 1,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "@start",
+            "do": "stamp",
+            "id": "watch",
+            "stamp": "ok"
+          },
+          {
+            "at": "if",
+            "do": "pulse",
+            "ids": [
+              "local"
+            ]
+          },
+          {
+            "at": "tap",
+            "do": "pulse",
+            "ids": [
+              "watch"
+            ]
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "{if}If this is helping, {tap}tap subscribe.",
+        "te": "{if}ఇది help అవుతుంటే, {tap}subscribe నొక్కండి."
+      }
+    },
+    {
+      "id": "stray",
+      "role": "teach",
+      "part": "laptop",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app"
+          ],
+          [
+            "srv"
+          ],
+          [
+            "logs"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "AI App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "Calendar MCP",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "logs",
+            "kind": "file",
+            "label": "Logs",
+            "sub": "stderr",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "srv",
+            "to": "app"
+          },
+          {
+            "from": "srv",
+            "to": "logs",
+            "hidden": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "srv",
+              "srv>app"
+            ]
+          },
+          {
+            "at": "prints",
+            "do": "send",
+            "path": [
+              "srv",
+              "app"
+            ],
+            "label": "Loading...",
+            "color": "red",
+            "outcome": "fail",
+            "wait": false
+          },
+          {
+            "at": "expects",
+            "do": "highlight",
+            "ids": [
+              "app"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "breaks",
+            "do": "note",
+            "text": "Not a note: the app chokes",
+            "color": "red"
+          },
+          {
+            "at": "so",
+            "do": "clear"
+          },
+          {
+            "at": "so",
+            "do": "show",
+            "ids": [
+              "logs",
+              "srv>logs"
+            ]
+          },
+          {
+            "at": "sends",
+            "do": "send",
+            "path": [
+              "srv",
+              "app"
+            ],
+            "label": "result",
+            "color": "green",
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "sends",
+            "do": "note",
+            "text": "stdout: notes only",
+            "color": "green"
+          },
+          {
+            "at": "down",
+            "do": "send",
+            "path": [
+              "srv",
+              "logs"
+            ],
+            "label": "Loading...",
+            "color": "slate",
+            "wait": false
+          },
+          {
+            "at": "pipe",
+            "do": "highlight",
+            "ids": [
+              "srv>logs"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "pipe",
+            "do": "note",
+            "text": "Logs: stderr, a separate pipe",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[serious] But what if the server {prints}prints one stray line? {expects}The app expects only notes on that pipe, {breaks}and that line breaks the conversation. {so}So the server {sends}sends its logs {down}down a separate {pipe}pipe.",
+        "te": "[serious] Server ఒక్క {prints}stray line print చేస్తే? {expects}App notes మాత్రమే ఆశిస్తుంది, {breaks}ఆ line దాన్ని break చేస్తుంది. {so}అందుకే server {sends}logs ని {down}వేరే {pipe}pipe లో పంపుతుంది."
+      }
+    },
+    {
+      "id": "chatgpt",
+      "role": "teach",
+      "part": "web",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "remote",
+            "gcal"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "datacenter",
+            "label": "AI App",
+            "sub": "ChatGPT"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.000 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "remote",
+            "kind": "mcp",
+            "label": "Calendar MCP",
+            "sub": "on the web"
+          },
+          {
+            "id": "gcal",
+            "kind": "cloud",
+            "label": "Your Calendar",
+            "sub": "Google"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "remote",
+            "medium": "fiber"
+          },
+          {
+            "from": "remote",
+            "to": "gcal",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "but",
+            "do": "show",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "it",
+            "do": "highlight",
+            "ids": [
+              "app"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "not",
+            "do": "note",
+            "text": "Not on your laptop",
+            "color": "slate"
+          },
+          {
+            "at": "so",
+            "do": "show",
+            "ids": [
+              "remote"
+            ]
+          },
+          {
+            "at": "lives",
+            "do": "show",
+            "ids": [
+              "net",
+              "app>net",
+              "net>remote"
+            ]
+          },
+          {
+            "at": "lives",
+            "do": "pulse",
+            "ids": [
+              "net"
+            ]
+          },
+          {
+            "at": "at",
+            "do": "pulse",
+            "ids": [
+              "remote"
+            ]
+          },
+          {
+            "at": "at",
+            "do": "note",
+            "text": "One address, like a web page",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {but}But what about ChatGPT? {it}It runs in a data center, {not}not on your laptop. {so}So no pipe can reach it: the calendar server {lives}lives on the web, {at}at one address.",
+        "te": "[curious] {but}మరి ChatGPT సంగతి? {it}అది data center లో run అవుతుంది, {not}మీ laptop లో కాదు. {so}అందుకే calendar server {lives}web లో ఉంటుంది, {at}ఒకే address లో."
+      }
+    },
+    {
+      "id": "post",
+      "role": "teach",
+      "part": "web",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "remote",
+            "gcal"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "datacenter",
+            "label": "AI App",
+            "sub": "ChatGPT"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.000 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "remote",
+            "kind": "mcp",
+            "label": "Calendar MCP",
+            "sub": "on the web"
+          },
+          {
+            "id": "gcal",
+            "kind": "cloud",
+            "label": "Your Calendar",
+            "sub": "Google"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "remote",
+            "medium": "fiber"
+          },
+          {
+            "from": "remote",
+            "to": "gcal",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "net",
+              "remote",
+              "app>net",
+              "net>remote"
+            ]
+          },
+          {
+            "at": "that",
+            "do": "pulse",
+            "ids": [
+              "remote"
+            ]
+          },
+          {
+            "at": "endpoint",
+            "do": "note",
+            "text": "MCP endpoint: one web address",
+            "color": "slate"
+          },
+          {
+            "at": "every",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "goes",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "remote"
+            ],
+            "label": "POST /mcp",
+            "color": "amber",
+            "lock": true
+          },
+          {
+            "at": "post",
+            "do": "highlight",
+            "ids": [
+              "app>net",
+              "net>remote"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "locked",
+            "do": "stamp",
+            "id": "app",
+            "stamp": "locked"
+          },
+          {
+            "at": "locked",
+            "do": "note",
+            "text": "HTTPS: locked on the way",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{that}That address is the {endpoint}MCP endpoint. {every}Every note {goes}goes there as its own web request, {post}an HTTP POST, {locked}locked with HTTPS.",
+        "te": "{that}ఆ address పేరు {endpoint}MCP endpoint. {every}ప్రతి note {goes}అక్కడికే, తన సొంత web request గా, {post}ఒక HTTP POST, {locked}HTTPS lock తో."
+      }
+    },
+    {
+      "id": "headers",
+      "role": "teach",
+      "part": "web",
+      "visual": {
+        "type": "code",
+        "title": "POST /mcp",
+        "lines": [
+          "MCP-Protocol-Version: 2026-07-28",
+          "Mcp-Method: tools/call",
+          "Mcp-Name: list_events",
+          "",
+          "{\"jsonrpc\":\"2.0\",\"id\":1,",
+          " \"method\":\"tools/call\",",
+          " \"params\":{\"name\":\"list_events\""
+        ],
+        "steps": [
+          {
+            "at": "on",
+            "do": "show",
+            "lines": [
+              5,
+              6,
+              7
+            ]
+          },
+          {
+            "at": "repeats",
+            "do": "note",
+            "text": "Headers repeat what is inside"
+          },
+          {
+            "at": "version",
+            "do": "show",
+            "lines": [
+              1
+            ]
+          },
+          {
+            "at": "method",
+            "do": "show",
+            "lines": [
+              2
+            ]
+          },
+          {
+            "at": "tool",
+            "do": "show",
+            "lines": [
+              3
+            ]
+          },
+          {
+            "at": "so",
+            "do": "note",
+            "text": "A load balancer reads these"
+          },
+          {
+            "at": "without",
+            "do": "note",
+            "text": "Read outside, note stays shut"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{on}On the outside, the request {repeats}repeats a few things: {version}the version, {method}the method, {tool}the tool. {so}So a load balancer can pick the right server {without}without opening the note.",
+        "te": "{on}బయట వైపు, request కొన్ని విషయాలు {repeats}మళ్ళీ రాస్తుంది: {version}version, {method}method, {tool}tool పేరు. {so}అందుకే load balancer note {without}తెరవకుండానే route చేయగలదు."
+      }
+    },
+    {
+      "id": "reply",
+      "role": "teach",
+      "part": "web",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "app",
+            "kind": "datacenter",
+            "label": "AI App"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "Calendar MCP"
+          }
+        ],
+        "messages": [
+          {
+            "at": "the",
+            "from": "app",
+            "to": "srv",
+            "label": "POST tools/call"
+          },
+          {
+            "at": "ways",
+            "from": "srv",
+            "to": "srv",
+            "label": "JSON or stream?"
+          },
+          {
+            "at": "one",
+            "from": "srv",
+            "to": "app",
+            "label": "JSON reply",
+            "kind": "reply"
+          },
+          {
+            "at": "slow",
+            "from": "app",
+            "to": "srv",
+            "label": "POST tools/call"
+          },
+          {
+            "at": "opens",
+            "from": "srv",
+            "to": "app",
+            "label": "stream opens",
+            "kind": "async"
+          },
+          {
+            "at": "progress",
+            "from": "srv",
+            "to": "app",
+            "label": "progress",
+            "kind": "async"
+          },
+          {
+            "at": "then",
+            "from": "srv",
+            "to": "app",
+            "label": "answer",
+            "kind": "reply"
+          },
+          {
+            "at": "that",
+            "from": "srv",
+            "to": "app",
+            "label": "SSE",
+            "kind": "async"
+          },
+          {
+            "at": "sent",
+            "from": "srv",
+            "to": "srv",
+            "label": "stream closes"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{the}The server answers in one of two {ways}ways. A short answer is {one}one JSON reply. {slow}A long job {opens}opens a stream that stays open: {progress}progress first, {then}then the answer. {that}That stream is SSE, {sent}server-sent events.",
+        "te": "{the}Server రెండు {ways}రకాలుగా answer ఇవ్వగలదు. చిన్న answer అయితే {one}ఒకే JSON reply. {slow}పెద్ద పని అయితే {opens}ఒక stream తెరుస్తుంది: {progress}ముందు progress, {then}తర్వాత answer. {that}ఆ stream పేరు SSE, {sent}server-sent events."
+      }
+    },
+    {
+      "id": "name",
+      "role": "teach",
+      "part": "web",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "local",
+            "app"
+          ],
+          [
+            "net"
+          ],
+          [
+            "remote"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "local",
+            "kind": "mcp",
+            "label": "Calendar MCP",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "AI App"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "remote",
+            "kind": "mcp",
+            "label": "Calendar MCP",
+            "sub": "on the web"
+          }
+        ],
+        "edges": [
+          {
+            "from": "local",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "remote",
+            "medium": "fiber"
+          }
+        ],
+        "groups": [
+          {
+            "id": "laptop",
+            "label": "Your Laptop",
+            "members": [
+              "local",
+              "app"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "both",
+            "do": "show",
+            "ids": [
+              "local",
+              "app",
+              "laptop",
+              "local>app"
+            ]
+          },
+          {
+            "at": "stdio",
+            "do": "send",
+            "path": [
+              "app",
+              "local"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "stdio",
+            "do": "badge",
+            "id": "local",
+            "text": "stdio",
+            "color": "cyan"
+          },
+          {
+            "at": "streamable",
+            "do": "show",
+            "ids": [
+              "net",
+              "remote",
+              "app>net",
+              "net>remote"
+            ]
+          },
+          {
+            "at": "streamable",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "remote"
+            ],
+            "label": "POST /mcp",
+            "color": "amber",
+            "lock": true,
+            "wait": false
+          },
+          {
+            "at": "inside",
+            "do": "badge",
+            "id": "remote",
+            "text": "HTTP",
+            "color": "cyan"
+          },
+          {
+            "at": "inside",
+            "do": "note",
+            "text": "Same note inside",
+            "color": "green"
+          },
+          {
+            "at": "is",
+            "do": "pulse",
+            "ids": [
+              "local",
+              "remote"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{both}Both ways are called transports. {stdio}Stdio on your laptop, {streamable}Streamable HTTP on the web. [excited] {inside}And the note inside {is}is exactly the same in both.",
+        "te": "{both}ఈ రెండు పద్ధతులనీ transports అంటారు. {stdio}Laptop లో stdio, {streamable}web లో Streamable HTTP. [excited] {inside}లోపలి note {is}అచ్చం అదే."
+      }
+    },
+    {
+      "id": "slower",
+      "role": "teach",
+      "part": "time",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "remote",
+            "gcal"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "datacenter",
+            "label": "AI App",
+            "sub": "ChatGPT"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.000 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "remote",
+            "kind": "mcp",
+            "label": "Calendar MCP",
+            "sub": "on the web"
+          },
+          {
+            "id": "gcal",
+            "kind": "cloud",
+            "label": "Your Calendar",
+            "sub": "Google"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "remote",
+            "medium": "fiber"
+          },
+          {
+            "from": "remote",
+            "to": "gcal",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "net",
+              "remote",
+              "app>net",
+              "net>remote"
+            ]
+          },
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "net"
+            ]
+          },
+          {
+            "at": "start",
+            "do": "show",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "start",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0,
+            "decimals": 3,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "each",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "remote"
+            ],
+            "label": "POST",
+            "color": "amber",
+            "lock": true
+          },
+          {
+            "at": "and",
+            "do": "send",
+            "path": [
+              "remote",
+              "net",
+              "app"
+            ],
+            "color": "green",
+            "lock": true,
+            "wait": false
+          },
+          {
+            "at": "in",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0.04,
+            "decimals": 3,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2,
+            "color": "amber"
+          },
+          {
+            "at": "in",
+            "do": "note",
+            "text": "Nearby: tens of ms",
+            "color": "slate"
+          },
+          {
+            "at": "far",
+            "do": "count",
+            "id": "watch",
+            "from": 0.04,
+            "to": 0.1,
+            "decimals": 3,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2,
+            "color": "amber"
+          },
+          {
+            "at": "far",
+            "do": "note",
+            "text": "Across the world: about 0.1 s",
+            "color": "slate"
+          },
+          {
+            "at": "first",
+            "do": "badge",
+            "id": "net",
+            "text": "setup",
+            "color": "amber"
+          },
+          {
+            "at": "pays",
+            "do": "note",
+            "text": "First request: TCP, TLS setup",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So is the web way slow? {start}Start the clock. {each}Each POST goes {and}there and back. {in}Nearby, tens of milliseconds. {far}Across the world, a tenth of a second. {first}The first one {pays}also pays for setup: TCP and TLS.",
+        "te": "[curious] {so}Web పద్ధతి slow నా? {start}Clock start. {each}ప్రతి POST {and}వెళ్ళి వెనక్కి వస్తుంది. {in}దగ్గరైతే పదుల milliseconds. {far}ప్రపంచం అవతల అయితే second లో పదో వంతు. {first}మొదటి request కి {pays}setup trips కూడా, TCP, TLS."
+      }
+    },
+    {
+      "id": "compare",
+      "role": "teach",
+      "part": "time",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "pipe",
+            "web",
+            "model"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "pipe",
+            "kind": "stopwatch",
+            "label": "Pipe",
+            "sub": "0.0 ms",
+            "color": "green"
+          },
+          {
+            "id": "web",
+            "kind": "stopwatch",
+            "label": "Web",
+            "sub": "0.000 s",
+            "color": "amber"
+          },
+          {
+            "id": "model",
+            "kind": "stopwatch",
+            "label": "Model",
+            "sub": "0.00 s",
+            "color": "violet"
+          }
+        ],
+        "edges": [],
+        "steps": [
+          {
+            "at": "side",
+            "do": "show",
+            "ids": [
+              "pipe",
+              "web"
+            ]
+          },
+          {
+            "at": "pipe",
+            "do": "pulse",
+            "ids": [
+              "pipe"
+            ]
+          },
+          {
+            "at": "under",
+            "do": "count",
+            "id": "pipe",
+            "from": 0,
+            "to": 0.2,
+            "decimals": 1,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 2,
+            "color": "green"
+          },
+          {
+            "at": "web",
+            "do": "pulse",
+            "ids": [
+              "web"
+            ]
+          },
+          {
+            "at": "about",
+            "do": "count",
+            "id": "web",
+            "from": 0,
+            "to": 0.1,
+            "decimals": 3,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2,
+            "color": "amber"
+          },
+          {
+            "at": "both",
+            "do": "show",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "next",
+            "do": "count",
+            "id": "model",
+            "from": 0,
+            "to": 1.7,
+            "decimals": 2,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2,
+            "color": "violet"
+          },
+          {
+            "at": "model",
+            "do": "note",
+            "text": "The model takes the time",
+            "color": "violet"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{side}Side by side: {pipe}the pipe, {under}under a millisecond. {web}The web, {about}a tenth of a second. [thoughtful] {both}Both are tiny {next}next to the {model}model's thinking time.",
+        "te": "{side}పక్కపక్కనే: {pipe}pipe, {under}millisecond లోపే. {web}Web, {about}second లో పదో వంతు. [thoughtful] {both}రెండూ చిన్నవే, {next}model {model}ఆలోచించే time తో పోలిస్తే."
+      }
+    },
+    {
+      "id": "answer",
+      "role": "teach",
+      "part": "time",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "remote",
+            "gcal"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "datacenter",
+            "label": "AI App",
+            "sub": "ChatGPT"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.000 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "remote",
+            "kind": "mcp",
+            "label": "Calendar MCP",
+            "sub": "on the web"
+          },
+          {
+            "id": "gcal",
+            "kind": "cloud",
+            "label": "Your Calendar",
+            "sub": "Google"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "remote",
+            "medium": "fiber"
+          },
+          {
+            "from": "remote",
+            "to": "gcal",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "net",
+              "remote",
+              "app>net",
+              "net>remote"
+            ]
+          },
+          {
+            "at": "either",
+            "do": "pulse",
+            "ids": [
+              "remote"
+            ]
+          },
+          {
+            "at": "the",
+            "do": "show",
+            "ids": [
+              "gcal",
+              "remote>gcal"
+            ]
+          },
+          {
+            "at": "asks",
+            "do": "send",
+            "path": [
+              "remote",
+              "gcal"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "and",
+            "do": "send",
+            "path": [
+              "gcal",
+              "remote"
+            ],
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "one",
+            "do": "send",
+            "path": [
+              "remote",
+              "net",
+              "app"
+            ],
+            "label": "result",
+            "color": "green",
+            "lock": true,
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "your",
+            "do": "highlight",
+            "ids": [
+              "app"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "dentist",
+            "do": "note",
+            "text": "Friday: dentist at 10",
+            "color": "green"
+          },
+          {
+            "at": "free",
+            "do": "badge",
+            "id": "app",
+            "text": "rest free",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{either}Either way, {the}the server {asks}asks Google for Friday {and}and sends back {one}one reply note. {your}Your AI says: [pause] {dentist}dentist at ten, {free}and you're free after that.",
+        "te": "{either}ఏ పద్ధతైనా, {the}server {asks}Google ని Friday గురించి అడిగి, {and}తిరిగి {one}ఒక reply note పంపుతుంది. {your}మీ AI చెబుతుంది: [pause] {dentist}పది గంటలకి dentist, {free}తర్వాత free."
+      }
+    },
+    {
+      "id": "why",
+      "role": "why",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "local",
+            "app"
+          ],
+          [
+            "net"
+          ],
+          [
+            "remote"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "local",
+            "kind": "mcp",
+            "label": "Calendar MCP",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "AI App"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "remote",
+            "kind": "mcp",
+            "label": "Calendar MCP",
+            "sub": "on the web"
+          }
+        ],
+        "edges": [
+          {
+            "from": "local",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "remote",
+            "medium": "fiber"
+          }
+        ],
+        "groups": [
+          {
+            "id": "laptop",
+            "label": "Your Laptop",
+            "members": [
+              "local",
+              "app"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "your",
+            "do": "highlight",
+            "ids": [
+              "local",
+              "local>app"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "and",
+            "do": "highlight",
+            "ids": [
+              "app>net",
+              "net>remote"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "world",
+            "do": "pulse",
+            "ids": [
+              "remote"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So how did one note reach {your}your laptop {and}and across the {world}world?",
+        "te": "[curious] {so}ఒక్క note {your}మీ laptop కీ, {and}ప్రపంచం అవతలికీ {world}ఎలా చేరింది?"
+      }
+    },
+    {
+      "id": "recap",
+      "role": "recap",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "local",
+            "app"
+          ],
+          [
+            "net"
+          ],
+          [
+            "remote"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "local",
+            "kind": "mcp",
+            "label": "Calendar MCP",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "AI App"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "remote",
+            "kind": "mcp",
+            "label": "Calendar MCP",
+            "sub": "on the web"
+          }
+        ],
+        "edges": [
+          {
+            "from": "local",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "remote",
+            "medium": "fiber"
+          }
+        ],
+        "groups": [
+          {
+            "id": "laptop",
+            "label": "Your Laptop",
+            "members": [
+              "local",
+              "app"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "same",
+            "do": "clear"
+          },
+          {
+            "at": "same",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "same",
+            "do": "note",
+            "text": "Same note, every time"
+          },
+          {
+            "at": "pipe",
+            "do": "send",
+            "path": [
+              "app",
+              "local"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "line",
+            "do": "note",
+            "text": "Laptop: a pipe, one line"
+          },
+          {
+            "at": "post",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "remote"
+            ],
+            "label": "POST /mcp",
+            "color": "amber",
+            "lock": true,
+            "wait": false
+          },
+          {
+            "at": "post",
+            "do": "note",
+            "text": "Web: one POST per note"
+          },
+          {
+            "at": "transport",
+            "do": "highlight",
+            "ids": [
+              "local>app",
+              "app>net",
+              "net>remote"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "transport",
+            "do": "note",
+            "text": "Transport changes, note stays",
+            "color": "green"
+          },
+          {
+            "at": "note",
+            "do": "pulse",
+            "ids": [
+              "local",
+              "remote"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "[calm] {same}The note itself never changed. On your laptop, {pipe}it ran down a pipe, {line}one line of text. On the web, {post}it rode its own HTTP POST. {transport}The transport changes; {note}the note stays the same.",
+        "te": "[calm] {same}Note ఎప్పుడూ మారలేదు. Laptop లో {pipe}pipe లో వెళ్ళింది, {line}ఒక line గా. Web లో {post}తన సొంత HTTP POST లో. {transport}Transport మారుతుంది, {note}note అలాగే ఉంటుంది."
+      }
+    },
+    {
+      "id": "next",
+      "role": "next",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app"
+          ],
+          [
+            "net"
+          ],
+          [
+            "remote"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "AI App"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "remote",
+            "kind": "mcp",
+            "label": "Calendar MCP"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "remote",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "pipes",
+            "do": "show",
+            "ids": [
+              "app",
+              "net",
+              "remote"
+            ]
+          },
+          {
+            "at": "wires",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "remote"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "letters",
+            "do": "highlight",
+            "ids": [
+              "app>net",
+              "net>remote"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "so",
+            "do": "dim",
+            "ids": [
+              "app",
+              "net",
+              "remote",
+              "app>net",
+              "net>remote"
+            ]
+          },
+          {
+            "at": "so",
+            "do": "note",
+            "text": "What does the note become?",
+            "color": "slate"
+          },
+          {
+            "at": "become",
+            "do": "pulse",
+            "ids": [
+              "remote"
+            ]
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[thoughtful] {pipes}Pipes and {wires}wires don't carry {letters}letters. [pause] {so}So what does your note {become}become? [long pause]",
+        "te": "[thoughtful] {pipes}Pipes, {wires}wires ఎప్పుడూ {letters}letters ని మోయవు. [pause] {so}మీ note {become}ఏమవుతుంది? [long pause]"
+      }
+    },
+    {
+      "id": "outro",
+      "role": "outro",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app"
+          ],
+          [
+            "net"
+          ],
+          [
+            "remote"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "AI App",
+            "hidden": true
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet",
+            "hidden": true
+          },
+          {
+            "id": "remote",
+            "kind": "mcp",
+            "label": "Calendar MCP",
+            "hidden": true
+          }
+        ],
+        "edges": [],
+        "steps": [
+          {
+            "at": "next",
+            "do": "clear"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: a message as bytes. [warmly] Subscribe to Akhil Reddy Danda so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: bytes గా ఒక message. [warmly] Miss అవ్వకుండా Akhil Reddy Danda channel subscribe చేయండి."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Can one note reach your laptop and across the world? | How an MCP message travels",
+      "description": "Can one tiny note reach your laptop and a server across the world? Ask Claude or ChatGPT whether you are free on Friday and follow the note it sends to a calendar server. On your laptop it runs down a pipe, one line at a time: the stdio transport. On the web it rides its own HTTP POST to one MCP endpoint, answered with one JSON reply or an SSE stream: Streamable HTTP. See where each spends its milliseconds, and why the note inside never changes.\n\nOne concept per video, explained with an animated diagram. Next: a message as bytes.",
+      "tags": [
+        "MCP",
+        "Model Context Protocol",
+        "MCP transports",
+        "MCP stdio",
+        "Streamable HTTP",
+        "MCP server",
+        "JSON-RPC",
+        "HTTP POST",
+        "Server-Sent Events",
+        "SSE",
+        "AI agents",
+        "Claude",
+        "ChatGPT",
+        "system design",
+        "Akhilreddydanda"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#systemdesign"
+      ]
+    },
+    "te": {
+      "title": "ఒక్క note మీ laptop కీ, ప్రపంచం అవతలికీ చేరగలదా? | MCP message ఎలా ప్రయాణిస్తుంది",
+      "description": "ఒక్క చిన్న note, మీ laptop కీ, ప్రపంచం అవతలి server కీ చేరగలదా? Claude నో ChatGPT నో Friday మీరు free నా అని అడిగి, అది calendar server కి పంపే note ని follow చేద్దాం. మీ laptop లో అది ఒక pipe లో, ఒక్కో line గా వెళ్తుంది: stdio transport. Web లో అది తన సొంత HTTP POST లో ఒక MCP endpoint కి వెళ్తుంది, answer ఒకే JSON reply గా గానీ SSE stream గా గానీ వస్తుంది: Streamable HTTP. ఏది ఎన్ని milliseconds తీసుకుంటుందో, లోపలి note ఎందుకు మారదో చూడండి.\n\nఒక్కో video లో ఒక concept, animated diagram తో. తర్వాత: bytes గా ఒక message.",
+      "tags": [
+        "MCP",
+        "Model Context Protocol",
+        "MCP transports",
+        "MCP stdio",
+        "Streamable HTTP",
+        "MCP in Telugu",
+        "MCP Telugu",
+        "MCP server",
+        "JSON-RPC",
+        "HTTP POST",
+        "SSE",
+        "AI agents",
+        "system design Telugu",
+        "Akhilreddydanda"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#telugu"
+      ]
+    }
+  }
+}

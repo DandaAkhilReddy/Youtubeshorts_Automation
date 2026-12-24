@@ -1,0 +1,288 @@
+{
+  "schemaVersion": 1,
+  "topicId": "mcp-initialize-handshake",
+  "title": "MCP Dropped the Handshake",
+  "kicker": "MCP",
+  "hook": "3 messages before 1 tool call.",
+  "scenes": [
+    {
+      "id": "before",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "client",
+            "kind": "client",
+            "label": "MCP Client"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "messages": [
+          {
+            "at": "init",
+            "from": "client",
+            "to": "server",
+            "label": "initialize"
+          },
+          {
+            "at": "reply",
+            "from": "server",
+            "to": "client",
+            "label": "version + caps",
+            "kind": "reply"
+          },
+          {
+            "at": "ready",
+            "from": "client",
+            "to": "server",
+            "label": "initialized",
+            "kind": "async"
+          },
+          {
+            "at": "call",
+            "from": "client",
+            "to": "server",
+            "label": "tools/call"
+          }
+        ]
+      },
+      "narration": {
+        "en": "An old MCP client {init}opens with initialize: its protocol version and capabilities. {reply}The server answers with its own. The client {ready}confirms with initialized, and only {call}then can it call a tool."
+      }
+    },
+    {
+      "id": "now",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "client",
+            "kind": "client",
+            "label": "MCP Client"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "messages": [
+          {
+            "at": "call",
+            "from": "client",
+            "to": "server",
+            "label": "tools/call + _meta"
+          },
+          {
+            "at": "check",
+            "from": "server",
+            "to": "server",
+            "label": "check _meta"
+          },
+          {
+            "at": "result",
+            "from": "server",
+            "to": "client",
+            "label": "result",
+            "kind": "reply"
+          }
+        ]
+      },
+      "narration": {
+        "en": "The July twenty twenty-six spec drops all three. {call}Each request carries a meta field, and the server {check}checks the version and client capabilities in it, then {result}answers, so servers can be stateless."
+      }
+    },
+    {
+      "id": "discover",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "client",
+            "kind": "client",
+            "label": "MCP Client"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "messages": [
+          {
+            "at": "discover",
+            "from": "client",
+            "to": "server",
+            "label": "server/discover"
+          },
+          {
+            "at": "caps",
+            "from": "server",
+            "to": "client",
+            "label": "versions + caps",
+            "kind": "reply"
+          },
+          {
+            "at": "pick",
+            "from": "client",
+            "to": "server",
+            "label": "tools/call + _meta"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Want to see what a server supports? {discover}Server discover lists its versions and {caps}capabilities, so the client {pick}picks a version. That call is optional."
+      }
+    },
+    {
+      "id": "mix",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "old",
+            "new"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "old",
+            "kind": "client",
+            "label": "Old Client",
+            "sub": "2025-11-25"
+          },
+          {
+            "id": "new",
+            "kind": "client",
+            "label": "New Client",
+            "sub": "2026-07-28"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "new only"
+          }
+        ],
+        "edges": [
+          {
+            "from": "old",
+            "to": "server"
+          },
+          {
+            "from": "new",
+            "to": "server"
+          }
+        ],
+        "steps": [
+          {
+            "at": "new",
+            "do": "send",
+            "path": [
+              "new",
+              "server"
+            ],
+            "label": "tools/call",
+            "outcome": "ok"
+          },
+          {
+            "at": "old",
+            "do": "highlight",
+            "ids": [
+              "old"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "sdk",
+            "do": "badge",
+            "id": "old",
+            "text": "SDK v1"
+          },
+          {
+            "at": "init",
+            "do": "send",
+            "path": [
+              "old",
+              "server"
+            ],
+            "label": "initialize"
+          },
+          {
+            "at": "rejects",
+            "do": "send",
+            "path": [
+              "server",
+              "old"
+            ],
+            "label": "error",
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
+            "at": "rejects",
+            "do": "highlight",
+            "ids": [
+              "old>server"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "both",
+            "do": "clear"
+          },
+          {
+            "at": "both",
+            "do": "set",
+            "id": "server",
+            "sub": "old + new",
+            "color": "green"
+          },
+          {
+            "at": "every",
+            "do": "send",
+            "path": [
+              "old",
+              "server"
+            ],
+            "label": "initialize",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "The catch: a {new}new client works, but an {old}old one, like a {sdk}TypeScript SDK version one client, still {init}sends initialize, which a new-only server {rejects}rejects. Old and new only work together when one side {both}speaks both, so let your server {every}answer both."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "MCP dropped initialize. Old clients still send it | MCP Handshake",
+      "description": "Up to the 2025-11-25 spec, an MCP client opens with initialize, the server answers with its version and capabilities, and the client sends initialized before it may call a tool. The 2026-07-28 spec drops that handshake: every request carries its protocol version and client capabilities in _meta, so servers can be stateless, and server/discover is there for a client that wants to ask first. Old and new only work together when one side speaks both, and a client on the v1 TypeScript SDK still speaks only the handshake.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "mcp",
+        "model context protocol",
+        "mcp initialize",
+        "mcp handshake",
+        "mcp 2026-07-28",
+        "server/discover",
+        "stateless mcp",
+        "mcp client",
+        "mcp server",
+        "ai agents"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#aiagents"
+      ]
+    }
+  }
+}

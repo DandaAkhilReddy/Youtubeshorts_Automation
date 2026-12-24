@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "topicId": "token-exchange",
+  "title": "Service Tokens",
+  "kicker": "Security",
+  "scenes": [
+    {
+      "id": "ping",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {"id": "svc", "kind": "service", "label": "Service"},
+          {"id": "auth", "kind": "lock", "label": "Auth", "color": "amber"}
+        ],
+        "messages": [{"at": "token", "from": "svc", "to": "auth", "label": "token, please"}]
+      },
+      "narration": {
+        "en": "Services do not log in the way people do. There is no login page and nobody to type a password. Before one service may call another, it asks the auth server for a short lived {token}token."
+      }
+    },
+    {
+      "id": "issue",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {"id": "orch", "kind": "agent", "label": "Orchestrator"},
+          {"id": "auth", "kind": "lock", "label": "Auth Service", "color": "amber"},
+          {"id": "limit", "kind": "cache", "label": "Rate Limiter", "color": "green"},
+          {"id": "bus", "kind": "queue", "label": "Notification"}
+        ],
+        "messages": [
+          {"at": "ask", "from": "orch", "to": "auth", "label": "POST /oauth/token v2"},
+          {"at": "check", "from": "auth", "to": "auth", "label": "verify client secret"},
+          {"at": "quota", "from": "auth", "to": "limit", "label": "INCR quota:client:42"},
+          {"at": "allow", "from": "limit", "to": "auth", "label": "allowed: 58 requests", "kind": "reply"},
+          {"at": "audit", "from": "auth", "to": "bus", "label": "publish audit event", "kind": "fail"},
+          {"at": "flush", "from": "bus", "to": "bus", "label": "flush buffer to disk", "kind": "fail"},
+          {"at": "page", "from": "bus", "to": "orch", "label": "event: bus degraded!", "kind": "async"},
+          {"at": "sign", "from": "auth", "to": "auth", "label": "sign JWT, exp 3600s", "kind": "reply"},
+          {"at": "give", "from": "auth", "to": "orch", "label": "200 access_token JWT", "kind": "reply"}
+        ]
+      },
+      "narration": {
+        "en": "The orchestrator {ask}posts its client id and secret. Auth {check}verifies the secret, then asks the rate limiter to {quota}count the request. The limiter {allow}allows it. Auth tries to {audit}publish an audit event, but the bus is down and cannot even {flush}flush its buffer. It {page}pages the orchestrator without waiting for an answer. Auth still {sign}signs a token and {give}returns it."
+      }
+    },
+    {
+      "id": "commit",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {"id": "a", "kind": "database", "label": "Replica A"},
+          {"id": "auth", "kind": "lock", "label": "Auth Service", "color": "amber"},
+          {"id": "b", "kind": "database", "label": "Replica B"}
+        ],
+        "messages": [
+          {"at": "prepare", "from": "auth", "to": "a", "label": "PREPARE revoke 81"},
+          {"at": "prepare", "from": "auth", "to": "b", "label": "PREPARE revoke 81"},
+          {"at": "votes", "from": "a", "to": "auth", "label": "YES", "kind": "reply"},
+          {"at": "votes", "from": "b", "to": "auth", "label": "YES", "kind": "reply"},
+          {"at": "decide", "from": "auth", "to": "auth", "label": "fsync COMMIT to disk"}
+        ]
+      },
+      "narration": {
+        "en": "Revoking a token has to reach every replica. Auth sends {prepare}prepare to both at once, waits for both {votes}votes, and only then {decide}writes commit to its own log. If either replica had said no, nothing would change anywhere. That is why a revoked token stops working everywhere at the same moment."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "How services get access tokens, in 59 seconds",
+      "description": "The client credentials flow as a sequence diagram: who asks whom, what fails, and how a revocation is committed on every replica.",
+      "tags": ["oauth", "client credentials", "jwt", "system design", "two phase commit"],
+      "hashtags": ["#systemdesign", "#oauth", "#backend"]
+    }
+  }
+}

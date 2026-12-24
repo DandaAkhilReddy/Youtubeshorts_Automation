@@ -1,0 +1,2627 @@
+{
+  "schemaVersion": 2,
+  "format": "short3",
+  "topicId": "mcp-message-hardware",
+  "title": "A Message as Bytes",
+  "kicker": "MCP",
+  "hook": "Cross wires with no letters?",
+  "parts": [
+    {
+      "id": "bytes",
+      "title": "Letters into numbers"
+    },
+    {
+      "id": "pipe",
+      "title": "A copy in memory"
+    },
+    {
+      "id": "lock",
+      "title": "Locked and cut up"
+    },
+    {
+      "id": "trip",
+      "title": "Radio, then light"
+    }
+  ],
+  "terms": [
+    "bits",
+    "byte",
+    "UTF-8",
+    "RAM",
+    "AES",
+    "packet",
+    "Wi-Fi",
+    "fiber"
+  ],
+  "scenes": [
+    {
+      "id": "hook",
+      "role": "hook",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop",
+            "router"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop"
+          },
+          {
+            "id": "router",
+            "kind": "router",
+            "label": "Wi-Fi Router"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Calendar"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "router",
+            "medium": "radio"
+          },
+          {
+            "from": "router",
+            "to": "server",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "laptop",
+            "text": "Friday?",
+            "color": "amber"
+          },
+          {
+            "at": "can",
+            "do": "pulse",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "calendar",
+            "do": "highlight",
+            "ids": [
+              "laptop"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "cross",
+            "do": "send",
+            "path": [
+              "laptop",
+              "router",
+              "server"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "letters",
+            "do": "badge",
+            "id": "router",
+            "text": "0101",
+            "color": "blue"
+          },
+          {
+            "at": "day",
+            "do": "pulse",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "want",
+            "do": "badge",
+            "id": "server",
+            "text": "?",
+            "color": "slate"
+          },
+          {
+            "at": "want",
+            "do": "pulse",
+            "ids": [
+              "server"
+            ]
+          },
+          {
+            "at": "heres",
+            "do": "clear"
+          },
+          {
+            "at": "heres",
+            "do": "dim",
+            "ids": [
+              "router",
+              "server",
+              "laptop>router",
+              "router>server"
+            ]
+          },
+          {
+            "at": "heres",
+            "do": "highlight",
+            "ids": [
+              "laptop"
+            ],
+            "color": "blue"
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[curious] {can}Can your {calendar}calendar question {cross}cross wires that carry {letters}no letters at all? {day}Day two of learning AI, from zero to hero. {want}Want to know how? {heres}Here's how.",
+        "te": "[curious] {can}మీ {calendar}calendar question, {letters}ఒక్క అక్షరం కూడా మోయని wires ని {cross}దాటగలదా? {day}Day two, AI ని zero to hero నేర్చుకుందాం. {want}ఎలాగో తెలుసుకోవాలా? {heres}ఇదిగో ఇలా."
+      }
+    },
+    {
+      "id": "ask",
+      "role": "teach",
+      "part": "bytes",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "laptop"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop",
+            "sub": "Claude app"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "Calendar",
+            "sub": "MCP server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "laptop",
+            "both": true
+          },
+          {
+            "from": "laptop",
+            "to": "server",
+            "dashed": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "say",
+            "do": "show",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "claude",
+            "do": "show",
+            "ids": [
+              "laptop",
+              "you>laptop"
+            ]
+          },
+          {
+            "at": "what",
+            "do": "send",
+            "path": [
+              "you",
+              "laptop"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "friday",
+            "do": "badge",
+            "id": "laptop",
+            "text": "Friday?",
+            "color": "amber"
+          },
+          {
+            "at": "the",
+            "do": "pulse",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "one",
+            "do": "note",
+            "text": "One small JSON note",
+            "color": "slate"
+          },
+          {
+            "at": "list",
+            "do": "badge",
+            "id": "laptop",
+            "text": "list_events",
+            "color": "amber"
+          },
+          {
+            "at": "to",
+            "do": "show",
+            "ids": [
+              "server",
+              "laptop>server"
+            ]
+          },
+          {
+            "at": "to",
+            "do": "pulse",
+            "ids": [
+              "server"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{say}Say you ask {claude}Claude on your laptop: {what}what's on my calendar this {friday}Friday? {the}The app writes {one}one small JSON note, {list}list events, {to}to a Google Calendar server.",
+        "te": "{say}Laptop లో {claude}Claude ని అడిగారు: {what}Friday నా calendar లో {friday}ఏముంది? {the}App {to}Google Calendar server కి {one}ఒక చిన్న JSON note రాస్తుంది: {list}list events."
+      }
+    },
+    {
+      "id": "numbers",
+      "role": "teach",
+      "part": "bytes",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "laptop"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop",
+            "sub": "Claude app"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "Calendar",
+            "sub": "MCP server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "laptop",
+            "both": true
+          },
+          {
+            "from": "laptop",
+            "to": "server",
+            "dashed": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "laptop",
+            "text": "Friday?",
+            "color": "amber"
+          },
+          {
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "laptop",
+            "do": "set",
+            "id": "laptop",
+            "kind": "cpu",
+            "label": "Laptop Chip",
+            "sub": "inside"
+          },
+          {
+            "at": "no",
+            "do": "note",
+            "text": "No letters inside",
+            "color": "red"
+          },
+          {
+            "at": "only",
+            "do": "highlight",
+            "ids": [
+              "laptop"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "kept",
+            "do": "badge",
+            "id": "laptop",
+            "text": "0 1",
+            "color": "blue"
+          },
+          {
+            "at": "bits",
+            "do": "badge",
+            "id": "laptop",
+            "text": "bits",
+            "color": "blue"
+          },
+          {
+            "at": "bits",
+            "do": "note",
+            "text": "Only ones and zeros",
+            "color": "blue"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[serious] {but}But inside, your {laptop}laptop stores {no}no letters at all. {only}Only numbers, {kept}kept as ones and zeros: {bits}bits.",
+        "te": "[serious] {but}లోపల, మీ {laptop}laptop {no}అక్షరాలు దాచుకోదు. {only}Numbers మాత్రమే, {kept}ones and zeros గా: {bits}bits."
+      }
+    },
+    {
+      "id": "utf8",
+      "role": "teach",
+      "part": "bytes",
+      "visual": {
+        "type": "code",
+        "title": "Friday in UTF-8",
+        "lines": [
+          "F    70    01000110",
+          "r   114    01110010",
+          "i   105    01101001",
+          "d   100    01100100",
+          "a    97    01100001",
+          "y   121    01111001"
+        ],
+        "steps": [
+          {
+            "at": "every",
+            "do": "show",
+            "lines": [
+              1
+            ]
+          },
+          {
+            "at": "has",
+            "do": "mark",
+            "lines": [
+              1
+            ]
+          },
+          {
+            "at": "in",
+            "do": "note",
+            "text": "One shared code",
+            "color": "slate"
+          },
+          {
+            "at": "capital",
+            "do": "mark",
+            "lines": [
+              1
+            ]
+          },
+          {
+            "at": "byte",
+            "do": "mark",
+            "lines": [
+              1
+            ]
+          },
+          {
+            "at": "seventy",
+            "do": "note",
+            "text": "F = 70",
+            "color": "blue"
+          },
+          {
+            "at": "eight",
+            "do": "note",
+            "text": "8 bits = 1 byte",
+            "color": "blue"
+          },
+          {
+            "at": "that",
+            "do": "show",
+            "lines": [
+              2,
+              3,
+              4,
+              5,
+              6
+            ]
+          },
+          {
+            "at": "utf",
+            "do": "mark",
+            "lines": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ]
+          },
+          {
+            "at": "mcp",
+            "do": "note",
+            "text": "MCP: every message in UTF-8",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{every}Every letter {has}has a number {in}in one code that computers share. {capital}Capital F is {seventy}seventy: {eight}eight bits, {byte}one byte. {that}That code is {utf}UTF-8, {mcp}and MCP requires it.",
+        "te": "{every}ప్రతి అక్షరానికి {has}ఒక number, {in}అందరూ వాడే ఒకే code లో. {capital}Capital F అంటే {seventy}seventy: {eight}eight bits, {byte}ఒక byte. {that}ఆ code {utf}UTF-8, {mcp}MCP కి అదే కావాలి."
+      }
+    },
+    {
+      "id": "size",
+      "role": "teach",
+      "part": "bytes",
+      "visual": {
+        "type": "code",
+        "title": "bytes per letter",
+        "lines": [
+          "English letter     1 byte",
+          "Telugu character   3 bytes",
+          "",
+          "your whole note  about 300"
+        ],
+        "steps": [
+          {
+            "at": "plain",
+            "do": "show",
+            "lines": [
+              1
+            ]
+          },
+          {
+            "at": "takes",
+            "do": "mark",
+            "lines": [
+              1
+            ]
+          },
+          {
+            "at": "telugu",
+            "do": "show",
+            "lines": [
+              2
+            ]
+          },
+          {
+            "at": "takes3",
+            "do": "mark",
+            "lines": [
+              2
+            ]
+          },
+          {
+            "at": "whole",
+            "do": "show",
+            "lines": [
+              3,
+              4
+            ]
+          },
+          {
+            "at": "about",
+            "do": "mark",
+            "lines": [
+              4
+            ]
+          },
+          {
+            "at": "about",
+            "do": "note",
+            "text": "About 300 bytes",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{plain}An English letter {takes}takes one byte, {telugu}most Telugu characters {takes3}three. {whole}Your whole note: {about}about three hundred bytes.",
+        "te": "{plain}English అక్షరానికి {takes}ఒక byte, {telugu}చాలా తెలుగు characters కి {takes3}మూడు. {whole}మొత్తం note: {about}దాదాపు మూడు వందలు."
+      }
+    },
+    {
+      "id": "pipe",
+      "role": "teach",
+      "part": "pipe",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "server"
+          ],
+          [
+            "ram",
+            "watch"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude App"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Calendar",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "ram",
+            "kind": "cache",
+            "label": "RAM",
+            "sub": "memory"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.000 ms"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "ram"
+          },
+          {
+            "from": "ram",
+            "to": "server"
+          }
+        ],
+        "steps": [
+          {
+            "at": "if",
+            "do": "show",
+            "ids": [
+              "server"
+            ]
+          },
+          {
+            "at": "runs",
+            "do": "pulse",
+            "ids": [
+              "server"
+            ]
+          },
+          {
+            "at": "the",
+            "do": "show",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "the",
+            "do": "badge",
+            "id": "app",
+            "text": "bytes",
+            "color": "blue"
+          },
+          {
+            "at": "down",
+            "do": "show",
+            "ids": [
+              "ram",
+              "app>ram",
+              "ram>server"
+            ]
+          },
+          {
+            "at": "down",
+            "do": "highlight",
+            "ids": [
+              "app>ram",
+              "ram>server"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "first",
+            "do": "send",
+            "path": [
+              "app",
+              "ram"
+            ],
+            "label": "01000110",
+            "color": "amber"
+          },
+          {
+            "at": "ram",
+            "do": "highlight",
+            "ids": [
+              "ram"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "fast",
+            "do": "note",
+            "text": "RAM: fast working memory",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{if}If the server {runs}runs on your laptop, {the}the bytes go {down}down a pipe. {first}They never leave {ram}RAM, {fast}the laptop's fast, short-term working memory.",
+        "te": "{if}Server laptop లోనే {runs}run అయితే, {the}bytes {down}pipe లో వెళ్తాయి. {first}అవి {ram}RAM ని వదలవు, {fast}laptop fast working memory."
+      }
+    },
+    {
+      "id": "copy",
+      "role": "teach",
+      "part": "pipe",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "server"
+          ],
+          [
+            "ram",
+            "watch"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude App"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Calendar",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "ram",
+            "kind": "cache",
+            "label": "RAM",
+            "sub": "memory"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.000 ms"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "ram"
+          },
+          {
+            "from": "ram",
+            "to": "server"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "app",
+            "text": "bytes",
+            "color": "blue"
+          },
+          {
+            "at": "the",
+            "do": "pulse",
+            "ids": [
+              "ram"
+            ]
+          },
+          {
+            "at": "copies",
+            "do": "send",
+            "path": [
+              "app",
+              "ram"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "into",
+            "do": "badge",
+            "id": "ram",
+            "text": "buffer",
+            "color": "amber"
+          },
+          {
+            "at": "then",
+            "do": "pulse",
+            "ids": [
+              "ram"
+            ]
+          },
+          {
+            "at": "out",
+            "do": "send",
+            "path": [
+              "ram",
+              "server"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "it",
+            "do": "highlight",
+            "ids": [
+              "server"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "back",
+            "do": "badge",
+            "id": "server",
+            "text": "Friday?",
+            "color": "amber"
+          },
+          {
+            "at": "same",
+            "do": "stamp",
+            "id": "server",
+            "stamp": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{the}The system {copies}copies them {into}into a small buffer, a waiting spot, {then}then {out}out to the server. {it}The server reads them {back}back as letters: {same}the same note.",
+        "te": "{the}System వాటిని {copies}copy చేసి {into}చిన్న buffer లో పెట్టి, {then}ఆపై {out}server కి ఇస్తుంది. {it}Server {back}అక్షరాలుగా చదువుతుంది: {same}అదే note."
+      }
+    },
+    {
+      "id": "ask2",
+      "role": "subscribe",
+      "part": "pipe",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "server"
+          ],
+          [
+            "ram",
+            "watch"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude App"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Calendar",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "ram",
+            "kind": "cache",
+            "label": "RAM",
+            "sub": "memory"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.000 ms"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "ram"
+          },
+          {
+            "from": "ram",
+            "to": "server"
+          }
+        ],
+        "steps": [
+          {
+            "at": "if",
+            "do": "pulse",
+            "ids": [
+              "ram"
+            ]
+          },
+          {
+            "at": "tap",
+            "do": "pulse",
+            "ids": [
+              "server"
+            ]
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "{if}If this is helping, {tap}tap subscribe.",
+        "te": "{if}ఇది help అవుతుంటే, {tap}subscribe నొక్కండి."
+      }
+    },
+    {
+      "id": "fast",
+      "role": "teach",
+      "part": "pipe",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "server"
+          ],
+          [
+            "ram",
+            "watch"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude App"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Calendar",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "ram",
+            "kind": "cache",
+            "label": "RAM",
+            "sub": "memory"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.000 ms"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "ram"
+          },
+          {
+            "from": "ram",
+            "to": "server"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "ram",
+            "text": "",
+            "color": "amber"
+          },
+          {
+            "at": "start",
+            "do": "show",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "start",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0,
+            "decimals": 3,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 1
+          },
+          {
+            "at": "a",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "copied",
+            "do": "send",
+            "path": [
+              "app",
+              "ram",
+              "server"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "just",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0.005,
+            "decimals": 3,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 1,
+            "color": "amber"
+          },
+          {
+            "at": "millionths",
+            "do": "note",
+            "text": "A few millionths of a second",
+            "color": "green"
+          },
+          {
+            "at": "done",
+            "do": "stamp",
+            "id": "server",
+            "stamp": "ok"
+          },
+          {
+            "at": "done",
+            "do": "pulse",
+            "ids": [
+              "watch"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{start}Start the clock. {a}A copy in memory {copied}takes {just}just {millionths}a few millionths of a second. [excited] {done}Done before you blink!",
+        "te": "{start}Clock start చేయండి. {a}Memory లో copy కి {copied}పట్టేది {just}కేవలం {millionths}కొన్ని microseconds. [excited] {done}రెప్ప వేసేలోపే!"
+      }
+    },
+    {
+      "id": "rehook",
+      "role": "teach",
+      "part": "lock",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop",
+            "server"
+          ],
+          [
+            "pkts"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Calendar",
+            "sub": "on the web"
+          },
+          {
+            "id": "pkts",
+            "kind": "queue",
+            "label": "Packets"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "server",
+            "dashed": true
+          },
+          {
+            "from": "laptop",
+            "to": "pkts"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "laptop",
+            "text": "Friday?",
+            "color": "amber"
+          },
+          {
+            "at": "but",
+            "do": "show",
+            "ids": [
+              "server"
+            ]
+          },
+          {
+            "at": "lives",
+            "do": "pulse",
+            "ids": [
+              "server"
+            ]
+          },
+          {
+            "at": "far",
+            "do": "show",
+            "ids": [
+              "laptop>server"
+            ]
+          },
+          {
+            "at": "far",
+            "do": "badge",
+            "id": "server",
+            "text": "far away",
+            "color": "slate"
+          },
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "get",
+            "do": "send",
+            "path": [
+              "laptop",
+              "server"
+            ],
+            "color": "slate",
+            "outcome": "fail"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {but}But what if the calendar server {lives}lives on the web, {far}in a data center far away? {so}So how do your bytes {get}get there?",
+        "te": "[curious] {but}Calendar server {lives}web లో, {far}దూరంగా ఉంటే? {so}మీ bytes {get}అక్కడికి ఎలా వెళ్తాయి?"
+      }
+    },
+    {
+      "id": "lock",
+      "role": "teach",
+      "part": "lock",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop",
+            "server"
+          ],
+          [
+            "pkts"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Calendar",
+            "sub": "on the web"
+          },
+          {
+            "id": "pkts",
+            "kind": "queue",
+            "label": "Packets"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "server",
+            "dashed": true
+          },
+          {
+            "from": "laptop",
+            "to": "pkts"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "server",
+            "text": "",
+            "color": "slate"
+          },
+          {
+            "at": "first",
+            "do": "pulse",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "https",
+            "do": "stamp",
+            "id": "laptop",
+            "stamp": "locked"
+          },
+          {
+            "at": "the",
+            "do": "badge",
+            "id": "laptop",
+            "text": ""
+          },
+          {
+            "at": "the",
+            "do": "set",
+            "id": "laptop",
+            "kind": "cpu",
+            "label": "Laptop CPU"
+          },
+          {
+            "at": "scrambles",
+            "do": "highlight",
+            "ids": [
+              "laptop"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "aes",
+            "do": "badge",
+            "id": "laptop",
+            "text": "AES",
+            "color": "violet"
+          },
+          {
+            "at": "a",
+            "do": "note",
+            "text": "AES: a standard lock",
+            "color": "slate"
+          },
+          {
+            "at": "built",
+            "do": "badge",
+            "id": "laptop",
+            "text": "built-in",
+            "color": "blue"
+          },
+          {
+            "at": "in",
+            "do": "note",
+            "text": "Under a millionth of a second",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{first}First, {https}HTTPS locks them, so a snoop can't read them. {the}Your laptop's CPU {scrambles}scrambles every byte, usually with {aes}AES, {a}a standard lock. {built}Built-in AES instructions do it {in}in under a millionth of a second.",
+        "te": "{first}ముందు {https}HTTPS వాటిని lock చేస్తుంది. {the}Laptop CPU {scrambles}ప్రతి byte ని గజిబిజి చేస్తుంది, సాధారణంగా {aes}AES తో, {a}standard lock. {built}Built-in AES instructions {in}microsecond లోపే చేస్తాయి."
+      }
+    },
+    {
+      "id": "packets",
+      "role": "teach",
+      "part": "lock",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop",
+            "server"
+          ],
+          [
+            "pkts"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Calendar",
+            "sub": "on the web"
+          },
+          {
+            "id": "pkts",
+            "kind": "queue",
+            "label": "Packets"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "server",
+            "dashed": true
+          },
+          {
+            "from": "laptop",
+            "to": "pkts"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "stamp",
+            "id": "laptop",
+            "stamp": "locked"
+          },
+          {
+            "at": "then",
+            "do": "set",
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop"
+          },
+          {
+            "at": "are",
+            "do": "show",
+            "ids": [
+              "pkts",
+              "laptop>pkts"
+            ]
+          },
+          {
+            "at": "packets",
+            "do": "send",
+            "path": [
+              "laptop",
+              "pkts"
+            ],
+            "color": "amber",
+            "lock": true
+          },
+          {
+            "at": "small",
+            "do": "highlight",
+            "ids": [
+              "pkts"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "each",
+            "do": "note",
+            "text": "Each with an address",
+            "color": "slate"
+          },
+          {
+            "at": "up",
+            "do": "pulse",
+            "ids": [
+              "pkts"
+            ]
+          },
+          {
+            "at": "fifteen",
+            "do": "note",
+            "text": "Up to about 1500 bytes each",
+            "color": "slate"
+          },
+          {
+            "at": "short",
+            "do": "pulse",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "fits",
+            "do": "badge",
+            "id": "pkts",
+            "text": "1 packet",
+            "color": "green"
+          },
+          {
+            "at": "a",
+            "do": "send",
+            "path": [
+              "laptop",
+              "pkts"
+            ],
+            "count": 3,
+            "color": "amber",
+            "lock": true
+          },
+          {
+            "at": "numbered",
+            "do": "badge",
+            "id": "pkts",
+            "text": "1 2 3",
+            "color": "amber"
+          },
+          {
+            "at": "numbered",
+            "do": "note",
+            "text": "Numbered, so order is kept",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{then}Then the locked bytes {are}are cut into {packets}packets: {small}small pieces, {each}each with an address. {up}Each holds about {fifteen}fifteen hundred bytes at most. {short}A short note {fits}fits in one. {a}A long answer needs many, {numbered}numbered so they go back in order.",
+        "te": "{then}తర్వాత locked bytes {are}ముక్కలు అవుతాయి: {packets}packets. {small}చిన్నవి, {each}ప్రతి దానిపై address. {up}ఒక్కో దానిలో దాదాపు {fifteen}పదిహేను వందల bytes వరకే. {short}చిన్న note {fits}ఒక్క packet లో పడుతుంది. {a}పెద్ద answer కి చాలా కావాలి, {numbered}వరుస numbers తో."
+      }
+    },
+    {
+      "id": "wifi",
+      "role": "teach",
+      "part": "trip",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop",
+            "clock"
+          ],
+          [
+            "wifi",
+            "net"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop"
+          },
+          {
+            "id": "wifi",
+            "kind": "router",
+            "label": "Wi-Fi Router"
+          },
+          {
+            "id": "clock",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 ms"
+          },
+          {
+            "id": "net",
+            "kind": "router",
+            "label": "Routers",
+            "sub": "internet"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Calendar",
+            "sub": "on the web"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "wifi",
+            "medium": "radio"
+          },
+          {
+            "from": "wifi",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "server",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "laptop",
+              "clock"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "clock",
+            "from": 0,
+            "to": 0,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 100
+          },
+          {
+            "at": "now",
+            "do": "pulse",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "wifi",
+            "do": "set",
+            "id": "laptop",
+            "kind": "cpu",
+            "label": "Wi-Fi Chip",
+            "sub": "in the laptop"
+          },
+          {
+            "at": "sends",
+            "do": "highlight",
+            "ids": [
+              "laptop"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "as",
+            "do": "clear"
+          },
+          {
+            "at": "as",
+            "do": "set",
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop",
+            "sub": ""
+          },
+          {
+            "at": "its",
+            "do": "show",
+            "ids": [
+              "wifi",
+              "laptop>wifi"
+            ]
+          },
+          {
+            "at": "its",
+            "do": "badge",
+            "id": "laptop",
+            "text": "packet",
+            "color": "amber"
+          },
+          {
+            "at": "ride",
+            "do": "send",
+            "path": [
+              "laptop",
+              "wifi"
+            ],
+            "color": "amber",
+            "lock": true
+          },
+          {
+            "at": "to",
+            "do": "pulse",
+            "ids": [
+              "wifi"
+            ]
+          },
+          {
+            "at": "router",
+            "do": "highlight",
+            "ids": [
+              "wifi"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "bill",
+            "do": "highlight",
+            "ids": [
+              "laptop>wifi"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "wiggle",
+            "do": "pulse",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "billions",
+            "do": "note",
+            "text": "Billions of waves a second",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{now}Now your laptop's {wifi}Wi-Fi chip {sends}sends each packet through the air {as}as radio waves. {its}Its bits {ride}ride the waves {to}to your home {router}router. {bill}Those waves {wiggle}wiggle {billions}billions of times a second.",
+        "te": "{now}ఇప్పుడు laptop {wifi}Wi-Fi chip {sends}ప్రతి packet ని {as}radio waves గా పంపుతుంది. {its}దాని bits {ride}waves మీద {to}ఇంటి {router}router కి వెళ్తాయి. {bill}ఆ waves {billions}second కి వందల కోట్ల సార్లు {wiggle}ఊగుతాయి."
+      }
+    },
+    {
+      "id": "fiber",
+      "role": "teach",
+      "part": "trip",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop",
+            "clock"
+          ],
+          [
+            "wifi",
+            "net"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop"
+          },
+          {
+            "id": "wifi",
+            "kind": "router",
+            "label": "Wi-Fi Router"
+          },
+          {
+            "id": "clock",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 ms"
+          },
+          {
+            "id": "net",
+            "kind": "router",
+            "label": "Routers",
+            "sub": "internet"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Calendar",
+            "sub": "on the web"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "wifi",
+            "medium": "radio"
+          },
+          {
+            "from": "wifi",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "server",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "clock",
+            "from": 0,
+            "to": 0,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 100
+          },
+          {
+            "at": "the",
+            "do": "pulse",
+            "ids": [
+              "wifi"
+            ]
+          },
+          {
+            "at": "passes",
+            "do": "show",
+            "ids": [
+              "net",
+              "wifi>net"
+            ]
+          },
+          {
+            "at": "soon",
+            "do": "badge",
+            "id": "net",
+            "text": "laser",
+            "color": "amber"
+          },
+          {
+            "at": "flashes",
+            "do": "send",
+            "path": [
+              "wifi",
+              "net"
+            ],
+            "color": "amber",
+            "lock": true
+          },
+          {
+            "at": "down",
+            "do": "highlight",
+            "ids": [
+              "wifi>net"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "fiber",
+            "do": "note",
+            "text": "Glass fiber, thin as a hair",
+            "color": "slate"
+          },
+          {
+            "at": "light",
+            "do": "send",
+            "path": [
+              "wifi",
+              "net"
+            ],
+            "color": "amber",
+            "lock": true
+          },
+          {
+            "at": "two",
+            "do": "note",
+            "text": "200 km in 1 ms",
+            "color": "slate"
+          },
+          {
+            "at": "in",
+            "do": "pulse",
+            "ids": [
+              "net"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{the}The router {passes}passes it on. {soon}Soon a laser {flashes}flashes it {down}down glass {fiber}fiber, as pulses of light. {light}In glass, light covers {two}two hundred kilometers {in}in a millisecond.",
+        "te": "{the}Router {passes}ముందుకు పంపుతుంది. {soon}తర్వాత laser {flashes}దాన్ని flash చేస్తుంది, {down}glass {fiber}fiber లో. {light}Glass లో light {two}రెండు వందల kilometers {in}millisecond లో వెళ్తుంది."
+      }
+    },
+    {
+      "id": "arrive",
+      "role": "teach",
+      "part": "trip",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop",
+            "clock"
+          ],
+          [
+            "wifi",
+            "net"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop"
+          },
+          {
+            "id": "wifi",
+            "kind": "router",
+            "label": "Wi-Fi Router"
+          },
+          {
+            "id": "clock",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 ms"
+          },
+          {
+            "id": "net",
+            "kind": "router",
+            "label": "Routers",
+            "sub": "internet"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Calendar",
+            "sub": "on the web"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "wifi",
+            "medium": "radio"
+          },
+          {
+            "from": "wifi",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "server",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "clock",
+            "from": 0,
+            "to": 0,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 100
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "net",
+            "text": "laser",
+            "color": "amber"
+          },
+          {
+            "at": "routers",
+            "do": "clear"
+          },
+          {
+            "at": "routers",
+            "do": "pulse",
+            "ids": [
+              "net"
+            ]
+          },
+          {
+            "at": "read",
+            "do": "badge",
+            "id": "net",
+            "text": "address",
+            "color": "slate"
+          },
+          {
+            "at": "and",
+            "do": "show",
+            "ids": [
+              "server",
+              "net>server"
+            ]
+          },
+          {
+            "at": "and",
+            "do": "send",
+            "path": [
+              "net",
+              "server"
+            ],
+            "color": "amber",
+            "lock": true
+          },
+          {
+            "at": "about",
+            "do": "count",
+            "id": "clock",
+            "from": 0,
+            "to": 30,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 100,
+            "color": "amber"
+          },
+          {
+            "at": "it",
+            "do": "pulse",
+            "ids": [
+              "server"
+            ]
+          },
+          {
+            "at": "the",
+            "do": "highlight",
+            "ids": [
+              "server"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "only",
+            "do": "note",
+            "text": "No letters, only bits",
+            "color": "blue"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{routers}Routers {read}read each packet's address {and}and pass it on. {about}A few tens of milliseconds later, {it}it reaches {the}the calendar server. {only}Not one letter on the way, only bits.",
+        "te": "{routers}Routers {read}ప్రతి packet address చదివి {and}ముందుకు పంపుతాయి. {about}కొన్ని పదుల milliseconds లో, {it}అవి {the}calendar server కి చేరతాయి. {only}దారిలో అక్షరాలు లేవు, bits మాత్రమే."
+      }
+    },
+    {
+      "id": "unpack",
+      "role": "teach",
+      "part": "trip",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop",
+            "clock"
+          ],
+          [
+            "wifi",
+            "net"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop"
+          },
+          {
+            "id": "wifi",
+            "kind": "router",
+            "label": "Wi-Fi Router"
+          },
+          {
+            "id": "clock",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 ms"
+          },
+          {
+            "id": "net",
+            "kind": "router",
+            "label": "Routers",
+            "sub": "internet"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Calendar",
+            "sub": "on the web"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "wifi",
+            "medium": "radio"
+          },
+          {
+            "from": "wifi",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "server",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "clock",
+            "from": 30,
+            "to": 30,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 100
+          },
+          {
+            "at": "its",
+            "do": "set",
+            "id": "server",
+            "kind": "cpu",
+            "label": "Server CPU"
+          },
+          {
+            "at": "puts",
+            "do": "badge",
+            "id": "server",
+            "text": "1 2 3",
+            "color": "amber"
+          },
+          {
+            "at": "in",
+            "do": "pulse",
+            "ids": [
+              "server"
+            ]
+          },
+          {
+            "at": "unlocks",
+            "do": "stamp",
+            "id": "server",
+            "stamp": "unlocked"
+          },
+          {
+            "at": "with",
+            "do": "badge",
+            "id": "server",
+            "text": "AES",
+            "color": "violet"
+          },
+          {
+            "at": "reads",
+            "do": "badge",
+            "id": "server",
+            "text": "UTF-8",
+            "color": "blue"
+          },
+          {
+            "at": "same",
+            "do": "badge",
+            "id": "server",
+            "text": ""
+          },
+          {
+            "at": "same",
+            "do": "set",
+            "id": "server",
+            "kind": "server",
+            "label": "Calendar",
+            "sub": "Friday?"
+          },
+          {
+            "at": "letter",
+            "do": "stamp",
+            "id": "server",
+            "stamp": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{its}Its CPU {puts}puts the packets {in}in order {unlocks}and unlocks them {with}with AES. {reads}It reads the bytes as UTF-8, number by number. {same}Same note, {letter}letter for letter.",
+        "te": "{its}దాని CPU {puts}packets ని {in}వరుసలో పెట్టి, {with}AES తో {unlocks}unlock చేసి, {reads}bytes ని UTF-8 గా చదువుతుంది. {same}అదే note, {letter}ప్రతి అక్షరం."
+      }
+    },
+    {
+      "id": "answer",
+      "role": "teach",
+      "part": "trip",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop",
+            "clock"
+          ],
+          [
+            "wifi",
+            "net"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop"
+          },
+          {
+            "id": "wifi",
+            "kind": "router",
+            "label": "Wi-Fi Router"
+          },
+          {
+            "id": "clock",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 ms"
+          },
+          {
+            "id": "net",
+            "kind": "router",
+            "label": "Routers",
+            "sub": "internet"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Calendar",
+            "sub": "on the web"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "wifi",
+            "medium": "radio"
+          },
+          {
+            "from": "wifi",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "server",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "clock",
+            "from": 30,
+            "to": 30,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 100
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "server",
+            "sub": "Friday?"
+          },
+          {
+            "at": "the",
+            "do": "set",
+            "id": "server",
+            "sub": "dentist at 10"
+          },
+          {
+            "at": "races",
+            "do": "send",
+            "path": [
+              "server",
+              "net",
+              "wifi",
+              "laptop"
+            ],
+            "color": "green",
+            "lock": true
+          },
+          {
+            "at": "same",
+            "do": "count",
+            "id": "clock",
+            "from": 30,
+            "to": 60,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 100,
+            "color": "green"
+          },
+          {
+            "at": "your",
+            "do": "pulse",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "friday",
+            "do": "note",
+            "text": "Friday: dentist at 10",
+            "color": "green"
+          },
+          {
+            "at": "friday",
+            "do": "stamp",
+            "id": "laptop",
+            "stamp": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{the}The calendar's answer {races}races back {same}the same way, as light and then as radio. {your}Your AI tells you: [pause] {friday}Friday, dentist at ten.",
+        "te": "{the}Calendar answer {same}అదే దారిలో {races}దూసుకొస్తుంది. {your}మీ AI చెప్తుంది: [pause] {friday}Friday, ten కి dentist."
+      }
+    },
+    {
+      "id": "why",
+      "role": "why",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop",
+            "router"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop"
+          },
+          {
+            "id": "router",
+            "kind": "router",
+            "label": "Wi-Fi Router"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Calendar"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "router",
+            "medium": "radio"
+          },
+          {
+            "from": "router",
+            "to": "server",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "so",
+            "do": "dim",
+            "ids": [
+              "router",
+              "server",
+              "laptop>router",
+              "router>server"
+            ]
+          },
+          {
+            "at": "calendar",
+            "do": "pulse",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "calendar",
+            "do": "badge",
+            "id": "laptop",
+            "text": "Friday?",
+            "color": "amber"
+          },
+          {
+            "at": "cross",
+            "do": "send",
+            "path": [
+              "laptop",
+              "router",
+              "server"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "letters",
+            "do": "clear"
+          },
+          {
+            "at": "letters",
+            "do": "badge",
+            "id": "router",
+            "text": "0101",
+            "color": "blue"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So how did your {calendar}calendar question {cross}cross wires {letters}with no letters?",
+        "te": "[curious] {so}మీ {calendar}calendar question, {letters}అక్షరాలు మోయని wires ని {cross}ఎలా దాటింది?"
+      }
+    },
+    {
+      "id": "recap",
+      "role": "recap",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop",
+            "router",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop"
+          },
+          {
+            "id": "router",
+            "kind": "router",
+            "label": "Wi-Fi Router"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Calendar"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "router",
+            "medium": "radio"
+          },
+          {
+            "from": "router",
+            "to": "server",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "it",
+            "do": "clear"
+          },
+          {
+            "at": "it",
+            "do": "pulse",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "utf",
+            "do": "badge",
+            "id": "laptop",
+            "text": "UTF-8",
+            "color": "blue"
+          },
+          {
+            "at": "it",
+            "do": "note",
+            "text": "Letters become UTF-8 bytes",
+            "color": "green"
+          },
+          {
+            "at": "pipe",
+            "do": "pulse",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "ram",
+            "do": "highlight",
+            "ids": [
+              "laptop"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "pipe",
+            "do": "note",
+            "text": "Laptop: a copy in RAM",
+            "color": "green"
+          },
+          {
+            "at": "locked",
+            "do": "stamp",
+            "id": "laptop",
+            "stamp": "locked"
+          },
+          {
+            "at": "web",
+            "do": "note",
+            "text": "Web: locked packets",
+            "color": "green"
+          },
+          {
+            "at": "radio",
+            "do": "send",
+            "path": [
+              "laptop",
+              "router",
+              "server"
+            ],
+            "color": "amber",
+            "lock": true
+          },
+          {
+            "at": "in",
+            "do": "pulse",
+            "ids": [
+              "router"
+            ]
+          },
+          {
+            "at": "radio",
+            "do": "note",
+            "text": "Radio, light, letters again",
+            "color": "green"
+          },
+          {
+            "at": "letters",
+            "do": "pulse",
+            "ids": [
+              "server"
+            ]
+          },
+          {
+            "at": "back",
+            "do": "stamp",
+            "id": "server",
+            "stamp": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[calm] {it}It became numbers: {utf}UTF-8 bytes. {pipe}On your laptop, {ram}a pipe copied them through RAM. {web}To the web, {locked}they went locked, {in}in packets, {radio}as radio, then light. {letters}At the end, {back}bytes became letters again.",
+        "te": "[calm] {it}అది numbers అయింది: {utf}UTF-8 bytes. {pipe}Laptop లో, {ram}pipe వాటిని RAM ద్వారా copy చేసింది. {web}Web కి, {locked}lock అయ్యి, {in}packets గా, {radio}radio గా, light గా వెళ్ళాయి. {letters}చివర్లో, {back}bytes మళ్ళీ అక్షరాలు అయ్యాయి."
+      }
+    },
+    {
+      "id": "next",
+      "role": "next",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "ai",
+            "mcp"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "ai",
+            "kind": "gpu",
+            "label": "Your AI"
+          },
+          {
+            "id": "mcp",
+            "kind": "server",
+            "label": "Calendar"
+          }
+        ],
+        "edges": [
+          {
+            "from": "ai",
+            "to": "mcp",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "the",
+            "do": "show",
+            "ids": [
+              "ai"
+            ]
+          },
+          {
+            "at": "the",
+            "do": "highlight",
+            "ids": [
+              "ai"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "one",
+            "do": "send",
+            "path": [
+              "ai",
+              "mcp"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "one",
+            "do": "store",
+            "id": "mcp",
+            "text": "list_events"
+          },
+          {
+            "at": "how",
+            "do": "note",
+            "text": "How did AI know the tool?",
+            "color": "slate"
+          },
+          {
+            "at": "know",
+            "do": "store",
+            "id": "mcp",
+            "text": "? ? ? ? ?"
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[thoughtful] {the}The note named {one}one tool: list events. [pause] {how}How did the AI {know}know it existed? [long pause]",
+        "te": "[thoughtful] {the}Note {one}ఒక tool పేరు చెప్పింది: list events. [pause] {how}అది ఉందని AI కి {know}ఎలా తెలుసు? [long pause]"
+      }
+    },
+    {
+      "id": "outro",
+      "role": "outro",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "ai",
+            "mcp"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "ai",
+            "kind": "gpu",
+            "label": "Your AI",
+            "hidden": true
+          },
+          {
+            "id": "mcp",
+            "kind": "server",
+            "label": "Calendar",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "ai",
+            "to": "mcp",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "mcp",
+            "text": "list_events"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "mcp",
+            "text": "? ? ? ? ?"
+          },
+          {
+            "at": "next",
+            "do": "clear"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: tools AI can use. [warmly] Subscribe to Akhil Reddy Danda so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: AI వాడుకోగలిగే tools. [warmly] Miss అవ్వకుండా Akhil Reddy Danda channel subscribe చేయండి."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Can your calendar question cross wires that carry no letters? | A message as bytes in 3 minutes",
+      "description": "Can your calendar question cross wires that carry no letters at all? Ask Claude or ChatGPT what's on your Google Calendar on Friday, and follow the one small JSON note the app writes as it becomes bytes. See how every letter becomes a number in UTF-8 (one byte for an English letter, three for a Telugu one), how a server on your laptop gets the note as a copy in RAM through a pipe, and how a server on the web gets it locked with AES by built-in CPU instructions, cut into packets, sent as Wi-Fi radio waves and then as light in glass fiber, and read back, letter for letter.\n\nOne concept a day, explained with an animated whiteboard.",
+      "tags": [
+        "MCP",
+        "Model Context Protocol",
+        "MCP explained",
+        "UTF-8",
+        "bytes and bits",
+        "how the internet works",
+        "packets",
+        "encryption explained",
+        "AES",
+        "Wi-Fi",
+        "fiber optics",
+        "AI agents",
+        "system design",
+        "Akhilreddydanda"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#systemdesign"
+      ]
+    },
+    "te": {
+      "title": "అక్షరాలే మోయని wires ని మీ calendar question దాటగలదా? | Bytes గా ఒక message, 3 నిమిషాల్లో",
+      "description": "ఒక్క అక్షరం కూడా మోయని wires ని మీ calendar question దాటగలదా? Claude లేదా ChatGPT ని Friday మీ Google Calendar లో ఏముందని అడగండి, app రాసే ఆ చిన్న JSON note bytes గా ఎలా మారుతుందో follow చేద్దాం. ప్రతి అక్షరం UTF-8 లో number గా ఎలా మారుతుంది (English అక్షరానికి ఒక byte, తెలుగు అక్షరానికి మూడు), మీ laptop లోని server కి note pipe ద్వారా RAM లో copy గా ఎలా చేరుతుంది, web లోని server కి CPU లోని built-in instructions తో AES lock అయ్యి, packets గా ముక్కలై, Wi-Fi radio waves గా, తర్వాత glass fiber లో light గా వెళ్ళి, మళ్ళీ అక్షరం అక్షరం అలాగే ఎలా చదవబడుతుంది.\n\nరోజుకి ఒక concept, animated whiteboard తో.",
+      "tags": [
+        "MCP",
+        "MCP in Telugu",
+        "Model Context Protocol",
+        "UTF-8",
+        "bytes and bits",
+        "how the internet works",
+        "packets",
+        "encryption Telugu",
+        "AES",
+        "Wi-Fi",
+        "fiber optics",
+        "AI agents",
+        "system design Telugu",
+        "Akhilreddydanda"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#telugu"
+      ]
+    }
+  }
+}

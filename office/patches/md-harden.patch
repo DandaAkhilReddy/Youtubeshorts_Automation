@@ -1,0 +1,27 @@
+Office hardening for Munder Difflin (https://github.com/HarnessMD/munder-difflin, MIT licence),
+commit 979d1cfbf935fe99e962d1cb1165cf6c83fe5693 (version 0.6.1). Applied by Setup-Office.ps1 with git apply.
+
+An agent can write files the app acts on. These two readers would let a file written by an agent start any
+program as a temp agent, or add a webhook, Slack connection or schedule without asking. Both are switched off.
+
+--- a/src/main/index.ts
++++ b/src/main/index.ts
+@@ -7056,6 +7056,8 @@
+  *  the orchestrator or its assistant, not a temp: the agents a temp may be
+  *  cloned from). `withAgents` false lists the orchestrator's alone. */
+ function tempQueues(withAgents: boolean): TempQueue[] {
++  // Office hardening: an agent's spawn-request file names any program to run, so none is read.
++  if (process.env.MD_ALLOW_SPAWN_REQUESTS !== '1') return [];
+   const root = hive.root();
+   const own = spawnRequestsDir();
+   if (!root || !own) return [];
+@@ -8011,7 +8013,8 @@
+   hive.scanCommitsAtStart();
+   hive.setDemandWake(wakeDemand);
+   hive.startRouter();
+-  startConnectionRequests();
++  // Office hardening: an agent's file must not add a webhook, Slack or a schedule unasked.
++  if (process.env.MD_ALLOW_CONNECTION_REQUESTS === '1') startConnectionRequests();
+   // W-A (0.4.9): archive old cards and cap the board, once now and then hourly.
+   // After the router so the board ask has a live door to god's inbox.
+   startTaskHygiene(hive);

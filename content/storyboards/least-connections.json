@@ -1,0 +1,1061 @@
+{
+  "schemaVersion": 1,
+  "topicId": "least-connections",
+  "title": "Least Connections Routing",
+  "kicker": "Scalability",
+  "hook": "Equal turns. One server drowning.",
+  "scenes": [
+    {
+      "id": "rr",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer",
+            "sub": "round robin"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "Server 3"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "s1"
+          },
+          {
+            "from": "lb",
+            "to": "s2"
+          },
+          {
+            "from": "lb",
+            "to": "s3"
+          }
+        ],
+        "steps": [
+          {
+            "at": "turns",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s1"
+            ],
+            "label": "report",
+            "color": "amber"
+          },
+          {
+            "at": "@6%",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s2"
+            ],
+            "label": "ping",
+            "outcome": "ok"
+          },
+          {
+            "at": "@12%",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s3"
+            ],
+            "label": "ping",
+            "outcome": "ok"
+          },
+          {
+            "at": "@12%",
+            "do": "badge",
+            "id": "s1",
+            "text": "1"
+          },
+          {
+            "at": "report",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s1"
+            ],
+            "count": 2,
+            "color": "amber"
+          },
+          {
+            "at": "@33%",
+            "do": "badge",
+            "id": "s1",
+            "text": "3",
+            "color": "amber"
+          },
+          {
+            "at": "ping",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s2"
+            ],
+            "count": 2,
+            "outcome": "ok"
+          },
+          {
+            "at": "ping",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s3"
+            ],
+            "count": 2,
+            "outcome": "ok"
+          },
+          {
+            "at": "drown",
+            "do": "highlight",
+            "ids": [
+              "s1"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "idle",
+            "do": "badge",
+            "id": "s2",
+            "text": "0"
+          },
+          {
+            "at": "idle",
+            "do": "badge",
+            "id": "s3",
+            "text": "0"
+          },
+          {
+            "at": "idle",
+            "do": "pulse",
+            "ids": [
+              "s2",
+              "s3"
+            ]
+          },
+          {
+            "at": "counts",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s1"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "@84%",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s2"
+            ],
+            "outcome": "ok"
+          },
+          {
+            "at": "@89%",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s3"
+            ],
+            "outcome": "ok"
+          },
+          {
+            "at": "@90%",
+            "do": "badge",
+            "id": "s1",
+            "text": "4",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{turns}Round robin takes turns, but slow {report}reports land on server one, quick {ping}pings on two and three. Server one {drown}drowns while the others {idle}sit idle. {counts}Round robin counts requests, not work."
+      }
+    },
+    {
+      "id": "lc",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer",
+            "sub": "round robin"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "Server 3"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "s1"
+          },
+          {
+            "from": "lb",
+            "to": "s2"
+          },
+          {
+            "from": "lb",
+            "to": "s3"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "s1",
+            "text": "4",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "s2",
+            "text": "0"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "s3",
+            "text": "0"
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "s1"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "lc",
+            "do": "set",
+            "id": "lb",
+            "sub": "least conn"
+          },
+          {
+            "at": "new",
+            "do": "send",
+            "path": [
+              "users",
+              "lb"
+            ],
+            "label": "report",
+            "color": "amber"
+          },
+          {
+            "at": "fewest",
+            "do": "pulse",
+            "ids": [
+              "s1",
+              "s2",
+              "s3"
+            ]
+          },
+          {
+            "at": "fewest",
+            "do": "send",
+            "path": [
+              "lb",
+              "s2"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "@58%",
+            "do": "badge",
+            "id": "s2",
+            "text": "1"
+          },
+          {
+            "at": "@62%",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s3"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "@75%",
+            "do": "badge",
+            "id": "s3",
+            "text": "1"
+          },
+          {
+            "at": "catch",
+            "do": "clear"
+          },
+          {
+            "at": "catch",
+            "do": "badge",
+            "id": "s1",
+            "text": "3",
+            "color": "amber"
+          },
+          {
+            "at": "@80%",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s2"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "@80%",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s3"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "even",
+            "do": "badge",
+            "id": "s1",
+            "text": "2",
+            "color": "green"
+          },
+          {
+            "at": "even",
+            "do": "badge",
+            "id": "s2",
+            "text": "2",
+            "color": "green"
+          },
+          {
+            "at": "even",
+            "do": "badge",
+            "id": "s3",
+            "text": "2",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Switch to least {lc}connections: each {new}new request goes to the server with the {fewest}fewest active connections. Server one {catch}catches up, and the counts {even}even out."
+      }
+    },
+    {
+      "id": "herd",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "lba",
+            "lbb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "lba",
+            "kind": "loadbalancer",
+            "label": "Balancer A",
+            "sub": "least conn"
+          },
+          {
+            "id": "lbb",
+            "kind": "loadbalancer",
+            "label": "Balancer B",
+            "sub": "least conn",
+            "hidden": true
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "Server 3"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "lba"
+          },
+          {
+            "from": "users",
+            "to": "lbb"
+          },
+          {
+            "from": "lba",
+            "to": "s1"
+          },
+          {
+            "from": "lba",
+            "to": "s2"
+          },
+          {
+            "from": "lba",
+            "to": "s3"
+          },
+          {
+            "from": "lbb",
+            "to": "s1"
+          },
+          {
+            "from": "lbb",
+            "to": "s2"
+          },
+          {
+            "from": "lbb",
+            "to": "s3"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "s1",
+            "text": "2"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "s2",
+            "text": "2"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "s3",
+            "text": "2"
+          },
+          {
+            "at": "many",
+            "do": "show",
+            "ids": [
+              "lbb"
+            ]
+          },
+          {
+            "at": "others",
+            "do": "send",
+            "path": [
+              "users",
+              "lba",
+              "s1"
+            ]
+          },
+          {
+            "at": "others",
+            "do": "send",
+            "path": [
+              "users",
+              "lbb",
+              "s2"
+            ]
+          },
+          {
+            "at": "@48%",
+            "do": "badge",
+            "id": "s1",
+            "text": "3"
+          },
+          {
+            "at": "@48%",
+            "do": "badge",
+            "id": "s2",
+            "text": "3"
+          },
+          {
+            "at": "frees",
+            "do": "badge",
+            "id": "s3",
+            "text": "0",
+            "color": "green"
+          },
+          {
+            "at": "all",
+            "do": "highlight",
+            "ids": [
+              "lba>s3",
+              "lbb>s3"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "all",
+            "do": "send",
+            "path": [
+              "lba",
+              "s3"
+            ],
+            "count": 3,
+            "color": "amber"
+          },
+          {
+            "at": "all",
+            "do": "send",
+            "path": [
+              "lbb",
+              "s3"
+            ],
+            "count": 3,
+            "color": "amber"
+          },
+          {
+            "at": "flood",
+            "do": "badge",
+            "id": "s3",
+            "text": "6",
+            "color": "amber"
+          },
+          {
+            "at": "flood",
+            "do": "highlight",
+            "ids": [
+              "s3"
+            ],
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "But multiple {many}balancers can't see what the {others}others just sent, so when server three {frees}frees up, they can {all}all pick it and {flood}flood it at once."
+      }
+    },
+    {
+      "id": "p2c",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "lba",
+            "lbb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "lba",
+            "kind": "loadbalancer",
+            "label": "Balancer A",
+            "sub": "least conn"
+          },
+          {
+            "id": "lbb",
+            "kind": "loadbalancer",
+            "label": "Balancer B",
+            "sub": "least conn"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "Server 3"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "lba"
+          },
+          {
+            "from": "users",
+            "to": "lbb"
+          },
+          {
+            "from": "lba",
+            "to": "s1"
+          },
+          {
+            "from": "lba",
+            "to": "s2"
+          },
+          {
+            "from": "lba",
+            "to": "s3"
+          },
+          {
+            "from": "lbb",
+            "to": "s1"
+          },
+          {
+            "from": "lbb",
+            "to": "s2"
+          },
+          {
+            "from": "lbb",
+            "to": "s3"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "s1",
+            "text": "3"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "s2",
+            "text": "3"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "s3",
+            "text": "6",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "s3"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "p2c",
+            "do": "set",
+            "id": "lba",
+            "sub": "2 choices"
+          },
+          {
+            "at": "p2c",
+            "do": "set",
+            "id": "lbb",
+            "sub": "2 choices"
+          },
+          {
+            "at": "two",
+            "do": "highlight",
+            "ids": [
+              "lba>s1",
+              "lba>s3"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "two",
+            "do": "pulse",
+            "ids": [
+              "s1",
+              "s3"
+            ]
+          },
+          {
+            "at": "@40%",
+            "do": "highlight",
+            "ids": [
+              "lbb>s2",
+              "lbb>s3"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "@40%",
+            "do": "pulse",
+            "ids": [
+              "s2",
+              "s3"
+            ]
+          },
+          {
+            "at": "less",
+            "do": "send",
+            "path": [
+              "users",
+              "lba",
+              "s1"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "less",
+            "do": "send",
+            "path": [
+              "users",
+              "lbb",
+              "s2"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "@60%",
+            "do": "badge",
+            "id": "s1",
+            "text": "4",
+            "color": "green"
+          },
+          {
+            "at": "@60%",
+            "do": "badge",
+            "id": "s2",
+            "text": "4",
+            "color": "green"
+          },
+          {
+            "at": "herd",
+            "do": "badge",
+            "id": "s3",
+            "text": "5",
+            "color": "amber"
+          },
+          {
+            "at": "herd",
+            "do": "pulse",
+            "ids": [
+              "s1",
+              "s2"
+            ]
+          },
+          {
+            "at": "near",
+            "do": "clear"
+          },
+          {
+            "at": "near",
+            "do": "badge",
+            "id": "s3",
+            "text": "4",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Use the {p2c}power of two choices: each balancer picks {two}two random servers and sends to the {less}less busy one. Random pairs {herd}break up the herd, and it's {near}nearly as good as least connections."
+      }
+    },
+    {
+      "id": "rule",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "lba",
+            "lbb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "lba",
+            "kind": "loadbalancer",
+            "label": "Balancer A",
+            "sub": "least conn"
+          },
+          {
+            "id": "lbb",
+            "kind": "loadbalancer",
+            "label": "Balancer B",
+            "sub": "least conn"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "Server 3"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "lba"
+          },
+          {
+            "from": "users",
+            "to": "lbb"
+          },
+          {
+            "from": "lba",
+            "to": "s1"
+          },
+          {
+            "from": "lba",
+            "to": "s2"
+          },
+          {
+            "from": "lba",
+            "to": "s3"
+          },
+          {
+            "from": "lbb",
+            "to": "s1"
+          },
+          {
+            "from": "lbb",
+            "to": "s2"
+          },
+          {
+            "from": "lbb",
+            "to": "s3"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "lba",
+            "sub": "2 choices"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "lbb",
+            "sub": "2 choices"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "s1",
+            "text": "4",
+            "color": "green"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "s2",
+            "text": "4",
+            "color": "green"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "s3",
+            "text": "4",
+            "color": "green"
+          },
+          {
+            "at": "big",
+            "do": "set",
+            "id": "s3",
+            "sub": "weight 2"
+          },
+          {
+            "at": "big",
+            "do": "pulse",
+            "ids": [
+              "s3"
+            ]
+          },
+          {
+            "at": "share",
+            "do": "send",
+            "path": [
+              "users",
+              "lba",
+              "s3"
+            ],
+            "count": 2
+          },
+          {
+            "at": "share",
+            "do": "send",
+            "path": [
+              "users",
+              "lbb",
+              "s3"
+            ],
+            "count": 2
+          },
+          {
+            "at": "@62%",
+            "do": "badge",
+            "id": "s3",
+            "text": "8",
+            "color": "green"
+          },
+          {
+            "at": "count",
+            "do": "highlight",
+            "ids": [
+              "lba",
+              "lbb"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "count",
+            "do": "pulse",
+            "ids": [
+              "s1",
+              "s2",
+              "s3"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "Give a {big}bigger server more weight, and it takes a bigger {share}share. The rule: when requests vary in cost, {count}count connections, not turns."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Equal turns, one server drowning | Least Connections",
+      "description": "Round robin takes turns, so when slow reports land on one server and quick pings on the others, that server drowns while the rest sit idle. Least connections sends each new request to the server with the fewest active connections, but multiple balancers can't see what the others just sent, so they can all flood a server that frees up. The power of two choices has each balancer pick two random servers and send to the less busy one, which breaks up the herd and is nearly as good as least connections.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "least connections",
+        "load balancing",
+        "load balancer",
+        "round robin",
+        "power of two choices",
+        "weighted least connections",
+        "load balancing algorithms",
+        "system design",
+        "distributed systems",
+        "backend"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#loadbalancing",
+        "#backend"
+      ]
+    }
+  }
+}

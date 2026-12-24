@@ -1,0 +1,31 @@
+{
+  "onboardingComplete": true,
+  "audience": "technical",
+  "harnessHome": "__OFFICE__",
+  "recentHives": ["__OFFICE__"],
+  "openLastHiveOnLaunch": true,
+  "registeredRepos": ["__CHANNEL__"],
+  "autoMode": false,
+  "godProvider": "claude",
+  "godModel": "claude-sonnet-5-5",
+  "godCommand": "claude --model claude-sonnet-5-5 --permission-mode default",
+  "defaultModel": "claude-sonnet-5-5",
+  "orchestratorMaySpawn": false,
+  "orchestratorMayAddLasting": false,
+  "maxTempsPerAgent": 0,
+  "ticketPrefix": "ARD",
+  "telemetryEnabled": false,
+  "autoUpdate": false,
+  "semanticMemory": false,
+  "heartbeatSeeded": true,
+  "triggersMigratedV1": true,
+  "tempsOnMigratedV053": true,
+  "opus55DefaultMigrated": true,
+  "compactBarMigratedV056": true,
+  "mcpDefaults": {
+    "sequential-thinking": {"enabled": false},
+    "time": {"enabled": false},
+    "fetch": {"enabled": false},
+    "context7": {"enabled": false}
+  }
+}

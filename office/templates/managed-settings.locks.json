@@ -1,0 +1,12 @@
+{
+  "disableClaudeAiConnectors": true,
+  "disableAutoMode": "disable",
+  "isolatePeerMachines": true,
+  "permissions": {
+    "deny": [
+      "RemoteTrigger",
+      "Bash(claude *)",
+      "PowerShell(claude *)"
+    ]
+  }
+}
