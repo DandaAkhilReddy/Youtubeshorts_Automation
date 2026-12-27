@@ -1,5 +1,22 @@
 # YouTube Shorts Automation
 
+## Two systems
+
+| | What it makes | Start here |
+|---|---|---|
+| **News videos with a presenter** (`news/`): the way we work now | vertical films of 90 to 150 seconds: real videos, photographs, documents and map flights above, a talking presenter below (from your own portrait, or a drawn one), captions word by word, several languages | **[news/README.md](news/README.md)** |
+| **Animated Shorts** (everything else here) | 59-second and 3-minute diagrams that explain one system-design concept, in English, Hindi and Telugu, made and uploaded by a schedule | the rest of this page |
+
+Try the news videos, free and without any account: `npm install`, `npm run news -- setup`, `npm run news -- example`.
+
+Nobody's face, recordings, videos or keys are in this repository; you bring your own.
+
+**In a clone of your own** change `config/channel.json` before you use the animated Shorts: the ids of the voices there belong to the account of this channel and do nothing in another one, and `recorder.branch` names the branch this channel works on. Without a branch of that name on your `origin` a cloud session records no new 3-minute Short.
+
+There is no licence file yet: until the owner has chosen one, ask before you reuse the code or pass it on.
+
+## The animated Shorts
+
 One system-design concept a day, explained in exactly 59 seconds with an animated diagram, in English, Hindi and Telugu.
 
 Each topic has one **storyboard**: a diagram script (boxes, arrows, messages moving between them) plus a narration per language. The same animation is rendered for every language; only the voice changes, and every animation step fires on the matching spoken word in that language.
@@ -419,7 +436,9 @@ content/lessons.json       the days of the 3-minute series: each a lesson of thr
 content/ledger.json        what has been published (written by the daily and publish jobs)
 content/own-videos.json    videos you posted yourself on a topic (written by "own"), which the series then never makes for that channel
 content/manual-posts.json  the videos handed to you to upload by hand, three a day for now (Monday to Saturday), which the series then never makes again for that channel; a 3-minute Short's post records the words its take said (spokenSha256)
+content/recorder.json      who records the 3-minute Shorts, "cloud" or "computer": a cloud session records no new take while this says "computer" on the branch that recorder.branch in config/channel.json names
 content/weeks/             one record per week (written by the weekly and publish jobs), overrides.json for your own topics
+news/                      the news videos with a presenter, a system of its own (news/README.md)
 src/core/                  storyboard schemas, validation, cue parsing, the formats and their timeline (no Node APIs)
 src/video/                 Remotion compositions (the Short, the lesson, its thumbnail): chrome, kit, scenes (diagram, sequence, ring, log), layout lint
 src/tts/                   ElevenLabs client, take -> timing, narrator personas and their rotation

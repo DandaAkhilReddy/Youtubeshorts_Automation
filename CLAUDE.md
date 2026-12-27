@@ -2,6 +2,8 @@
 
 This project makes 59-second vertical YouTube Shorts that explain one system-design concept with an animated diagram. One storyboard per topic drives the same animation in English, Hindi and Telugu; only the voice-over differs. `README.md` has the full picture.
 
+There are two systems. The news videos with a presenter, the way we work now, live in `news/`: see "The news videos (news/)" below. Everything else in this file is about the animated Shorts.
+
 ## Commands
 
 ```bash
@@ -31,7 +33,6 @@ npm run yts -- week approve <videos>                 # decides that videos are p
 npm run yts -- own <topic> -l en --video <url>       # records the owner's own video of a topic: the series never makes it for that channel
 npm run yts -- publish --dry-run                     # what the publish job would upload now (changes nothing)
 npm run yts -- publish                               # PUBLISHES approved videos to YouTube (the publish workflow is the usual way)
-npm run office -- next                               # the daily series: the next day, what is done, who records (free; office/README.md)
 ```
 
 Look at rendered frames with the Read tool before calling a visual change done. `scripts/stills.ts` renders any storyboard file, including ones under `tests/fixtures/`, in the channel's template from `config/channel.json`; add `--template=<name>` for another.
@@ -53,13 +54,44 @@ Look at rendered frames with the Read tool before calling a visual change done. 
 - **Generated font data.** `src/video/fonts.gen.ts`, `src/video/kit/metrics.gen.ts` and `src/core/glyphs.gen.ts` come from `npm run fonts`. Text is fitted with those widths, never by measuring in a browser. Hindi and Telugu caption words are measured with shaping rules in `src/video/kit/scripts.ts`, held to Chrome's real widths by `tests/fixtures/measured/caption-widths.json`; after changing a caption face or its weight, run `node scripts/measure-caption-widths.mjs` too. New narration does not need it: a word it has not measured is checked with the font tables.
 - **Hindi and Telugu narration** is conversational and code-mixed: native script, technical terms in English in Latin script. Measured speaking rates live in `src/core/languages.ts`, and a voice measured faster or slower carries its own `pace` in `config/channel.json`; a script that is too long cannot be fixed in the mix.
 - **Narrator personas.** A storyboard's `persona` says who narrates each language: that narration is written in the persona's tone and recorded with its voice (`src/tts/persona.ts`, README "Narrator personas"). The channel's rotation decides who, for the day the video is published: before writing a storyboard yourself, run `npm run yts -- personas --topic <topic> --day <publish day>` (MCP: `narrators`), set `persona` to the field it prints and write each narration in that narrator's tone. A storyboard without it uses the default voices. `validate` and `produce` refuse a persona `config/channel.json` cannot voice before anything is spent; fix the config rather than deleting the field. Changing a voiced narration's persona, or a persona's voice or settings, records it again and spends credits. A roast jabs at decisions, never at people, and never swears; `validate` refuses profanity and insults anywhere in a storyboard (`src/core/forbidden.ts`), so do not loosen that list to let a line through. A voice marked `"clone": true` (a clone of a real person's voice, such as the owner's) makes every video it narrates go up with YouTube's altered or synthetic content label, and the uploader refuses one without it; never take the mark off a clone.
-- **The office.** `office/README.md` describes the owner's Windows office: a team of Claude Code agents, led by one named Akhilreddydanda after the channel, prepares each day of the series, and only the owner records it (Record day). `npm run office -- record`, `recorder` and `ledger --write` are the owner's, never an agent's.
 - **Secrets** never go in the repository, in `config/`, or in a setup script. See the README for where each one lives. The OneDrive refresh token (`ONEDRIVE_REFRESH_TOKEN`) lasts about 90 days from the sign-in that made it; renewing it is `scripts/onedrive-auth.ts` on the owner's computer (docs/ONEDRIVE_SETUP.md). Never print a token.
+
+## The news videos (news/)
+
+Vertical films of 90 to 150 seconds: real videos, photographs, documents and map flights above, a talking presenter below, captions word by word. Read `news/README.md` first (the whole way), `news/RULES.md` before you write, direct or judge a film, `news/kit/KIT.md` before you touch a `film.json`, `news/DAY.md` for a day with several films. The orders for teams of agents are `news/team/`.
+
+```bash
+npm run news -- help                                 # every command in the order of a film; "help <command>" prints a tool's own description
+npm run news -- setup                                # once: Python packages and the browser ("setup face": also for a presenter of your own)
+npm run news -- doctor                               # what is there and what is missing
+npm run news -- example                              # a small finished film, free
+npm run news -- new <date> <slug> --title "..." --script text.txt     # a story: news/work/days/<date>/<slug>/
+npm run news -- check <date>/<slug>                  # before the recording: WORD FOR WORD and RIGHT
+npm run news -- record <date>/<slug>                 # the price of the voice; with --go it SPENDS ElevenLabs credits
+npm run news -- record <date>/<slug> --pretend       # a free trial voice (a murmur with word times): the whole way without an account
+npm run news -- shop w1                              # a workshop; then: begin w1 <date>/<slug>
+npm run news -- plan <film> en                       # then: stills <film> en all, check <film> en
+npm run news -- cloud clips <orders>                 # the plan for the graphics card; with --go it SPENDS
+npm run news -- cloud running                        # what is rented at this moment; "cloud down" ends it all
+npm run news -- finish <film> en                     # draws, joins, checks; then watch, deliver
+npm run news:test                                    # the tests of news/ (free, no network)
+```
+
+Rules that are easy to break:
+
+- **Nothing spends without `--go`, and `--go` needs the owner's say-so in this conversation**: the voice (`record`), the graphics card and rented computers (`cloud clips|draw|cut|bench|vm`), other clothes by a picture model (`presenter/wardrobe/dress.py`). Without `--go` they say what it would cost. What was recorded or made once is never ordered twice: after a broken recording `news/tools/restore_take.py`, not a second `record --go`. At the end of a day `cloud running` has to be empty.
+- **Never a face, a voice or somebody else's material in git.** Portraits, recordings, clips, trained parts, photographs, videos, posts, finished films and model weights live in `news/work/`, names and ids in `news/config.json`; git ignores both. Never add them with `-f`, never copy a piece of them into a test or an example. This repository is public.
+- **No private word in `news/`:** no name, handle, address, account, storage, voice id, key, link to a private place or path of one computer, and no quotation from a conversation. The person on the screen is "the presenter". `tests/repo/names.test.ts` refuses the names of old mascots, also inside other words; a nearer shot of the same picture is called `closer`.
+- **Every picture has a source.** A real piece carries its true label (Real video, Real photo, Real post ...) and "Source: ...", and its `credit.json` is complete. What we drew says "our drawing". A post, a page or a message is never drawn as if it were real. Maps only from the free sources that `news/kit/maps/fetch.py` knows.
+- **The presenter's blocks (S1, S2, ...) are paid.** After `begin` has ordered clips, `id`, `from`, `to` and the markers they name never change. After the recording no word changes; markers may be added.
+- **All paths come from `news/tools/where.py`, `where.sh`, `where.mjs`.** No tool has a path of its own, and a workshop never holds a copy of the kit.
+- **The kit draws every frame from its number alone**: no clock, no chance, no memory of the frame before. A film's picture is judged by eye on `stills`, never only by `check`.
+- **Nothing in `news/` posts anything.** A person watches the film once with sound and publishes it, with the label for synthetic content.
 
 ## In a Claude Code cloud session
 
 - The ElevenLabs key is a network secret: the proxy adds it to requests for `api.elevenlabs.io`. The environment sets `ELEVENLABS_API_KEY=proxy-injected` as a placeholder. Every request to that host is billed to the owner, including ones made "just to check".
-- One recorder at a time, so that no day is paid for twice: `content/recorder.json` says `cloud` (a cloud session, such as the daily routine) or `computer` (the owner's Record day, `office/README.md`). Before any voiced `produce`, read it from origin (`git fetch origin <branch>`, then `git show FETCH_HEAD:content/recorder.json`; the branch is `branch` in `office/office.json`) and record only if it says `cloud`. If it says `computer`, or origin cannot be read, record nothing; `--silent` and `--cached` stay free. `produce --format short3` asks the same itself before each new take (`src/office/recorder.ts`). Only the owner changes the switch.
+- One recorder at a time, so that no day is paid for twice: `content/recorder.json` says `cloud` (a cloud session, such as the daily routine) or `computer` (the owner's own computer). Before any voiced `produce`, read it from origin (`git fetch origin <branch>`, then `git show FETCH_HEAD:content/recorder.json`; the branch is `recorder.branch` in `config/channel.json`) and record only if it says `cloud`. If it says `computer`, or origin cannot be read, record nothing; `--silent` and `--cached` stay free. `produce --format short3` asks the same itself before each new take (`src/tts/recorder.ts`). Only the owner changes the switch.
 - There is no model API key and no YouTube credential in the environment by design. Write storyboards yourself from the guide (or through the `youtube-shorts` MCP tools); uploads happen in GitHub Actions.
 - There is no OneDrive credential either, so `week status`, `week approve` and the week MCP tools cannot reach the owner's storage from a cloud session; they work from the owner's own computer, where `.env` holds the OneDrive sign-in. Everything else of the weekly schedule is tested with fakes (`tests/storage/fakeGraph.ts`, `tests/youtube/fake.ts`) and the local storage backend.
 - Rendering uses the pre-installed headless shell at `/opt/pw-browsers/chromium_headless_shell`; nothing is downloaded.
