@@ -123,6 +123,7 @@ else if (command === 'why') {
         x264Preset: 'medium',
         imageFormat: 'jpeg',
         jpegQuality: 88,
+        disableSharedMemoryCapture: true, // the same picture with every browser (render.mjs)
       });
   } finally {
     await film.close();

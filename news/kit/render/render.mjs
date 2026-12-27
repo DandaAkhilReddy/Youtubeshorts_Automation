@@ -202,6 +202,9 @@ export async function render(plan, words, opt) {
           muted: true,
           imageFormat: 'jpeg',
           jpegQuality: 94,
+          // every browser hands its pictures over as JPEG. Remotion's own would give finished pixels in the narrow range
+          // instead: COLOURS would squeeze them a second time, white would turn grey
+          disableSharedMemoryCapture: true,
           concurrency: Number(opt.concurrency ?? 3),
           scale: opt.half ? 0.5 : opt.uhd ? largeOf(plan) : 1,
           overwrite: true,

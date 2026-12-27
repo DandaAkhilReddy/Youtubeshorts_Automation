@@ -95,7 +95,7 @@ def check(video, frames=None, size=(1080, 1920), dark_ok=(), still_ok=(), shots=
     has_sound = "audio" in [k.strip(",") for k in kinds]
     chain = (
         "scale=270:-2:flags=area,freezedetect=n=0.0006:d=1.36,select='not(mod(n,3))',signalstats,"
-        "metadata=mode=print:key=lavfi.signalstats.YAVG:file=-"
+        "metadata=mode=print:file=-"
     )
     sound = ["-map", "0:a:0", "-af", "ebur128=peak=true:framelog=quiet"] if has_sound else ["-an"]
     walk = subprocess.run(
@@ -135,12 +135,17 @@ def check(video, frames=None, size=(1080, 1920), dark_ok=(), still_ok=(), shots=
     def wanted(a, b, allowed):
         return any(x - 3 <= a and b <= y + 3 for x, y in allowed)
 
-    light, at = [], 0
+    light, at, low, high = [], 0, 255, 0
     for line in walk.stdout.split("\n"):
         t = re.search(r"pts_time:([\d.]+)", line)
         if t:
             at = round(float(t[1]) * FPS)
-        y = re.search(r"YAVG=([\d.]+)", line)
+        end = re.search(r"\.Y(MIN|MAX)=([\d.]+)", line)
+        if end and end[1] == "MIN":
+            low = min(low, float(end[2]))
+        elif end:
+            high = max(high, float(end[2]))
+        y = re.search(r"\.YAVG=([\d.]+)", line)
         if y:
             # a film's black is 16 and its white 235: back to 0 to 255
             light.append((at, (float(y[1]) - 16) * 255 / 219))
@@ -157,6 +162,8 @@ def check(video, frames=None, size=(1080, 1920), dark_ok=(), still_ok=(), shots=
         not bad and bool(light),
         f"dark places: {'; '.join(bad[:8]) or 'none'} (the darkest picture {darkest:.0f} of 255)",
     )
+    # captions are white with a dark edge. Neither a black nor a white: the range was squeezed twice, everything looks flat
+    judge(low < 24 or high > 226, f"black and white: from {low:.0f} to {high:.0f} (black is 16, white 235)")
     starts = [float(x) for x in re.findall(r"freeze_start: ([\d.]+)", walk.stderr)]
     ends = [float(x) for x in re.findall(r"freeze_end: ([\d.]+)", walk.stderr)]
     still = [(round(a * FPS), round(b * FPS)) for a, b in zip(starts, ends + [n / FPS] * (len(starts) - len(ends)))]

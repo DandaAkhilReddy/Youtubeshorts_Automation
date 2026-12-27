@@ -183,6 +183,16 @@ class Checking(unittest.TestCase):
             self.faults(out, 120, (108, 192), [(38, 62)], [(58, 121)]), [], "somebody looked at these places"
         )
 
+    def test_a_range_squeezed_twice(self):
+        # finished pictures taken for full range: black and white both turn grey
+        picture = "testsrc2=size=108x192:rate=30,scale=out_color_matrix=bt709:out_range=limited,format=yuv420p,"
+        squeeze = "lutyuv=y=16+val*219/255:u=128+(val-128)*224/255:v=128+(val-128)*224/255,"
+        for name, more in (("full", ""), ("flat", squeeze)):
+            lib.ffmpeg("-f", "lavfi", "-i", picture + more + MARKS, "-frames:v", 60, *CODE, at(name + ".mp4"))
+            lib.join([at(name + ".mp4")], at(name + "-film.mp4"), tone(name, 2.2), 2)
+        self.assertEqual(self.faults(at("full-film.mp4"), 60, (108, 192)), [])
+        self.assertIn("black and white", " ".join(self.faults(at("flat-film.mp4"), 60, (108, 192))))
+
     def test_loudness(self):
         parts, _ = piece("p", 90), 0
         lib.join([parts], at("soft.mp4"), tone("soft", 3.2, "-25"), 3)
