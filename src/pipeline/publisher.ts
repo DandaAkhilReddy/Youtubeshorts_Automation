@@ -483,6 +483,64 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
       return;
     }
 
+    /**
+     * What a video's files and its time on YouTube need once it is there and recorded, also when the upload ended in an
+     * error: a move out of Approved made while it was uploading still counts, so it is taken off the schedule at once.
+     */
+    const settleFiles = async (week: string, posted: Slot, label: string, credentials: ReturnType<typeof credentialsFromEnv>): Promise<void> => {
+      const seen = seenByWeek.get(week)!;
+      const withUploadError = (text: string): string => [posted.lastError, text].filter(Boolean).join('\n');
+      let after: Folder[] | null = null;
+      try {
+        after = await foldersNow(storage, week, posted);
+      } catch (error) {
+        log(`warning: could not look at the folders of ${label} after its upload; the next run does: ${message(error).split('\n')[0]}`);
+      }
+      if (after !== null && after.length === 0) {
+        // Deleted while it was uploading: the same rule as for a video deleted after its upload. It stays on the schedule,
+        // and the run says so once.
+        seen.set(slotFile(posted, 'mp4'), after);
+        const said = deletedMessage(posted);
+        update(week, {...posted, lastError: withUploadError(said)});
+        fail({slotId: posted.id, stage: 'schedule', message: said});
+        await saveWeek(manifests.get(week)!, storage, {now: clock(), log, view: weekView(config)});
+        try {
+          for (const problem of await moveSlotFiles(storage, posted, week, seen, 'Posted')) log(`warning: ${problem}`);
+        } catch (error) {
+          log(`warning: could not move the captions and record of ${label} to Posted: ${message(error).split('\n')[0]}`);
+        }
+        return;
+      }
+      if (after !== null && movedOutOfApproved(after)) {
+        seen.set(slotFile(posted, 'mp4'), after);
+        try {
+          const change = await deps.setPublishTime(credentials, posted.videoId!, null, posted.language, scheduleDeps);
+          extraUnits += SCHEDULE_CHANGE_UNITS;
+          if (change.tooLate) {
+            fail({slotId: posted.id, stage: 'schedule', message: `${label}: its .mp4 was moved out of Approved during the upload, but YouTube shows the video public already. Set it to Private or delete it in YouTube Studio: ${studioUrl(posted.videoId!)}`});
+          } else {
+            update(week, {...posted, status: 'withdrawn'});
+            summary.withdrawn.push(posted.id);
+            note(`${label}: its .mp4 was moved out of Approved while it was uploading, so it was taken off YouTube's schedule at once. It stays private there; move it back to Approved before ${localTime(posted)} to have it scheduled again.`);
+          }
+        } catch (error) {
+          update(week, {...posted, lastError: withUploadError(message(error))});
+          fail({
+            slotId: posted.id,
+            stage: 'schedule',
+            message: `${label}: its .mp4 was moved out of Approved while it was uploading, but it could not be taken off YouTube's schedule, so it goes public at ${localTime(posted)} unless you set it to Private in YouTube Studio: ${studioUrl(posted.videoId!)}\n  ${message(error)}`,
+          });
+        }
+        await saveWeek(manifests.get(week)!, storage, {now: clock(), log, view: weekView(config)});
+        return;
+      }
+      try {
+        for (const problem of await moveSlotFiles(storage, posted, week, seen, 'Posted')) log(`warning: ${problem}`);
+      } catch (error) {
+        log(`warning: ${label} is uploaded and recorded, but its files could not be moved to Posted: ${message(error).split('\n')[0]}`);
+      }
+    };
+
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'yts-publish-'));
     const blockedLanguages = new Map<Language, string>();
     try {
@@ -603,6 +661,12 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
           continue;
         }
 
+        // A computer that slept since the renewal has lost the lease: another run may be uploading this very video.
+        if (lease && clock().getTime() >= lease.expiresAt()) {
+          fail({slotId: slot.id, stage: 'storage', message: `${label}: this run's lease ran out while the video was being checked, so it uploads nothing more. The next run uploads the rest.`});
+          break;
+        }
+
         // A clone of a real person's voice needs YouTube's altered or synthetic content label, whatever the config says.
         const clonedVoice = narratedInClone(config, slot.topicId, language, slot.clonedVoice);
         if (clonedVoice && !config.youtube.containsSyntheticMedia) log(`[${slot.id}] narrated in a voice marked as a clone, so it goes up with YouTube's altered or synthetic content label.`);
@@ -642,11 +706,7 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
               message: `${label}: ${message(error)}\n  The video is on YouTube (${url}). It is recorded in the ledger, so it is never uploaded again, and after its time the publish job checks whether it went public. Look at it in YouTube Studio now: ${studioUrl(videoId)}`,
             });
             await saveWeek(manifests.get(week)!, storage, {now: clock(), log, view: weekView(config)});
-            try {
-              for (const problem of await moveSlotFiles(storage, kept, week, seen, 'Posted')) log(`warning: ${problem}`);
-            } catch (moveError) {
-              log(`warning: could not move the files of ${label} to Posted: ${message(moveError).split('\n')[0]}`);
-            }
+            await settleFiles(week, kept, label, credentials);
             continue;
           }
           update(week, {...current(week, slot.id), lastError: message(error)});
@@ -671,56 +731,7 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
         // Recorded next to the videos too, so a run whose commit is lost is caught up from storage.
         await saveWeek(manifests.get(week)!, storage, {now: clock(), log, view: weekView(config)});
 
-        // A move out of Approved made while the video was uploading still counts: it is taken off the schedule at once.
-        let after: Folder[] | null = null;
-        try {
-          after = await foldersNow(storage, week, slot);
-        } catch (error) {
-          log(`warning: could not look at the folders of ${label} after its upload; the next run does: ${message(error).split('\n')[0]}`);
-        }
-        if (after !== null && after.length === 0) {
-          // Deleted while it was uploading: the same rule as for a video deleted after its upload. It stays on the schedule,
-          // and the run says so once.
-          seen.set(slotFile(slot, 'mp4'), after);
-          const said = deletedMessage(posted);
-          update(week, {...posted, lastError: said});
-          fail({slotId: slot.id, stage: 'schedule', message: said});
-          await saveWeek(manifests.get(week)!, storage, {now: clock(), log, view: weekView(config)});
-          try {
-            for (const problem of await moveSlotFiles(storage, posted, week, seen, 'Posted')) log(`warning: ${problem}`);
-          } catch (error) {
-            log(`warning: could not move the captions and record of ${label} to Posted: ${message(error).split('\n')[0]}`);
-          }
-          continue;
-        }
-        if (after !== null && movedOutOfApproved(after)) {
-          seen.set(slotFile(slot, 'mp4'), after);
-          try {
-            const change = await deps.setPublishTime(credentials, result.videoId, null, language, scheduleDeps);
-            extraUnits += SCHEDULE_CHANGE_UNITS;
-            if (change.tooLate) {
-              fail({slotId: slot.id, stage: 'schedule', message: `${label}: its .mp4 was moved out of Approved during the upload, but YouTube shows the video public already. Set it to Private or delete it in YouTube Studio: ${studioUrl(result.videoId)}`});
-            } else {
-              update(week, {...posted, status: 'withdrawn'});
-              summary.withdrawn.push(slot.id);
-              note(`${label}: its .mp4 was moved out of Approved while it was uploading, so it was taken off YouTube's schedule at once. It stays private there; move it back to Approved before ${localTime(slot)} to have it scheduled again.`);
-            }
-          } catch (error) {
-            update(week, {...posted, lastError: message(error)});
-            fail({
-              slotId: slot.id,
-              stage: 'schedule',
-              message: `${label}: its .mp4 was moved out of Approved while it was uploading, but it could not be taken off YouTube's schedule, so it goes public at ${localTime(slot)} unless you set it to Private in YouTube Studio: ${studioUrl(result.videoId)}\n  ${message(error)}`,
-            });
-          }
-          await saveWeek(manifests.get(week)!, storage, {now: clock(), log, view: weekView(config)});
-          continue;
-        }
-        try {
-          for (const problem of await moveSlotFiles(storage, posted, week, seen, 'Posted')) log(`warning: ${problem}`);
-        } catch (error) {
-          log(`warning: ${label} is uploaded and recorded, but its files could not be moved to Posted: ${message(error).split('\n')[0]}`);
-        }
+        await settleFiles(week, posted, label, credentials);
       }
     } finally {
       fs.rmSync(scratch, {recursive: true, force: true});

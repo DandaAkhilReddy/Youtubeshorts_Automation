@@ -477,6 +477,25 @@ describe('runPublish', () => {
       expect(lines.join('\n')).toMatch(/moved out of Approved while it was uploading, so it was taken off YouTube's schedule at once/);
     });
 
+    it('takes it off its schedule also when the upload ended in an error after the video reached YouTube', async () => {
+      makeWeek(config, [{topicId: 'load-balancing', date: MONDAY, language: 'en', folder: 'Approved'}]);
+      const original = youtube.client.videos.insert.getMockImplementation()!;
+      youtube.client.videos.insert.mockImplementation(async (params, options) => {
+        moveByHand(MP4, 'Approved', 'Skipped');
+        return original(params, options);
+      });
+      // Every read of the video fails after the insert: the uploader reports the video id it has.
+      youtube.client.videos.list.mockRejectedValue(apiError(500, 'backendError'));
+      const setPublishTime = vi.fn(async () => ({privacyStatus: 'private', publishAt: null, changed: true, tooLate: false}));
+      const run = await publish({deps: {setPublishTime}});
+      expect(run.failures[0]!.message).toMatch(/The video is on YouTube/);
+      expect(setPublishTime.mock.calls.map((call: unknown[]) => call.slice(1, 3))).toEqual([[NEW_VIDEO_ID, null]]);
+      expect(run.withdrawn).toEqual(['2026-11-30-1-en']);
+      expect(loadManifest(WEEK)!.slots[0]).toMatchObject({status: 'withdrawn', videoId: NEW_VIDEO_ID});
+      expect(filesIn('Skipped')).toEqual(FILES);
+      expect(filesIn('Posted')).toEqual([]);
+    });
+
     it('does not upload a video moved out of Approved while it was being checked', async () => {
       makeWeek(config, [{topicId: 'load-balancing', date: MONDAY, language: 'en', folder: 'Approved'}]);
       const summary = await publish({
@@ -685,6 +704,22 @@ describe('runPublish', () => {
     expect(summary.failures[0]!.message).toMatch(/Another publish run is going \(GitHub run 77, until 12:30 at the latest\), so this one uploaded nothing/);
     // A lease left by a run that died runs out.
     expect((await publish({at: new Date('2026-11-29T07:01:00Z')})).uploaded).toHaveLength(1);
+  });
+
+  it('uploads nothing more once its lease has run out, as on a computer that slept', async () => {
+    makeWeek(config, [{topicId: 'load-balancing', date: MONDAY, language: 'en', folder: 'Approved'}]);
+    let time = SUNDAY.getTime();
+    const run = await publish({
+      now: () => new Date(time),
+      deps: {
+        verifyShort: async (file, options) => {
+          time += 31 * 60_000;
+          return fakeStages().stages.verifyShort(file, options);
+        },
+      },
+    });
+    expect(inserts()).toEqual([]);
+    expect(run.failures[0]!.message).toMatch(/this run's lease ran out while the video was being checked, so it uploads nothing more/);
   });
 
   it('records an upload that reached YouTube but ended in an error, so it is never uploaded again and is checked at its time', async () => {

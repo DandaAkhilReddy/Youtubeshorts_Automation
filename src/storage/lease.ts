@@ -10,7 +10,8 @@
  * start together may both stand back, but never both go ahead: whichever lists
  * second sees the file of the other. A file whose time is up was left by a run
  * that stopped without tidying up; it is ignored and removed. Nothing is ever
- * replaced, so no run can take over a lease another run still holds.
+ * replaced, so no run can take over a lease another run still holds, and a run
+ * whose own lease ran out (a sleeping computer) does not get it back.
  */
 import crypto from 'node:crypto';
 import type {Storage} from './types';
@@ -26,7 +27,7 @@ export type Lease = {
   readonly runId: string;
   /** When the lease runs out unless renewed. */
   expiresAt(): number;
-  /** Write a later expiry before a long step: the new file goes in before the old one goes. */
+  /** Write a later expiry before a long step: the new file goes in before the old one goes. Refused once the lease has run out. */
   renew(now: number): Promise<void>;
   /** Remove this run's file. */
   release(): Promise<void>;
@@ -85,6 +86,8 @@ export async function acquireLease(storage: Storage, options: {runId: string; no
     runId,
     expiresAt: () => mine.expiresAt,
     async renew(at: number): Promise<void> {
+      // Once it has run out, another run may have taken over, worked and gone: what this run knows of the weeks may be old.
+      if (at >= mine.expiresAt) throw new Error(`this run's lease ran out at ${new Date(mine.expiresAt).toISOString()}, and another run may have worked since`);
       const old = mine;
       mine = await write(at);
       if (old.name !== mine.name) await storage.remove(LEASE_FOLDER, old.name).catch(() => false);
