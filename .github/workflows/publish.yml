@@ -22,13 +22,14 @@ name: Publish approved Shorts
 # another run, including one started with "npm run yts -- publish" on a computer.
 
 on:
-  schedule:
-    # Every six hours at :41 (06:11, 12:11, 18:11 and 00:11 IST). A run with nothing due reads the
-    # week's record in storage and ends in a minute, without touching YouTube or writing anything.
-    # More than one run a day gives a video approved late on the day before its time a chance to make
-    # it, a skip after the upload a chance to be honoured before the video's time, and a failed run a
-    # second chance.
-    - cron: '41 0,6,12,18 * * *'
+  # TIMER OFF: nothing starts by itself. Take the # away here to switch it on.
+  # schedule:
+  #   # Every six hours at :41 (06:11, 12:11, 18:11 and 00:11 IST). A run with nothing due reads the
+  #   # week's record in storage and ends in a minute, without touching YouTube or writing anything.
+  #   # More than one run a day gives a video approved late on the day before its time a chance to make
+  #   # it, a skip after the upload a chance to be honoured before the video's time, and a failed run a
+  #   # second chance.
+  #   - cron: '41 0,6,12,18 * * *'
   workflow_dispatch:
     inputs:
       dry_run:

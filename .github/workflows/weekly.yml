@@ -28,12 +28,13 @@ name: Weekly Shorts
 # See docs/ONEDRIVE_SETUP.md and docs/WEEKLY_REVIEW.md.
 
 on:
-  schedule:
-    # Friday 15:37 UTC = 21:07 IST. Not on the hour: GitHub delays jobs scheduled at :00.
-    - cron: '37 15 * * 5'
-    # Saturday 03:37 UTC = 09:07 IST: continues a Friday run that stopped halfway, and does
-    # nothing (in a few minutes) when the week is complete.
-    - cron: '37 3 * * 6'
+  # TIMER OFF: nothing starts by itself. Take the # away here to switch it on.
+  # schedule:
+  #   # Friday 15:37 UTC = 21:07 IST. Not on the hour: GitHub delays jobs scheduled at :00.
+  #   - cron: '37 15 * * 5'
+  #   # Saturday 03:37 UTC = 09:07 IST: continues a Friday run that stopped halfway, and does
+  #   # nothing (in a few minutes) when the week is complete.
+  #   - cron: '37 3 * * 6'
   workflow_dispatch:
     inputs:
       week:

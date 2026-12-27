@@ -2,6 +2,8 @@
 
 Every week works the same way:
 
+> The timers of these jobs are switched off since December 2026: start **Weekly Shorts** and **Publish approved Shorts** by hand in the Actions tab, or switch the timers on (README, "Posting every day").
+
 1. **Friday evening** the weekly job makes next week's videos: 7 days, every language, one video per channel per day (21 videos, fewer when you keep slots free for your own videos). They land in your OneDrive, in `YouTube Shorts/<week>/Review`.
 2. **Over the weekend** you watch them on your phone and move the ones you want posted to `Approved`, and the ones you do not to `Skipped`.
 3. **From the day before each video's time** the publish job uploads each approved video, private and scheduled, and YouTube makes it public at its time. Monday's videos go up on Sunday around midday (India time), while you may still be reviewing the rest of the week. Nothing you did not approve is ever posted.

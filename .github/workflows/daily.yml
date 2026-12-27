@@ -19,9 +19,10 @@ name: Daily Shorts
 # See README.md and docs/YOUTUBE_SETUP.md.
 
 on:
-  schedule:
-    # 12:17 UTC = 17:47 IST. Not on the hour: GitHub delays jobs scheduled at :00.
-    - cron: '17 12 * * *'
+  # TIMER OFF: nothing starts by itself. Take the # away here to switch it on.
+  # schedule:
+  #   # 12:17 UTC = 17:47 IST. Not on the hour: GitHub delays jobs scheduled at :00.
+  #   - cron: '17 12 * * *'
   workflow_dispatch:
     inputs:
       topic:
