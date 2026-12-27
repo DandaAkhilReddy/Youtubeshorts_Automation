@@ -70,6 +70,16 @@ describe('acquireLease', () => {
     expect('heldBy' in (await acquireLease(storage, {runId: 'local-y', now: () => T0 + LEASE_MS + 60_000}))).toBe(true);
   });
 
+  it('does not renew a lease that has run out, so a run that slept never works beside the one that took over', async () => {
+    const slept = (await acquireLease(storage, {runId: 'local-a', now: () => T0})) as Lease;
+    const after = T0 + LEASE_MS + 60_000;
+    const other = await acquireLease(storage, {runId: 'github-6-1', now: () => after});
+    expect('heldBy' in other).toBe(false);
+    await expect(slept.renew(after)).rejects.toThrow(/lease ran out at 2026-11-29T07:11:00\.000Z/);
+    await expect(slept.renew(T0 + LEASE_MS)).rejects.toThrow(/ran out/);
+    expect(files()).toEqual(['20261129T074200Z-github-6-1.lock']);
+  });
+
   it('holds nothing and leaves nothing behind when the folder cannot be read', async () => {
     const broken: LocalStorage = Object.create(storage);
     broken.list = async () => {
