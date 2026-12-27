@@ -314,7 +314,7 @@ Honest and as of the end of December 2026:
 
 ## Licences
 
-This repository has no licence file yet. Until its owner has chosen one, ask before you reuse the code or pass it on.
+The code is under the [MIT licence](../LICENSE): you may use, change and pass it on, also to earn money, as long as the licence text stays with it. It does not cover anybody's face, voice or name.
 
 What it uses:
 

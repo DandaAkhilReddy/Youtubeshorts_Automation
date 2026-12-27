@@ -2,6 +2,7 @@
   "name": "youtubeshorts-automation",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Automated 59-second YouTube Shorts about distributed systems in English, Hindi and Telugu: Claude storyboards, ElevenLabs voice, Remotion animation, YouTube upload, MCP tools.",
   "engines": {

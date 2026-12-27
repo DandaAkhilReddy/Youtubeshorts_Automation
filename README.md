@@ -5,15 +5,15 @@
 | | What it makes | Start here |
 |---|---|---|
 | **News videos with a presenter** (`news/`): the way we work now | vertical films of 90 to 150 seconds: real videos, photographs, documents and map flights above, a talking presenter below (from your own portrait, or a drawn one), captions word by word, several languages | **[news/README.md](news/README.md)** |
-| **Animated Shorts** (everything else here) | 59-second and 3-minute diagrams that explain one system-design concept, in English, Hindi and Telugu, made and uploaded by a schedule | the rest of this page |
+| **Animated Shorts** (everything else here) | 59-second and 3-minute diagrams that explain one system-design concept, in English, Hindi and Telugu, made and uploaded by jobs on GitHub (their timers are switched off) | the rest of this page |
 
 Try the news videos, free and without any account: `npm install`, `npm run news -- setup`, `npm run news -- example`.
 
 Nobody's face, recordings, videos or keys are in this repository; you bring your own.
 
-**In a clone of your own** change `config/channel.json` before you use the animated Shorts: the ids of the voices there belong to the account of this channel and do nothing in another one, and `recorder.branch` names the branch this channel works on. Without a branch of that name on your `origin` a cloud session records no new 3-minute Short.
+**In a clone of your own** change `config/channel.json` before you use the animated Shorts: the ids of the voices there belong to the account of this channel and do nothing in another one. `recorder.branch` is the branch whose `content/recorder.json` a cloud session reads before it records a 3-minute Short: `main`, unless you work on another one.
 
-There is no licence file yet: until the owner has chosen one, ask before you reuse the code or pass it on.
+**Licence:** [MIT](LICENSE). You may use, change and pass on the code, also to earn money, as long as the licence text stays with it. It does not cover the channel's name, or the face and the voice of its owner. The projects this code uses have licences of their own: [Remotion](https://www.remotion.dev), for example, needs a paid one in larger companies.
 
 ## The animated Shorts
 
@@ -332,6 +332,8 @@ Secrets for these workflows, under **Settings > Secrets and variables > Actions*
 The weekly run takes about an hour or two for 21 videos (it starts no new video after 195 minutes, so it can record what it made before its limit, and a Saturday-morning run continues one that stopped). Starting **Weekly Shorts** by hand takes a week, days, topics, languages, a dry run (makes the videos without storing or recording anything) and a free preview without a voice. **Publish approved Shorts** takes a dry run.
 
 ## Posting every day
+
+**The timers are switched off.** The three jobs that make and post videos (`daily.yml`, `weekly.yml`, `publish.yml`) start only by hand, from the Actions tab, so that nothing is recorded or posted by itself. To switch a timer on, take the `#` away in front of `schedule:` and the lines below it in that file. The times named on this page are the ones that count then.
 
 In `"mode": "auto"`, `.github/workflows/daily.yml` runs once a day (17:47 IST) and on demand from the Actions tab; in review mode it uploads nothing. It picks the first topic in `content/curriculum.json` that a language still lacks (one not in `content/ledger.json`, not handed to you to upload by hand in `content/manual-posts.json`, and not covered by a video of your own in `content/own-videos.json`), writes its storyboard with Claude if there is none, produces and verifies one video per language, uploads each to its channel, and commits the ledger and any new storyboard.
 
