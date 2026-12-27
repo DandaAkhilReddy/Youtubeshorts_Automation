@@ -306,7 +306,7 @@ Honest and as of the end of December 2026:
 
 - **Linux is where we work.** macOS and Windows through WSL are prepared but were not tried. Drawing on rented computers works only from Linux on x86-64.
 - **Languages of the kit: English and Telugu.** Another one needs its font measured and its labels written ([kit/KIT.md](kit/KIT.md), "Setup"). The voice tools also know Hindi.
-- **These are cleaned-up copies of the tools we use every day.** In this form everything from `new` to `deliver` was run from end to end, in 1080 and in 4K, with a made-up voice and the drawn presenter, on Linux with Python 3.13. The recording (real ElevenLabs), the programs on the graphics card, everything in a real Azure or Databricks account, and the teams of agents were not yet run in this form, only their older versions or stand-ins. Begin with one short order and watch it.
+- **These are cleaned-up copies of the tools we use every day.** In this form everything from `new` to `deliver` was run from end to end, in 1080 and in 4K, with a made-up voice and the drawn presenter, on Linux with Python 3.13. The recording (real ElevenLabs), a real portrait (`face new`, `lay`), the programs on the graphics card, everything in a real Azure or Databricks account, and the teams of agents were not yet run in this form, only their older versions or stand-ins. Begin with one short order and watch it.
 - The computed face is good, not perfect: 84 percent of the lips that should close did so before our repair, and people see it.
 - The training of your own mouth is a recipe with numbers, not a button.
 - `check` finds much, not everything. In our films the last faults were found by a stranger who looked.

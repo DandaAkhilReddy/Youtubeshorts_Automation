@@ -15,6 +15,7 @@ WORK = tempfile.mkdtemp(prefix="news-test-")
 atexit.register(shutil.rmtree, WORK, True)
 os.environ["NEWS_WORK"] = WORK
 os.environ["NEWS_FAST"] = os.path.join(WORK, "fast")
+os.environ.setdefault("NEWS_PYTHON", sys.executable)  # the thrown-away folder has no Python environment of its own
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import story as st  # noqa: E402

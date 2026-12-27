@@ -348,12 +348,14 @@ function test(names) {
     return 1;
   }
   const failed = [];
+  // The tests work in folders of their own, where there is no Python environment: they get the one that setup made.
+  const env = {NEWS_PYTHON: python()};
   const js = files.filter((f) => f.endsWith('.mjs'));
-  if (js.length && run(process.execPath, ['--test', '--test-concurrency=2', ...js.map((f) => join(NEWS, f))]))
+  if (js.length && run(process.execPath, ['--test', '--test-concurrency=2', ...js.map((f) => join(NEWS, f))], env))
     failed.push('one of the *.test.mjs files (see above)');
   for (const f of files.filter((x) => x.endsWith('.py'))) {
     console.log(`\n${f}`);
-    if (run(python(), ['-B', join(NEWS, f)])) failed.push(f);
+    if (run(python(), ['-B', join(NEWS, f)], env)) failed.push(f);
   }
   console.log(failed.length ? `\nFAILED: ${failed.join(', ')}` : `\nAll ${files.length} test files are fine.`);
   return failed.length ? 1 : 0;
