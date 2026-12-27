@@ -1,0 +1,7 @@
+# the presenter's tools on YOUR computer (Python 3.10 or newer). The machine with the graphics card has its own list: gpu/requirements.txt
+numpy
+scipy
+opencv-python-headless
+mediapipe
+onnxruntime
+pillow

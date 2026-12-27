@@ -1,0 +1,39 @@
+{
+ "_": "The settings of a presenter. Everything here works as it is; character.py new writes a character.json with your own words beside your portrait, and what stands there wins. Face, seeds and limits were found in many blind tests in December 2026 (README.md, 'The settings and why').",
+ "name": "me",
+ "version": 1,
+ "consent": "",
+ "who": "A person with short dark hair",
+ "pronouns": ["They", "their"],
+ "wear": "wearing a plain dark blue blazer over a white shirt",
+ "instructions": {
+  "calm": "{who}, {wear}, in front of a plain light grey studio backdrop, reads the evening news in a calm, serious, confident voice. Relaxed level eyebrows, smooth forehead, steady friendly eyes. {They} speaks quietly, almost without opening {their} mouth: soft relaxed lips stay close together and hide {their} teeth. No smile, no grin, no raised eyebrows. {They} holds {their} head upright and level, with small natural nods and blinks. Head-and-shoulders shot, static camera, soft even studio lighting, realistic documentary footage, natural skin texture, sharp focus.",
+  "friendly": "{who}, {wear}, in front of a plain light grey studio backdrop, talks to the camera like to a good friend, in a calm, warm, natural voice, filmed with a real camera. {Their} head moves a little with the words, with small nods and tilts, and {their} shoulders move with it. Relaxed level eyebrows, smooth forehead, lively friendly eyes that blink now and then. {Their} jaw opens and closes naturally while speaking, and {their} soft lips cover most of {their} teeth."
+ },
+ "neck": 639,
+ "face": {
+  "size": "layer-816",
+  "steps": 4,
+  "shift": 1.5,
+  "k": 0.8,
+  "instruction": "calm",
+  "text_scale": 1.0,
+  "audio_scale": 1.0,
+  "seeds": [42, 7, 43, 44, 45, 46]
+ },
+ "trained": {},
+ "limits": {
+  "mouth_top": 0.31,
+  "wide_top": 0.96,
+  "brow_top": 0.48,
+  "teeth_top": 9.5,
+  "lips_delay_frames": 2,
+  "lips_match": [0.3, 0.36]
+ },
+ "soften": {"knee": 0.26, "keep": 0.3},
+ "cards": {
+  "A10 24 GB": {"piece": 231, "start": 100, "dollars_an_hour": 4.9},
+  "A100 80 GB": {"piece": 78, "start": 270, "dollars_an_hour": 4.45},
+  "H100 80 GB": {"piece": 45, "start": 200, "dollars_an_hour": 7.0}
+ }
+}

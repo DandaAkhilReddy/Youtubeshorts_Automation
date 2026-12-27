@@ -1,0 +1,13 @@
+{
+ "_": "The limits of lipjudge.py, from 20 pieces of 3 seconds of real phone videos of one speaker (December 2026). Only numbers. Make your own: lipjudge.py real <list.json>.",
+ "pieces": 20,
+ "closings": 35,
+ "limits": {"conf_real": 5.7, "conf_good": 4.4, "dist_real": 8.4, "dist_good": 9.0, "shut": 0.045, "gap": 0.08, "time_ms": 45},
+ "proof": {
+  "right voice": [6.51, 7.82],
+  "voice moved by 120 ms": [-0.46, 14.79],
+  "voice moved back by 120 ms": [-1.01, 15.34],
+  "voice moved by 240 ms": [-0.03, 14.36],
+  "voice of another piece": [-0.02, 14.52]
+ }
+}

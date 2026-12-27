@@ -1,0 +1,9 @@
+{
+ "_": "Your wardrobe. Copy it to WORK/presenter/<you>/wardrobe/outfits.json. id: file names; name: for you; wear: what the picture model is asked for (dress.py); words: how the instruction for the video says the clothes. Say only what is there, never what is missing ('without a tie'): a model may draw the thing that is named. Plain cloth: fine stripes, checks, logos and letters flicker in a video.",
+ "outfits": [
+  {"id": "navy-blazer", "name": "Navy blazer, white shirt", "wear": "a well-fitted plain navy blue blazer, worn open, over a plain white dress shirt whose top button is open; no tie", "words": "wearing a navy blue blazer over a white shirt with an open collar"},
+  {"id": "black-shirt", "name": "Black shirt", "wear": "a plain black cotton shirt with a normal collar, buttoned up except for the top button only, so the opening ends just below the collar; no tie, no jacket", "words": "wearing a black shirt with an open collar"},
+  {"id": "olive-jacket", "name": "Olive jacket, white T-shirt", "wear": "a plain olive green cotton bomber jacket, worn open, over a plain white crew-neck T-shirt; no tie", "words": "wearing an olive green jacket and a white T-shirt"},
+  {"id": "cream-blazer", "name": "Cream blazer, black T-shirt", "wear": "a well-fitted plain cream-coloured (light beige) blazer, worn open, over a plain black crew-neck T-shirt; no tie", "words": "wearing a cream blazer and a black T-shirt"}
+ ]
+}
