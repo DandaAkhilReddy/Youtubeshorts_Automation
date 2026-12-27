@@ -1,0 +1,119 @@
+{
+ "film": "ex-clock",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "clock",
+   "narration": {
+    "en": "Count with {one}me: one, {two}two seconds, and it {stop}stops. {lap}On the laptop the {go}clock runs too, until the {limit}limit is over. {down}Three, two, one, {out}and out of {zero}time."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "phone",
+     "plate": "phone_raw",
+     "about": "two seconds on a stopwatch",
+     "screen": {
+      "app": "clock",
+      "title": "ORDER 42",
+      "to": 2
+     },
+     "do": [
+      {
+       "at": "one",
+       "act": "run",
+       "until": "stop"
+      }
+     ]
+    },
+    {
+     "at": "two",
+     "closer": true,
+     "about": "it stops at two",
+     "crop": {
+      "part": "ring"
+     }
+    },
+    {
+     "at": "lap",
+     "use": "laptop",
+     "plate": "screen",
+     "about": "the app waits and gives up",
+     "screen": {
+      "app": "clock",
+      "title": "Waiting for the shop",
+      "note": "limit 30 s",
+      "to": 30,
+      "decimals": 0,
+      "light": true
+     },
+     "do": [
+      {
+       "at": "go",
+       "act": "run",
+       "until": "limit"
+      }
+     ]
+    },
+    {
+     "at": "limit",
+     "closer": true,
+     "about": "the limit is over",
+     "crop": {
+      "part": "all"
+     },
+     "do": [
+      {
+       "at": "limit",
+       "act": "alarm",
+       "text": "timeout"
+      }
+     ]
+    },
+    {
+     "at": "down",
+     "use": "phone",
+     "plate": "customer",
+     "about": "a countdown",
+     "screen": {
+      "app": "clock",
+      "title": "Next offer",
+      "from": 3,
+      "to": 0,
+      "decimals": 0,
+      "tone": "amber"
+     },
+     "do": [
+      {
+       "at": "down",
+       "act": "run",
+       "until": "zero"
+      }
+     ]
+    },
+    {
+     "at": "out",
+     "closer": true,
+     "about": "out of time",
+     "crop": {
+      "part": "ring"
+     },
+     "do": [
+      {
+       "at": "zero",
+       "act": "pulse"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

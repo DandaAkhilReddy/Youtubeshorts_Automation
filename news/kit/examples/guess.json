@@ -1,0 +1,113 @@
+{
+ "film": "ex-guess",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "guess",
+   "narration": {
+    "en": "{o1}Pick one of {o2}these four, and {o3}lock it {o4}in. {pick}Mine is this. {run}Three, two, one, {end}time is up. {ph}How many refunds? {p2}You say one. {ans}It is two!"
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "screen",
+     "about": "pick a suspect",
+     "screen": {
+      "app": "guess",
+      "ask": "Who is the time thief?",
+      "options": [
+       "Radio waves",
+       "Cables",
+       "Database",
+       "AI model"
+      ]
+     },
+     "do": [
+      {
+       "at": "o1",
+       "act": "option"
+      },
+      {
+       "at": "o2",
+       "act": "option"
+      },
+      {
+       "at": "o3",
+       "act": "option"
+      },
+      {
+       "at": "o4",
+       "act": "option"
+      }
+     ]
+    },
+    {
+     "at": "pick",
+     "closer": true,
+     "about": "one is locked in",
+     "crop": {
+      "part": "all"
+     },
+     "do": [
+      {
+       "at": "pick",
+       "act": "pick",
+       "n": 3
+      },
+      {
+       "at": "run",
+       "act": "run",
+       "until": "end"
+      }
+     ]
+    },
+    {
+     "at": "ph",
+     "use": "phone",
+     "plate": "phone_raw",
+     "about": "one or two",
+     "crop": {
+      "part": "all"
+     },
+     "screen": {
+      "app": "guess",
+      "ask": "How many refunds does Priya get?",
+      "options": [
+       "One",
+       "Two"
+      ],
+      "answer": 2
+     },
+     "do": [
+      {
+       "at": "p2",
+       "act": "pick",
+       "n": 1
+      }
+     ]
+    },
+    {
+     "at": "ans",
+     "closer": true,
+     "about": "two",
+     "crop": "line",
+     "do": [
+      {
+       "at": "ans",
+       "act": "answer"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

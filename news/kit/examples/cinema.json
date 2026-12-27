@@ -1,0 +1,275 @@
+{
+ "film": "ex-cinema",
+ "gold": "212",
+ "clock": "Mon 28 Dec 12:20",
+ "scenes": [
+  {
+   "id": "wall",
+   "narration": {
+    "en": "The big screen {sign}waits in the dark. {go}Now the film begins, {two}and one wish {next}follows the other. {red}But who started it so early?",
+    "te": "పెద్ద screen {sign}చీకట్లో ఎదురు చూస్తోంది. {go}ఇప్పుడు film మొదలైంది, {two}ఒక wish తర్వాత {next}ఇంకో wish వస్తుంది. {red}కానీ ఎవరు ఇంత ముందుగా?"
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "lunch_hall",
+     "crop": "wide",
+     "about": "the wall screen waits; a quiet play sign",
+     "screen": {
+      "app": "cinema",
+      "off": true,
+      "length": "1:36",
+      "cards": [
+       {
+        "lines": [
+         "May your home",
+         "be full of [[light]]"
+        ],
+        "by": "Uncle Mohan, page 7"
+       },
+       {
+        "lines": [
+         {
+          "en": "Dear Priya",
+          "te": "ప్రియమైన Priya,"
+         },
+         {
+          "en": "and [[Ramesh]]",
+          "te": "[[రమేష్]]"
+         }
+        ],
+        "by": "Grandma, page 212"
+       }
+      ]
+     },
+     "do": [
+      {
+       "at": "sign",
+       "act": "sign"
+      }
+     ]
+    },
+    {
+     "at": "go",
+     "closer": true,
+     "crop": "screen",
+     "about": "the film begins",
+     "do": [
+      {
+       "at": "go",
+       "act": "play"
+      }
+     ]
+    },
+    {
+     "at": "two",
+     "closer": true,
+     "crop": {
+      "part": "card"
+     },
+     "about": "the next wish comes softly",
+     "do": [
+      {
+       "at": "next",
+       "act": "next"
+      }
+     ]
+    },
+    {
+     "at": "red",
+     "use": "laptop",
+     "plate": "desk",
+     "crop": "screen",
+     "about": "it starts by itself, too early",
+     "screen": {
+      "app": "cinema",
+      "off": true,
+      "length": "1:36",
+      "cards": [
+       {
+        "lines": [
+         "For Priya",
+         "and Ravi"
+        ]
+       }
+      ],
+      "name": "Chintu's film"
+     },
+     "do": [
+      {
+       "at": "red",
+       "act": "alarm",
+       "text": "Too early!",
+       "after": 4
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "name",
+   "narration": {
+    "en": "On his laptop one word is covered. {show}There is the old name! {stop}He stops the film. {old}The old name goes, {new}the new one comes.",
+    "te": "తన laptop లో ఒక మాట కనిపించదు. {show}ఇదిగో పాత పేరు! {stop}Film ఆపేశాడు. {old}పాత పేరు పోతుంది, {new}కొత్త పేరు వస్తుంది."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "screen",
+     "about": "a word is covered",
+     "screen": {
+      "app": "cinema",
+      "name": "Chintu's film",
+      "length": "1:36",
+      "time": "0:41",
+      "playing": true,
+      "cards": [
+       {
+        "lines": [
+         {
+          "en": "Dear Priya",
+          "te": "ప్రియమైన Priya,"
+         },
+         {
+          "en": "and [[Ramesh]]",
+          "te": "[[రమేష్]]"
+         }
+        ],
+        "by": "Grandma, page 212"
+       }
+      ]
+     }
+    },
+    {
+     "at": "show",
+     "closer": true,
+     "crop": {
+      "part": "gold"
+     },
+     "about": "the old name",
+     "do": [
+      {
+       "at": "show",
+       "act": "show",
+       "word": {
+        "en": "Ramesh",
+        "te": "రమేష్"
+       }
+      }
+     ]
+    },
+    {
+     "at": "stop",
+     "use": "phone",
+     "plate": "phone",
+     "about": "paused",
+     "screen": {
+      "app": "cinema",
+      "name": "Chintu's film",
+      "length": "1:36",
+      "time": "0:44",
+      "cards": [
+       {
+        "lines": [
+         {
+          "en": "Dear Priya",
+          "te": "ప్రియమైన Priya,"
+         },
+         {
+          "en": "and [[Ramesh]]",
+          "te": "[[రమేష్]]"
+         }
+        ],
+        "by": "Grandma, page 212"
+       }
+      ]
+     },
+     "do": [
+      {
+       "at": "stop",
+       "act": "pause"
+      }
+     ],
+     "keep": "card"
+    },
+    {
+     "at": "old",
+     "closer": true,
+     "crop": {
+      "part": "card"
+     },
+     "about": "the name is written anew",
+     "do": [
+      {
+       "at": "old",
+       "act": "write",
+       "word": {
+        "en": "Ramesh",
+        "te": "రమేష్"
+       },
+       "to": {
+        "en": "Ravi",
+        "te": "రవి"
+       },
+       "until": "new"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hand",
+   "narration": {
+    "en": "Grandpa reads it from far away, {gone}and it is gone.",
+    "te": "తాతయ్య దూరం నుంచి చదివారు, {gone}అది పోయింది."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "grandpa_hand",
+     "crop": "screen",
+     "about": "the same words on a screen out of focus; they keep clear of the hand",
+     "screen": {
+      "app": "cinema",
+      "clear": "right",
+      "cards": [
+       {
+        "lines": [
+         {
+          "en": "Dear Priya",
+          "te": "ప్రియమైన Priya,"
+         },
+         {
+          "en": "and [[Ramesh]]",
+          "te": "[[రమేష్]]"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "at": "gone",
+     "closer": true,
+     "crop": {
+      "part": "card"
+     },
+     "about": "the name is gone",
+     "do": [
+      {
+       "at": "gone",
+       "act": "hide",
+       "word": {
+        "en": "Ramesh",
+        "te": "రమేష్"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,144 @@
+{
+ "film": "ex-printer",
+ "title": "the label printer",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  },
+  "te": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "day",
+   "narration": {
+    "en": "Day {day}one of learning {ai}AI, from {zero}zero to hero.",
+    "te": "{day}మొదటి రోజు: {ai}AI నేర్చుకుందాం, {zero}zero నుంచి hero వరకు."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "printer",
+     "plate": "printer",
+     "about": "the day is printed",
+     "lines": [
+      "DAY 1",
+      "LEARNING AI",
+      "---",
+      {
+       "text": "FROM ZERO",
+       "size": "small"
+      },
+      {
+       "boxes": [
+        1,
+        10
+       ]
+      },
+      {
+       "text": "TO HERO",
+       "size": "small"
+      }
+     ],
+     "do": [
+      {
+       "at": "day",
+       "act": "feed",
+       "to": 1,
+       "after": -6
+      },
+      {
+       "at": "ai",
+       "act": "feed",
+       "to": 2
+      }
+     ]
+    },
+    {
+     "at": "zero",
+     "closer": true,
+     "about": "from zero to hero",
+     "do": [
+      {
+       "at": "zero",
+       "act": "feed"
+      },
+      {
+       "at": "zero",
+       "act": "snip",
+       "after": 20
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bill",
+   "narration": {
+    "en": "Here is the {bill}bill. The database: {three}nothing. And the {rest}rest?",
+    "te": "ఇదిగో {bill}bill. Database: {three}ఏమీ లేదు. మరి {rest}మిగతాది?"
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "printer",
+     "plate": "printer",
+     "about": "the bill of two seconds",
+     "lines": [
+      "ORDER 42",
+      "---",
+      {
+       "text": "answer",
+       "right": "2.0 s"
+      },
+      {
+       "text": "database",
+       "right": "3 ms"
+      },
+      {
+       "text": "the rest",
+       "right": "?"
+      }
+     ],
+     "do": [
+      {
+       "at": "bill",
+       "act": "feed",
+       "to": 3,
+       "after": -8
+      },
+      {
+       "at": "three",
+       "act": "feed",
+       "to": 4
+      }
+     ]
+    },
+    {
+     "at": "rest",
+     "closer": true,
+     "about": "what took the rest?",
+     "do": [
+      {
+       "at": "rest",
+       "act": "feed"
+      },
+      {
+       "at": "rest",
+       "act": "mark",
+       "line": 5,
+       "after": 14
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

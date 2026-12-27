@@ -1,0 +1,224 @@
+{
+ "film": "ex-cable",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "port",
+   "narration": {
+    "en": "Each app {plugs}plugs in the same {way}way. {click}Click! The {shared}shared way of plugging in."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "cable",
+     "plate": "port_out",
+     "about": "the second app plugs into the same kind of port",
+     "print": {
+      "flagLeft": [
+       "SHOP",
+       "ASSISTANT"
+      ],
+      "flagRight": [
+       "CODE",
+       "HELPER"
+      ],
+      "label": "MCP"
+     },
+     "do": [
+      {
+       "at": "plugs",
+       "act": "near",
+       "until": "way"
+      },
+      {
+       "at": "click",
+       "act": "plug"
+      }
+     ]
+    },
+    {
+     "at": "shared",
+     "use": "cable",
+     "plate": "port_in",
+     "crop": "label",
+     "about": "the port has a name",
+     "print": {
+      "flagLeft": [
+       "SHOP",
+       "ASSISTANT"
+      ],
+      "flagRight": [
+       "CODE",
+       "HELPER"
+      ],
+      "label": "MCP"
+     },
+     "keep": "none",
+     "do": [
+      {
+       "at": "shared",
+       "act": "pulse"
+      },
+      {
+       "at": "shared",
+       "act": "link",
+       "after": 12
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tangle",
+   "narration": {
+    "en": "Now {count}count them: one, {b}two, {c}three. {snap}Snap! They {hang}break."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "cable",
+     "plate": "tangle6",
+     "about": "six custom connectors, counted",
+     "print": {
+      "chat_orders": [
+       "1",
+       "CHAT",
+       "ORDERS"
+      ],
+      "chat_files": [
+       "2",
+       "CHAT",
+       "FILES"
+      ],
+      "chat_code": [
+       "3",
+       "CHAT",
+       "CODE"
+      ],
+      "helper_orders": [
+       "4",
+       "HELPER",
+       "ORDERS"
+      ],
+      "helper_files": [
+       "5",
+       "HELPER",
+       "FILES"
+      ],
+      "helper_code": [
+       "6",
+       "HELPER",
+       "CODE"
+      ]
+     },
+     "do": [
+      {
+       "at": "count",
+       "act": "tag",
+       "n": 4
+      },
+      {
+       "at": "b",
+       "act": "tag",
+       "n": 5
+      },
+      {
+       "at": "c",
+       "act": "tag",
+       "n": 6
+      }
+     ]
+    },
+    {
+     "at": "snap",
+     "use": "cable",
+     "plate": "snap_in",
+     "about": "two connectors are torn out",
+     "keep": "none",
+     "print": {
+      "left": [
+       "1",
+       "CHAT",
+       "ORDERS"
+      ],
+      "right": [
+       "4",
+       "HELPER",
+       "ORDERS"
+      ]
+     },
+     "do": [
+      {
+       "at": "snap",
+       "act": "snap",
+       "after": 6
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fiber",
+   "narration": {
+    "en": "Then it {races}races as light through {glass}glass fiber. {routers}Routers read where it goes and {pass}pass it {end}on."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "cable",
+     "plate": "fiber_tips",
+     "crop": "wide",
+     "about": "flashes of light in glass fiber",
+     "keep": "none",
+     "do": [
+      {
+       "at": "races",
+       "act": "fibers"
+      }
+     ]
+    },
+    {
+     "at": "routers",
+     "use": "cable",
+     "plate": "switch_cables",
+     "crop": "wide",
+     "about": "a router passes it on",
+     "keep": "none",
+     "do": [
+      {
+       "at": "routers",
+       "act": "stream"
+      },
+      {
+       "at": "pass",
+       "act": "pulse",
+       "cable": "yellow",
+       "color": "amber"
+      }
+     ]
+    },
+    {
+     "at": "end",
+     "closer": true,
+     "crop": {
+      "focus": [
+       950,
+       1000
+      ],
+      "zoom": 1.1
+     },
+     "about": "closer",
+     "keep": "none"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,152 @@
+{
+ "film": "ex-form",
+ "title": "a form: sign in, refund",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  },
+  "te": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "sign",
+   "narration": {
+    "en": "{mail}You sign in with your {pass}password. Then you {press}press.",
+    "te": "{mail}మీ mail ఇచ్చి, {pass}password type చేసి, {press}నొక్కుతారు."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "type_a",
+     "about": "you sign in yourself",
+     "screen": {
+      "app": "form",
+      "title": "Sign in to your shop",
+      "icon": "lock",
+      "fields": [
+       {
+        "label": "Email",
+        "value": "you@shop.example"
+       },
+       {
+        "label": "Password",
+        "value": "mysecret",
+        "secret": true
+       }
+      ],
+      "button": "Sign in"
+     },
+     "do": [
+      {
+       "at": "mail",
+       "act": "type",
+       "until": "pass"
+      },
+      {
+       "at": "pass",
+       "act": "type",
+       "after": 5
+      }
+     ]
+    },
+    {
+     "at": "press",
+     "use": "laptop",
+     "plate": "hands",
+     "about": "you press the button",
+     "screen": {
+      "app": "form",
+      "title": "Sign in to your shop",
+      "icon": "lock",
+      "fields": [
+       {
+        "label": "Email",
+        "value": "you@shop.example"
+       },
+       {
+        "label": "Password",
+        "value": "mysecret",
+        "secret": true
+       }
+      ],
+      "button": "Sign in"
+     },
+     "do": [
+      {
+       "at": "press",
+       "act": "point",
+       "to": "button",
+       "after": -6
+      },
+      {
+       "at": "press",
+       "act": "press",
+       "after": 6
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pay",
+   "narration": {
+    "en": "You {again}send it again, and it pays {done}twice.",
+    "te": "మళ్ళీ {again}send చేస్తే {done}రెండుసార్లు."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "screen",
+     "about": "a refund is paid twice",
+     "screen": {
+      "app": "form",
+      "title": "Refund for order 42",
+      "icon": "money",
+      "fields": [
+       {
+        "label": "Amount",
+        "value": "18.00"
+       }
+      ],
+      "button": "Send refund",
+      "tone": "danger",
+      "done": {
+       "title": "Refund sent twice",
+       "line": "18.00 + 18.00",
+       "tone": "bad"
+      }
+     },
+     "do": [
+      {
+       "at": "again",
+       "act": "press"
+      }
+     ]
+    },
+    {
+     "at": "done",
+     "closer": true,
+     "about": "it paid twice",
+     "do": [
+      {
+       "at": "done",
+       "act": "done",
+       "after": 3
+      }
+     ],
+     "crop": "screen"
+    }
+   ]
+  }
+ ]
+}

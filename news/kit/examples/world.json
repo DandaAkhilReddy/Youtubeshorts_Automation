@@ -1,0 +1,253 @@
+{
+ "film": "ex-world",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "world",
+   "narration": {
+    "en": "Your question {ping}lights up her phone. It {sig}flies by radio to a {send}cell tower. {tow}The tower {wait}catches it. {str}Someone else is {spot}listening. {fib}Then light {burst}races through glass, {tag}two hundred kilometers in a {ms}millisecond. {dc}Far away stands a {bld}data center. {city}The city {road}never sleeps. {watch}Two seconds {race}on the watch, {glass}and the sand runs. {rain}On sale day {crowd}everybody asks at once. {queue}They all {q2}wait in a queue. {cafe}The {bell}gift arrives."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "world",
+     "plate": "woman_phone_night",
+     "about": "the customer asks",
+     "crop": "near",
+     "do": [
+      {
+       "at": "ping",
+       "act": "ping"
+      }
+     ]
+    },
+    {
+     "at": "sig",
+     "use": "world",
+     "plate": "phone_to_tower",
+     "about": "by radio to the tower",
+     "do": [
+      {
+       "at": "sig",
+       "act": "signal",
+       "from": "phone",
+       "to": "antenna"
+      },
+      {
+       "at": "send",
+       "act": "send",
+       "from": "phone",
+       "to": "antenna",
+       "chip": "order 42?"
+      }
+     ]
+    },
+    {
+     "at": "tow",
+     "use": "world",
+     "plate": "tower_blue_hour",
+     "about": "the tower catches it",
+     "crop": "near",
+     "do": [
+      {
+       "at": "tow",
+       "act": "signal",
+       "from": "antenna",
+       "color": "amber"
+      }
+     ]
+    },
+    {
+     "at": "str",
+     "use": "world",
+     "plate": "man_bus_stop",
+     "about": "a stranger listens",
+     "crop": "mid",
+     "do": [
+      {
+       "at": "str",
+       "act": "signal",
+       "from": [
+        345,
+        260
+       ],
+       "to": "phone",
+       "color": "red"
+      },
+      {
+       "at": "spot",
+       "act": "spot",
+       "spot": "stranger",
+       "r": 300
+      }
+     ]
+    },
+    {
+     "at": "fib",
+     "use": "world",
+     "plate": "fiber_tips",
+     "about": "light in glass",
+     "do": [
+      {
+       "at": "fib",
+       "act": "stream",
+       "path": "fibers",
+       "color": "cyan"
+      },
+      {
+       "at": "burst",
+       "act": "burst"
+      }
+     ]
+    },
+    {
+     "at": "tag",
+     "closer": true,
+     "about": "two hundred kilometers",
+     "crop": "near",
+     "do": [
+      {
+       "at": "tag",
+       "act": "tag",
+       "spot": [
+        640,
+        800
+       ],
+       "text": "200 km in 1 ms",
+       "side": "up",
+       "far": 170
+      }
+     ]
+    },
+    {
+     "at": "dc",
+     "use": "world",
+     "plate": "dc_building_dusk",
+     "about": "the data center",
+     "crop": "near",
+     "do": [
+      {
+       "at": "dc",
+       "act": "stream",
+       "path": "in",
+       "color": "cyan"
+      },
+      {
+       "at": "bld",
+       "act": "tag",
+       "spot": "building",
+       "text": "DATA CENTER",
+       "side": "up",
+       "color": "amber",
+       "far": 330
+      }
+     ]
+    },
+    {
+     "at": "city",
+     "use": "world",
+     "plate": "highway_night",
+     "about": "the road",
+     "crop": "wide",
+     "do": [
+      {
+       "at": "road",
+       "act": "stream",
+       "path": "road",
+       "color": "amber",
+       "speed": 0.5
+      }
+     ]
+    },
+    {
+     "at": "watch",
+     "use": "world",
+     "plate": "wristwatch",
+     "about": "the watch runs",
+     "crop": "watch",
+     "do": [
+      {
+       "at": "race",
+       "act": "race",
+       "turns": 1
+      }
+     ]
+    },
+    {
+     "at": "glass",
+     "use": "world",
+     "plate": "hourglass",
+     "about": "sand runs",
+     "crop": "near"
+    },
+    {
+     "at": "rain",
+     "use": "world",
+     "plate": "crowd_rain",
+     "about": "everybody at once",
+     "crop": "near",
+     "do": [
+      {
+       "at": "crowd",
+       "act": "ping"
+      }
+     ]
+    },
+    {
+     "at": "queue",
+     "use": "world",
+     "plate": "taxi_queue",
+     "about": "a queue",
+     "do": [
+      {
+       "at": "q2",
+       "act": "tag",
+       "spot": "first",
+       "text": "1st",
+       "side": "up",
+       "far": 70
+      },
+      {
+       "at": "q2",
+       "act": "tag",
+       "spot": "second",
+       "text": "2nd",
+       "side": "up",
+       "far": 90,
+       "after": 6
+      }
+     ]
+    },
+    {
+     "at": "cafe",
+     "use": "world",
+     "plate": "gift_door",
+     "about": "the gift at the door",
+     "print": {
+      "gift": [
+       "FOR MOM"
+      ]
+     },
+     "crop": "near",
+     "do": [
+      {
+       "at": "bell",
+       "act": "glow",
+       "spot": "bell",
+       "color": "amber",
+       "r": 22
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,184 @@
+{
+ "film": "ex-timebar",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "timebar",
+   "narration": {
+    "en": "Your {total}two seconds. {split}Who used them? The model {light}took nearly all of it. {cmp}One trip nearby is short, {across}across the world longer, a {blink}blink longer still. {mon}On the big screen, {parts}part by {two}part by {three}part."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "screen",
+     "about": "two seconds, divided",
+     "screen": {
+      "app": "timebar",
+      "title": "Where did they go?",
+      "total": "2.0 s",
+      "parts": [
+       {
+        "name": "AI model",
+        "s": 1.6,
+        "tone": "violet"
+       },
+       {
+        "name": "All the trips",
+        "s": 0.39,
+        "value": "0.4 s",
+        "tone": "cyan"
+       },
+       {
+        "name": "Database",
+        "s": 0.003,
+        "tone": "amber"
+       }
+      ]
+     },
+     "do": [
+      {
+       "at": "total",
+       "act": "total"
+      },
+      {
+       "at": "split",
+       "act": "split"
+      }
+     ]
+    },
+    {
+     "at": "light",
+     "closer": true,
+     "about": "the model took most of it",
+     "crop": {
+      "part": "all"
+     },
+     "do": [
+      {
+       "at": "light",
+       "act": "light",
+       "part": 1
+      }
+     ]
+    },
+    {
+     "at": "cmp",
+     "use": "phone",
+     "plate": "phone_raw",
+     "about": "a trip is shorter than a blink",
+     "crop": {
+      "part": "all"
+     },
+     "screen": {
+      "app": "timebar",
+      "view": "compare",
+      "title": "Faster than a blink",
+      "parts": [
+       {
+        "name": "One trip nearby",
+        "s": 0.03,
+        "tone": "cyan"
+       },
+       {
+        "name": "Across the world",
+        "s": 0.1,
+        "tone": "violet"
+       },
+       {
+        "name": "A blink",
+        "s": 0.15,
+        "tone": "grey"
+       }
+      ]
+     },
+     "do": [
+      {
+       "at": "cmp",
+       "act": "part"
+      }
+     ]
+    },
+    {
+     "at": "across",
+     "closer": true,
+     "about": "both against a blink",
+     "crop": {
+      "part": "rows"
+     },
+     "do": [
+      {
+       "at": "across",
+       "act": "part"
+      },
+      {
+       "at": "blink",
+       "act": "part"
+      }
+     ]
+    },
+    {
+     "at": "mon",
+     "use": "monitor",
+     "plate": "racks",
+     "about": "the same on the monitor in the hall",
+     "screen": {
+      "app": "timebar",
+      "dark": true,
+      "title": "One question",
+      "total": "2.0 s",
+      "parts": [
+       {
+        "name": "ask the shop",
+        "s": 0.6,
+        "tone": "violet"
+       },
+       {
+        "name": "trips",
+        "s": 0.4,
+        "tone": "cyan"
+       },
+       {
+        "name": "write the reply",
+        "s": 1,
+        "tone": "violet"
+       }
+      ]
+     },
+     "do": [
+      {
+       "at": "parts",
+       "act": "part"
+      }
+     ]
+    },
+    {
+     "at": "two",
+     "closer": true,
+     "about": "part by part",
+     "crop": {
+      "part": "all"
+     },
+     "do": [
+      {
+       "at": "two",
+       "act": "part"
+      },
+      {
+       "at": "three",
+       "act": "part"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

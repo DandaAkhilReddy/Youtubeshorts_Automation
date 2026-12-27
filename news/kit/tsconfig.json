@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {"allowJs": false, "noEmit": true},
+  "include": ["./**/*.ts", "./**/*.tsx", "../../src/video/assets.d.ts"]
+}

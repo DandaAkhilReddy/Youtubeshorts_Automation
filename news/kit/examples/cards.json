@@ -1,0 +1,161 @@
+{
+ "film": "ex-cards",
+ "title": "large cards: suspects, files, choices",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  },
+  "te": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "who",
+   "narration": {
+    "en": "Radio, {b}cables, {c}database, or {d}model? {pick}Pick one now.",
+    "te": "Radio, {b}cables, {c}database, {d}model? {pick}ఎంచుకోండి."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "screen",
+     "about": "four suspects",
+     "screen": {
+      "app": "cards",
+      "title": "Who is the thief?",
+      "cards": [
+       {
+        "title": "Radio",
+        "icon": "radio"
+       },
+       {
+        "title": "Cables",
+        "icon": "cable"
+       },
+       {
+        "title": "Database",
+        "icon": "database"
+       },
+       {
+        "title": "AI model",
+        "icon": "model"
+       }
+      ]
+     },
+     "do": [
+      {
+       "at": "b",
+       "act": "card",
+       "card": 2
+      },
+      {
+       "at": "c",
+       "act": "card",
+       "card": 3
+      },
+      {
+       "at": "d",
+       "act": "card",
+       "card": 4
+      }
+     ]
+    },
+    {
+     "at": "pick",
+     "closer": true,
+     "about": "you pick one",
+     "do": [
+      {
+       "at": "pick",
+       "act": "pick",
+       "card": 4
+      }
+     ],
+     "crop": "screen"
+    }
+   ]
+  },
+  {
+   "id": "clear",
+   "narration": {
+    "en": "The {one}first is clean. The second is {two}out. The third? {three}Guilty.",
+    "te": "{one}మొదటిది బాగుంది. రెండోది {two}out. మూడోది? {three}Guilty."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "hands",
+     "about": "three files are judged",
+     "screen": {
+      "app": "cards",
+      "cards": [
+       {
+        "title": "Orders",
+        "line": "orders.csv",
+        "icon": "file"
+       },
+       {
+        "title": "Photos",
+        "line": "12 pictures",
+        "icon": "picture"
+       },
+       {
+        "title": "Bank",
+        "line": "bank.pdf",
+        "icon": "bank",
+        "tone": "danger"
+       }
+      ]
+     },
+     "do": [
+      {
+       "at": "one",
+       "act": "stamp",
+       "card": 1,
+       "text": "NOT GUILTY"
+      }
+     ]
+    },
+    {
+     "at": "two",
+     "closer": true,
+     "about": "the second is out",
+     "do": [
+      {
+       "at": "two",
+       "act": "out",
+       "card": 2,
+       "after": 3
+      }
+     ],
+     "crop": "screen",
+     "optional": true
+    },
+    {
+     "at": "three",
+     "closer": true,
+     "about": "the third is guilty",
+     "do": [
+      {
+       "at": "three",
+       "act": "stamp",
+       "card": 3,
+       "text": "GUILTY",
+       "tone": "bad"
+      }
+     ],
+     "crop": "screen"
+    }
+   ]
+  }
+ ]
+}

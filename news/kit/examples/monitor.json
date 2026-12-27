@@ -1,0 +1,192 @@
+{
+ "film": "ex-monitor",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "read",
+   "narration": {
+    "en": "The model {reads}reads your {tools}tool list. Then it {thinks}thinks, and {writes}writes a {short}request. {text}Only text."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "monitor",
+     "plate": "model_bay",
+     "crop": "wide",
+     "move": "truck",
+     "about": "the model reads the page it was given",
+     "screen": {
+      "app": "model",
+      "rows": [
+       [
+        "question",
+        "Where is order 42?"
+       ],
+       [
+        "tools",
+        "from your server"
+       ],
+       {
+        "tool": "find_order",
+        "text": "Use when someone asks"
+       },
+       {
+        "tool": "cancel_order",
+        "text": "Use when cancelling"
+       },
+       [
+        "today",
+        "Tue 22 Dec"
+       ]
+      ]
+     },
+     "do": [
+      {
+       "at": "@start",
+       "act": "arrive",
+       "part": "panels",
+       "color": "violet",
+       "after": 2
+      },
+      {
+       "at": "@start",
+       "act": "dock",
+       "after": 10
+      },
+      {
+       "at": "reads",
+       "act": "read",
+       "until": "@end"
+      }
+     ]
+    },
+    {
+     "at": "thinks",
+     "use": "monitor",
+     "plate": "racks",
+     "about": "the model writes a call, only text",
+     "screen": {
+      "app": "model",
+      "rows": [
+       [
+        "question",
+        "Where is order 42?"
+       ],
+       [
+        "tools",
+        "find_order, cancel_order"
+       ]
+      ],
+      "out": "find_order",
+      "args": "{\"order_number\": \"42\"}",
+      "note": "just text. Nothing has run."
+     },
+     "do": [
+      {
+       "at": "thinks",
+       "act": "think"
+      },
+      {
+       "at": "writes",
+       "act": "write"
+      },
+      {
+       "at": "short",
+       "act": "args"
+      }
+     ]
+    },
+    {
+     "at": "text",
+     "closer": true,
+     "crop": {
+      "part": "out"
+     },
+     "about": "nothing has run",
+     "do": [
+      {
+       "at": "text",
+       "act": "note"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tool",
+   "narration": {
+    "en": "The {name}name says {when}when to use {order}it. No {number}number? Fail. {again}Second round: it {works}works {end}again."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "monitor",
+     "plate": "model_bay",
+     "about": "one tool as the model reads it",
+     "screen": {
+      "app": "model",
+      "tool": {
+       "name": "find_order",
+       "when": "Use when someone asks where an order is",
+       "needs": "order_number"
+      }
+     },
+     "do": [
+      {
+       "at": "name",
+       "act": "read",
+       "until": "order"
+      },
+      {
+       "at": "number",
+       "act": "miss"
+      }
+     ]
+    },
+    {
+     "at": "again",
+     "use": "monitor",
+     "plate": "racks",
+     "about": "the second time the model works",
+     "screen": {
+      "app": "model",
+      "round": "round 2",
+      "in": "42: shipped yesterday",
+      "out": "Your order shipped yesterday!"
+     },
+     "do": [
+      {
+       "at": "again",
+       "act": "dock",
+       "after": 6
+      },
+      {
+       "at": "works",
+       "act": "work"
+      },
+      {
+       "at": "works",
+       "act": "write"
+      }
+     ]
+    },
+    {
+     "at": "end",
+     "closer": true,
+     "crop": {
+      "part": "out"
+     },
+     "about": "closer"
+    }
+   ]
+  }
+ ]
+}

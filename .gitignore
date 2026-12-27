@@ -26,3 +26,23 @@ client_secret*.json
 
 # Freefall run logs (they can hold what was on screen or typed)
 runs/
+
+# The news videos: everything that is made, and your own settings
+news/work/
+news/config.json
+news/kit.local.json
+
+# A face, a voice, a video that was laid into the main folder by mistake (they belong into news/work/)
+/*.jpg
+/*.jpeg
+/*.png
+/*.webp
+/*.heic
+/*.mp4
+/*.mov
+/*.wav
+/*.mp3
+/*.m4a
+
+# Python's own leftovers
+__pycache__/

@@ -1,0 +1,131 @@
+{
+ "film": "ex-comments",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "comments",
+   "narration": {
+    "en": "Ever {l}tapped pay twice? {c1}Tell me in the {c2}comments. {lap}So {type}what would your own comment say? {read}I read {c3}every one."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "phone",
+     "plate": "customer",
+     "about": "tell me in the comments",
+     "crop": {
+      "part": "top"
+     },
+     "screen": {
+      "app": "comments",
+      "ask": "Ever tapped Pay twice?",
+      "list": [
+       {
+        "name": "Meera",
+        "text": "Twice. On a train.",
+        "likes": 214
+       },
+       {
+        "name": "Arjun",
+        "text": "My bank called me!",
+        "likes": 87
+       }
+      ]
+     },
+     "do": [
+      {
+       "at": "l",
+       "act": "light"
+      }
+     ]
+    },
+    {
+     "at": "c1",
+     "closer": true,
+     "about": "answers come in",
+     "crop": {
+      "part": "top"
+     },
+     "do": [
+      {
+       "at": "c1",
+       "act": "comment"
+      },
+      {
+       "at": "c2",
+       "act": "comment"
+      }
+     ]
+    },
+    {
+     "at": "lap",
+     "use": "phone",
+     "plate": "customer_type",
+     "about": "what would yours say",
+     "screen": {
+      "app": "comments",
+      "ask": "Would you trust cafe Wi-Fi now?",
+      "mine": "Only if it is locked",
+      "keyboard": true,
+      "list": [
+       {
+        "name": "Sana",
+        "text": "With a lock, yes",
+        "likes": 52
+       },
+       {
+        "name": "You",
+        "text": "Only if it is locked"
+       }
+      ]
+     },
+     "do": [
+      {
+       "at": "type",
+       "act": "type"
+      }
+     ]
+    },
+    {
+     "at": "read",
+     "use": "laptop",
+     "plate": "screen",
+     "about": "every comment is read",
+     "crop": {
+      "part": "top"
+     },
+     "screen": {
+      "app": "comments",
+      "ask": "Would you trust cafe Wi-Fi now?",
+      "list": [
+       {
+        "name": "Sana",
+        "text": "With a lock, yes",
+        "likes": 52
+       },
+       {
+        "name": "You",
+        "text": "Only if it is locked",
+        "likes": 8
+       }
+      ]
+     },
+     "do": [
+      {
+       "at": "c3",
+       "act": "comment"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

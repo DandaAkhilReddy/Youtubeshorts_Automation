@@ -1,0 +1,5 @@
+{"film": "example", "ground": "own", "items": [
+ {"id": "orbit", "kind": "drawing", "file": "orbit.mp4", "source": "SOURCE", "credit": {"what": "Light round the Earth", "url": "news/example/draw.py", "author": "drawn by code", "date": "2026", "license": "own work", "credit": "SOURCE"}},
+ {"id": "ways", "kind": "drawing", "file": "ways.mp4", "source": "SOURCE", "credit": {"what": "The ways to the Moon and to the Sun at one scale", "url": "news/example/draw.py", "author": "drawn by code", "date": "2026", "license": "own work", "credit": "SOURCE"}},
+ {"id": "morning", "kind": "drawing", "file": "morning.png", "source": "SOURCE", "credit": {"what": "Morning over the hills", "url": "news/example/draw.py", "author": "drawn by code", "date": "2026", "license": "own work", "credit": "SOURCE"}}
+]}

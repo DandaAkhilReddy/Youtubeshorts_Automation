@@ -1,0 +1,83 @@
+{
+ "film": "ex-channel",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "channel",
+   "narration": {
+    "en": "If this is helping, {tap}tap subscribe. {next}Watch the {title}next video, and {sub}subscribe, {name}now."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "phone",
+     "plate": "phone_raw",
+     "about": "subscribe",
+     "crop": {
+      "part": "card"
+     },
+     "screen": {
+      "app": "channel"
+     },
+     "do": [
+      {
+       "at": "tap",
+       "act": "press"
+      }
+     ]
+    },
+    {
+     "at": "next",
+     "use": "phone",
+     "plate": "customer",
+     "about": "the next video",
+     "crop": {
+      "part": "card"
+     },
+     "move": "out",
+     "screen": {
+      "app": "channel",
+      "next": "Inside the hardware"
+     },
+     "do": [
+      {
+       "at": "title",
+       "act": "next"
+      }
+     ]
+    },
+    {
+     "at": "sub",
+     "closer": true,
+     "about": "subscribe",
+     "crop": "line",
+     "do": [
+      {
+       "at": "sub",
+       "act": "press"
+      },
+      {
+       "at": "name",
+       "act": "grow"
+      }
+     ]
+    }
+   ],
+   "moments": [
+    {
+     "id": "M1",
+     "from": "@start",
+     "to": "next"
+    }
+   ]
+  }
+ ]
+}

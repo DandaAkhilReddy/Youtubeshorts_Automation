@@ -1,0 +1,21 @@
+{"film": "ex-music", "gold": "",
+ "music": {"bpm": 100, "level": -18, "parts": [
+  {"from": "ask.@start", "to": "turn.@start", "mood": "news", "enter": "soft"},
+  {"from": "answer.@start", "to": "answer.end", "mood": "thin"},
+  {"from": "answer.end", "to": "@end", "mood": "soft", "leave": "ring"}]},
+ "scenes": [
+  {"id": "ask", "narration": {"en": "A parcel goes out in the morning. {road}It crosses the whole city, {door}and it is at your door {evening}in the evening."}, "shots": [
+   {"at": "@start", "use": "photo", "plate": "taxi_gate", "about": "the parcel goes out", "keep": "none", "do": [{"at": "@start", "act": "sound", "name": "card@-18"}]},
+   {"at": "road", "use": "photo", "plate": "waiter_menu", "about": "across the city", "keep": "none"},
+   {"at": "door", "use": "photo", "plate": "gift_door", "about": "it is at the door", "keep": "none"},
+   {"at": "evening", "use": "photo", "plate": "taxi_gate", "crop": "mid", "keep": "none", "about": "in the evening"}]},
+  {"id": "turn", "narration": {"en": "[curious] But who {knows}knows the way?"}, "shots": [
+   {"at": "@start", "use": "photo", "plate": "waiter_menu", "crop": "mid", "about": "a question", "keep": "none", "do": [{"at": "@start", "act": "sound", "name": "bigline@-13"}]}]},
+  {"id": "answer", "narration": {"en": "The label does. {every}Every door on the way reads it {sends}and sends the parcel on. {end}So write it well, {large}in large letters, {finds}and the parcel will {you}find you."}, "shots": [
+   {"at": "@start", "use": "photo", "plate": "gift_door", "crop": "mid", "about": "the label", "keep": "none", "do": [{"at": "@start", "act": "sound", "name": "marker@-22", "until": "every"}]},
+   {"at": "every", "use": "photo", "plate": "taxi_gate", "about": "every door reads it", "keep": "none"},
+   {"at": "sends", "use": "photo", "plate": "gift_door", "about": "and sends it on", "keep": "none"},
+   {"at": "end", "use": "photo", "plate": "taxi_gate", "crop": "mid", "about": "write it well", "keep": "none"},
+   {"at": "large", "use": "photo", "plate": "waiter_menu", "about": "large letters", "keep": "none"},
+   {"at": "finds", "use": "photo", "plate": "gift_door", "crop": "wide", "about": "it finds you", "keep": "none"},
+   {"at": "you", "use": "photo", "plate": "taxi_gate", "about": "it finds you", "keep": "none"}]}]}

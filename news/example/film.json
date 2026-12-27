@@ -1,0 +1,64 @@
+{
+ "film": "example", "version": 2, "title": "How fast is light?", "gold": "",
+ "captions": {
+  "en": {"write": {"four hundred": "400"}, "tone": {"minutes!": "danger"}},
+  "te": {"write": {"నాలుగు వందల": "400"}, "tone": {"నిమిషాలు!": "danger"}}},
+ "music": {"bpm": 100, "level": -18, "parts": [
+  {"from": "@start", "to": "light.@start", "mood": "news", "leave": "stop"},
+  {"from": "light.@start", "to": "@end", "mood": "soft", "leave": "ring"}]},
+ "scenes": [
+  {"id": "hook",
+   "narration": {
+    "en": "[curious] How fast is {light}light? [pause]",
+    "te": "[curious] Light ఎంత {light}fast? [pause]"},
+   "shots": [
+    {"at": "@start", "use": "presenter", "plate": "desk", "about": "the presenter asks the question"}],
+   "moments": [
+    {"id": "S1", "from": "@start", "to": "@end", "style": "alone",
+     "big": {"en": ["How fast", "is light?"], "te": ["Light ఎంత", "fast?"], "yellow": {"en": "light?", "te": "fast?"}}}]},
+  {"id": "earth",
+   "narration": {
+    "en": "[excited] In {one}one second, it goes round the {round}Earth, more than {seven}seven times!",
+    "te": "[excited] {one}ఒక్క second లో, {round}భూమి చుట్టూ {seven}ఏడు సార్లు తిరుగుతుంది!"},
+   "shots": [
+    {"at": "@start", "use": "clip", "plate": "example.orbit", "fill": true, "about": "a point of light runs round the Earth",
+     "title": {"en": "ONE SECOND", "te": "ఒక్క SECOND"}},
+    {"at": "seven", "closer": true, "crop": {"box": [240, 240, 720, 720]}, "about": "closer: round and round", "optional": true}],
+   "moments": [
+    {"id": "S2", "from": "@start", "to": "@end", "style": "split", "room": "developer_monitors"}]},
+  {"id": "far",
+   "narration": {
+    "en": "To the {moon}Moon? About one second. But to the {sun}Sun? {eight}Eight minutes! {chart}That is almost {times}four hundred times farther.",
+    "te": "{moon}చంద్రుడి దాకా? ఒక్క second. మరి {sun}సూర్యుడి దాకా? {eight}ఎనిమిది నిమిషాలు! {chart}అంటే దాదాపు {times}నాలుగు వందల రెట్లు దూరం."},
+   "shots": [
+    {"at": "@start", "use": "laptop", "plate": "screen", "about": "two cards: the Moon and the Sun, each with its time", "keep": "screen", "word": true,
+     "screen": {"app": "cards", "name": "Light", "title": "How long does it take?", "cards": [
+      {"title": "To the Moon", "line": "1.3 seconds", "icon": "clock"}, {"title": "To the Sun", "line": "8 min 19 s", "icon": "clock"}]},
+     "do": [{"at": "moon", "act": "card"}]},
+    {"at": "sun", "closer": true, "crop": {"part": "card2"}, "about": "closer: the card of the Sun lands", "do": [{"at": "sun", "act": "card"}, {"at": "eight", "act": "light", "card": 2}]},
+    {"at": "chart", "use": "clip", "plate": "example.ways", "about": "both ways at one scale: next to the bar to the Sun nothing is seen of the bar to the Moon", "stay": true, "keep": "none",
+     "title": {"en": "400 TIMES", "te": "400 రెట్లు"},
+     "do": [{"at": "chart", "act": "name", "text": {"en": "Moon", "te": "చంద్రుడు"}, "box": [190, 1050, 220, 140], "side": "bottom"},
+            {"at": "chart", "act": "name", "text": {"en": "Sun", "te": "సూర్యుడు"}, "box": [650, 420, 180, 770], "side": "bottom", "after": 6}]}]},
+  {"id": "light",
+   "narration": {
+    "en": "[warmly] So the {face}light on your face {left}left the Sun {ago}eight minutes ago.",
+    "te": "[warmly] అంటే మీ ముఖం మీది {face}ఈ వెలుగు, {left}సూర్యుడిని వదిలి {ago}ఎనిమిది నిమిషాలైంది."},
+   "shots": [
+    {"at": "@start", "use": "picture", "plate": "example.morning", "fill": true, "about": "the Sun over the hills",
+     "title": {"en": "8 MINUTES OLD", "te": "8 నిమిషాల వెలుగు"}},
+    {"at": "left", "closer": true, "crop": {"box": [560, 330, 760, 700]}, "about": "closer: the Sun itself", "do": [{"at": "ago", "act": "ring", "box": [850, 500, 260, 260], "tone": "yellow"}]}],
+   "moments": [
+    {"id": "S3", "from": "@start", "to": "@end", "style": "split", "room": "desk"}]},
+  {"id": "end",
+   "narration": {
+    "en": "[warmly] Please {follow}follow, and {sub}subscribe {name}for more! [pause]",
+    "te": "[warmly] ఇంకా కావాలా? {follow}Follow చేయండి, {sub}subscribe {name}చేయండి! [pause]"},
+   "shots": [
+    {"at": "@start", "use": "follow", "plate": "desk", "keep": "none", "about": "where to find the presenter: the accounts, both buttons are pressed",
+     "title": "FOLLOW + SUBSCRIBE", "accounts": [{"on": "LinkedIn", "name": "yourname"}, {"on": "Instagram", "name": "yourname"}],
+     "do": [{"at": "follow", "act": "tap", "n": 1, "after": 2}, {"at": "sub", "act": "tap", "n": 2, "after": 2}, {"at": "name", "act": "mark"}]}],
+   "moments": [
+    {"id": "S4", "from": "@start", "to": "@end", "style": "split", "room": "developer_monitors"}]}
+ ]
+}

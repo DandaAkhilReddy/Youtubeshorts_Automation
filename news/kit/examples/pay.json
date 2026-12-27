@@ -1,0 +1,114 @@
+{
+ "film": "ex-pay",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "pay",
+   "narration": {
+    "en": "You tap {yes}refund. The {out}money goes, but the {lost}reply is lost. {again}Your app sends it {p2}again. {id}So give it an {tag}ID. {p3}Pay {ok}once."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "phone",
+     "plate": "phone_raw",
+     "about": "the reply is lost",
+     "crop": {
+      "part": "card"
+     },
+     "screen": {
+      "app": "pay",
+      "title": "Refund the scarf?",
+      "amount": "$24",
+      "note": "to Priya, order 42",
+      "button": "Yes, refund"
+     },
+     "do": [
+      {
+       "at": "yes",
+       "act": "press"
+      },
+      {
+       "at": "out",
+       "act": "wait"
+      }
+     ]
+    },
+    {
+     "at": "lost",
+     "closer": true,
+     "about": "the reply is lost",
+     "crop": {
+      "part": "button"
+     },
+     "do": [
+      {
+       "at": "lost",
+       "act": "fail",
+       "text": "no reply"
+      },
+      {
+       "at": "p2",
+       "act": "press"
+      },
+      {
+       "at": "p2",
+       "act": "wait",
+       "after": 8
+      }
+     ]
+    },
+    {
+     "at": "id",
+     "use": "phone",
+     "plate": "customer",
+     "about": "an ID on it",
+     "crop": {
+      "part": "card"
+     },
+     "screen": {
+      "app": "pay",
+      "title": "Refund the scarf?",
+      "amount": "$24",
+      "note": "to Priya, order 42",
+      "button": "Try again",
+      "id": "ID r7"
+     },
+     "do": [
+      {
+       "at": "tag",
+       "act": "id"
+      }
+     ]
+    },
+    {
+     "at": "p3",
+     "closer": true,
+     "about": "paid once",
+     "crop": {
+      "part": "button"
+     },
+     "do": [
+      {
+       "at": "p3",
+       "act": "press"
+      },
+      {
+       "at": "ok",
+       "act": "done",
+       "text": "Refunded once"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

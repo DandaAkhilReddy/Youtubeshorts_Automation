@@ -1,0 +1,206 @@
+{
+ "film": "ex-card",
+ "title": "a printed card in a hand",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  },
+  "te": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "tool",
+   "narration": {
+    "en": "It is called find {name}order. The model reads {when}when to use it.",
+    "te": "దీని పేరు find {name}order. Model {when}ఎప్పుడు వాడాలో చదువుతుంది."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "card",
+     "plate": "card_hand",
+     "about": "one tool as a printed card",
+     "lines": [
+      "find_order",
+      "---",
+      "Use when someone asks",
+      "where an order is",
+      "---",
+      {
+       "text": "input: order_number",
+       "size": "small",
+       "code": true
+      }
+     ],
+     "do": [
+      {
+       "at": "@start",
+       "act": "bring"
+      },
+      {
+       "at": "name",
+       "act": "light",
+       "line": 1
+      }
+     ]
+    },
+    {
+     "at": "when",
+     "closer": true,
+     "about": "when the model uses it",
+     "do": [
+      {
+       "at": "when",
+       "act": "light",
+       "line": 3
+      },
+      {
+       "at": "when",
+       "act": "light",
+       "line": 4,
+       "after": 6
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cert",
+   "narration": {
+    "en": "A {cert}certificate is an ID that is {sig}signed. {fake}This one is fake.",
+    "te": "{cert}Certificate అంటే {sig}sign చేసిన ID. {fake}ఇది fake."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "card",
+     "plate": "card_hand",
+     "about": "a signed certificate",
+     "lines": [
+      "CERTIFICATE",
+      "---",
+      {
+       "text": "shop-ai.example",
+       "code": true
+      }
+     ],
+     "do": [
+      {
+       "at": "cert",
+       "act": "light",
+       "line": 3
+      },
+      {
+       "at": "sig",
+       "act": "sign",
+       "text": "signed by Trusty CA"
+      }
+     ]
+    },
+    {
+     "at": "fake",
+     "closer": true,
+     "about": "a copy fails",
+     "do": [
+      {
+       "at": "fake",
+       "act": "stamp",
+       "text": "FAKE",
+       "tone": "bad",
+       "after": 4
+      }
+     ],
+     "crop": "screen"
+    }
+   ]
+  },
+  {
+   "id": "own",
+   "narration": {
+    "en": "Every refund gets {id}an ID.",
+    "te": "ప్రతి refund కి {id}ఒక ID."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "card",
+     "plate": "card_hand",
+     "about": "an ID for every refund",
+     "lines": [
+      "ID r7",
+      "---",
+      "refund for order 42"
+     ],
+     "do": [
+      {
+       "at": "id",
+       "act": "light",
+       "line": 1
+      }
+     ],
+     "align": "center"
+    }
+   ],
+   "moments": [
+    {
+     "id": "M1",
+     "from": "@start",
+     "to": "@end"
+    }
+   ]
+  },
+  {
+   "id": "swap",
+   "narration": {
+    "en": "What the stranger {swap}sees is noise.",
+    "te": "Stranger కి {swap}కనిపించేది noise."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "card",
+     "plate": "card_hand",
+     "about": "the words become noise",
+     "lines": [
+      "Where is",
+      "order 42?"
+     ],
+     "do": [],
+     "align": "center",
+     "next": [
+      {
+       "text": "x7#q? 9f!kz",
+       "code": true
+      },
+      "---",
+      {
+       "text": "no key",
+       "size": "mid"
+      }
+     ]
+    },
+    {
+     "at": "swap",
+     "closer": true,
+     "about": "noise",
+     "do": [
+      {
+       "at": "swap",
+       "act": "swap",
+       "after": 6
+      }
+     ],
+     "crop": "screen"
+    }
+   ]
+  }
+ ]
+}

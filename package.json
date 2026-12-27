@@ -5,14 +5,15 @@
   "type": "module",
   "description": "Automated 59-second YouTube Shorts about distributed systems in English, Hindi and Telugu: Claude storyboards, ElevenLabs voice, Remotion animation, YouTube upload, MCP tools.",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12"
   },
   "scripts": {
     "yts": "tsx src/cli.ts",
-    "office": "tsx scripts/office.ts",
     "mcp": "tsx src/mcp/server.ts",
     "studio": "remotion studio src/video/index.ts",
     "daily": "tsx src/cli.ts daily",
+    "news": "node news/news.mjs",
+    "news:test": "node news/news.mjs test",
     "fonts": "node scripts/gen-fonts.mjs",
     "guide": "tsx src/llm/write-guide-doc.ts",
     "typecheck": "tsc --noEmit",
@@ -46,6 +47,7 @@
     "@types/node": "^22.19.0",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "playwright-core": "^1.63.0",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   }

@@ -1,0 +1,113 @@
+{
+ "film": "ex-bits",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "bits",
+   "narration": {
+    "en": "A {letter}letter is a {num}number, and that is {bits}ones and zeros. {word}Every letter {n2}of it {b2}does that, and {fly}off they fly. {gpu}In the hall, words {n3}become numbers too, and are {mul}multiplied."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "screen",
+     "about": "one letter",
+     "screen": {
+      "app": "bits",
+      "text": "H"
+     },
+     "do": [
+      {
+       "at": "num",
+       "act": "numbers"
+      }
+     ]
+    },
+    {
+     "at": "bits",
+     "closer": true,
+     "about": "the number becomes bits",
+     "crop": "line",
+     "do": [
+      {
+       "at": "bits",
+       "act": "bits"
+      }
+     ]
+    },
+    {
+     "at": "word",
+     "use": "phone",
+     "plate": "phone_raw",
+     "about": "every letter",
+     "crop": {
+      "part": "all"
+     },
+     "screen": {
+      "app": "bits",
+      "title": "You tap send",
+      "text": "Where"
+     },
+     "do": [
+      {
+       "at": "n2",
+       "act": "numbers"
+      },
+      {
+       "at": "b2",
+       "act": "bits"
+      },
+      {
+       "at": "fly",
+       "act": "send"
+      }
+     ]
+    },
+    {
+     "at": "gpu",
+     "use": "monitor",
+     "plate": "racks",
+     "about": "words are numbers",
+     "screen": {
+      "app": "bits",
+      "dark": true,
+      "words": [
+       "Where",
+       "is",
+       "order",
+       "42"
+      ]
+     },
+     "do": [
+      {
+       "at": "n3",
+       "act": "numbers"
+      }
+     ]
+    },
+    {
+     "at": "mul",
+     "closer": true,
+     "about": "multiplied",
+     "crop": "line",
+     "do": [
+      {
+       "at": "mul",
+       "act": "multiply",
+       "text": "x billions"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
