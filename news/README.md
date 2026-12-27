@@ -26,7 +26,7 @@ flowchart TD
 
 ## Try it in 5 minutes
 
-You need [Node](https://nodejs.org) 22.12 or newer, Python 3.10 or newer and ffmpeg. No account and no key.
+You need [Node](https://nodejs.org) 22.12 or newer, Python 3.11 or newer and ffmpeg. No account and no key.
 
 ```bash
 npm install                     # once, in the repository's folder

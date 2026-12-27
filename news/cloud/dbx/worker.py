@@ -64,11 +64,19 @@ def kept(n, d):
 
 
 if not kept('uv', R + '/uv/bin/uv'):
-    quiet(f'{sys.executable} -m pip install -q --target {R}/uv uv')
+    quiet(f'{sys.executable} -m pip install -q --target {R}/uv uv==0.14.0')
+# one fixed build, checked against its sum; the builds of the last day of a month stay there for two years. launch.py too
+FFMPEG = (
+    'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/'
+    'ffmpeg-N-129410-g7deb6639f9-linux64-gpl.tar.xz'
+)
+FFSUM = 'd6f0959892078e58b7e1c7f90c00a8385c69bbcbfbce7a26f53892523ab972d7'
 FF = threading.Thread(
     target=lambda: (kept('ffmpeg', R + '/bin/ffmpeg') and kept('ffprobe', R + '/bin/ffprobe'))
     or quiet(
-        f'curl -fsSL https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz | tar xJ -C {R}/bin --strip-components=2 --wildcards "*/bin/ffmpeg" "*/bin/ffprobe"'
+        f'curl -fsSL --retry 3 -o {R}/ffmpeg.tar.xz {FFMPEG} && echo "{FFSUM}  {R}/ffmpeg.tar.xz" | sha256sum -c --quiet && '
+        f'tar xJf {R}/ffmpeg.tar.xz -C {R}/bin --strip-components=2 --wildcards "*/bin/ffmpeg" "*/bin/ffprobe"; '
+        f'rm -f {R}/ffmpeg.tar.xz'
     )
 )
 FF.start()
@@ -169,6 +177,8 @@ def work(q):
         fresh(f'{V}/in', W + '/in')
         say('files are here')
         FF.join()
+        if not os.path.exists(R + '/bin/ffmpeg'):
+            say('no ffmpeg: the download failed, or it is not the file that was expected')
         sh('nvidia-smi --query-gpu=name,memory.total,memory.used,driver_version --format=csv,noheader')
         req = W + '/code/req.txt'
         mark = q['python'] + (hashlib.sha1(open(req, 'rb').read()).hexdigest() if os.path.exists(req) else '')

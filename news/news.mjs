@@ -57,12 +57,12 @@ async function checks() {
   say('ffprobe', ask('ffprobe', ['-version'])?.split(' ')[2], install('ffmpeg', 'ffmpeg'));
   const py = python();
   const version = ask(py, ['-c', 'import sys; print("%d.%d" % sys.version_info[:2])']);
-  const good = version && (Number(version.split('.')[0]) > 3 || Number(version.split('.')[1]) >= 10);
+  const good = version && (Number(version.split('.')[0]) > 3 || Number(version.split('.')[1]) >= 11);
   say(
     'Python',
     good && `${version} (${short(py)})`,
     version
-      ? `version ${version} is too old, 3.10 or newer is needed: ${install('python3.12 python3.12-venv', 'python@3.12')}`
+      ? `version ${version} is too old, 3.11 or newer is needed: ${install('python3.11 python3.11-venv', 'python@3.12')}, then npm run news -- setup`
       : install('python3 python3-venv', 'python@3.12'),
   );
   if (good) {
@@ -162,15 +162,15 @@ async function setup([more]) {
       `Your settings name a Python of your own (${own}); its packages are yours to install: ${own} -m pip install ${lists.map((f) => `-r news/${f}`).join(' ')}`,
     );
   else {
-    const base = ['python3', 'python3.13', 'python3.12', 'python3.11', 'python3.10'].find(
-      (p) => ask(p, ['-c', 'import sys; sys.exit(sys.version_info < (3, 10))']) !== null,
-    );
-    if (!base) console.log(`Python 3.10 or newer is missing: ${install('python3 python3-venv', 'python@3.12')}`);
+    const enough = (p) => ask(p, ['-c', 'import sys; sys.exit(sys.version_info < (3, 11))']) !== null;
+    const base = ['python3', 'python3.14', 'python3.13', 'python3.12', 'python3.11'].find(enough);
+    if (!base) console.log('Python 3.11 or newer is missing; what to install stands below.');
     else {
       mkdirSync(WORK, {recursive: true});
-      const there = existsSync(join(venv, 'bin/python'));
+      // one that an older Python made is made again
+      const there = enough(join(venv, 'bin/python'));
       if (!there) console.log(`making a Python environment: ${short(venv)}`);
-      if (!there && run(base, ['-m', 'venv', venv]))
+      if (!there && run(base, ['-m', 'venv', '--clear', venv]))
         console.log(`Python cannot make environments here: ${install('python3-venv', 'python@3.12')}`);
       else if (
         run(join(venv, 'bin/python'), ['-m', 'pip', 'install', '-q', '--disable-pip-version-check', ...wanted])

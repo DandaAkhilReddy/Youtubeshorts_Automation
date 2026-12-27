@@ -106,12 +106,18 @@ try:
     shutil.copytree(f'{V}/in', W + '/in', dirs_exist_ok=True)
     say('files are here')
     sh('nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader')
-    a = sh(f'{sys.executable} -m pip install -q --target {R}/uv uv 2>&1 | grep -i error')
+    a = sh(f'{sys.executable} -m pip install -q --target {R}/uv uv==0.14.0 2>&1 | grep -i error')
     UV = f'{R}/uv/bin/uv'
-    ff = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz'
+    # one fixed build, checked against its sum: the same as in worker.py
+    ff = (
+        'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/'
+        'ffmpeg-N-129410-g7deb6639f9-linux64-gpl.tar.xz'
+    )
+    ffsum = 'd6f0959892078e58b7e1c7f90c00a8385c69bbcbfbce7a26f53892523ab972d7'
     t = threading.Thread(
         target=lambda: sh(
-            f'curl -fsSL {ff} | tar xJ -C {R}/bin --strip-components=2 --wildcards "*/bin/ffmpeg" "*/bin/ffprobe"'
+            f'curl -fsSL --retry 3 -o {R}/ffmpeg.tar.xz {ff} && echo "{ffsum}  {R}/ffmpeg.tar.xz" | sha256sum -c --quiet && '
+            f'tar xJf {R}/ffmpeg.tar.xz -C {R}/bin --strip-components=2 --wildcards "*/bin/ffmpeg" "*/bin/ffprobe"'
         )
     )
     t.start()

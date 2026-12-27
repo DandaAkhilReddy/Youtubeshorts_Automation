@@ -534,7 +534,10 @@ class Agent:
                 open(self.D + '/pack-stored', 'w').write('1')
             if not os.path.exists(self.V + '/models/tools/uv') and not C.get('nodisk'):
                 subprocess.run(
-                    'set -o pipefail; curl -fsSL --retry 3 https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-unknown-linux-gnu.tar.gz | tar xz -C /tmp && install -m 755 /tmp/uv-x86_64-unknown-linux-gnu/uv '
+                    # one fixed release, checked against its sum
+                    'curl -fsSL --retry 3 -o /tmp/uv.tar.gz https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-unknown-linux-gnu.tar.gz && '
+                    'echo "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9  /tmp/uv.tar.gz" | sha256sum -c --quiet && '
+                    'tar xzf /tmp/uv.tar.gz -C /tmp && install -m 755 /tmp/uv-x86_64-unknown-linux-gnu/uv '
                     + self.V
                     + '/models/tools/uv',
                     shell=True,

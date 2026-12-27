@@ -488,9 +488,8 @@ def face_model():
         if p and os.path.exists(p):
             return p
     raise Fault(
-        "the face model is missing. Download it once:\n"
-        f"  mkdir -p {os.path.join(where.WORK, 'models')} && curl -L -o {places[1]} "
-        "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
+        'the face model is missing. "npm run news -- setup face" fetches it once and checks its sum '
+        f"(it belongs here: {places[1]})"
     )
 
 
