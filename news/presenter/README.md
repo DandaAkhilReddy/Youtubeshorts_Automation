@@ -30,7 +30,7 @@ Each program says at its top what it needs, what it makes and why. Folders: `WOR
 
 ## 1. Your computer, once
 
-Linux, macOS, or Windows through WSL; Python 3.10 or newer; ffmpeg. `setup face` puts the packages into an environment of its own, `news/work/venv`. You may still write `python3`: a tool that does not find them starts itself again with the Python of that environment.
+Linux, macOS, or Windows through WSL; Python 3.11 or newer; ffmpeg. `setup face` puts the packages into an environment of its own, `news/work/venv`. You may still write `python3`: a tool that does not find them starts itself again with the Python of that environment.
 
 ```bash
 npm run news -- setup face                            # the packages into news/work/venv, and the small models (460 MB), free
@@ -66,9 +66,11 @@ trained/         your own trained parts, if you have any
 Any machine with an NVIDIA card will do; `news/cloud` rents them for you at two providers. By hand, at any provider:
 
 1. Rent Linux (x86_64) with an NVIDIA card of 24 GB or more and its driver. For the **first** start it needs 120 GB of main memory, 60 GB on a disk that stays (`MODELS`) and 160 GB on a fast one (`SCRATCH`). Later 64 GB of memory should do and 60 GB of `SCRATCH`.
-2. Copy `news/presenter/gpu/` there and run `MODELS=/disk/that/stays SCRATCH=/fast/disk bash gpu/setup.sh`. It installs Python 3.10 with fixed versions, downloads the open models from their makers (95 GB) and writes a ready-made pack (56 GB). About 30 to 60 minutes, once.
+2. Copy `news/presenter/gpu/` there and run `MODELS=/disk/that/stays SCRATCH=/fast/disk bash gpu/setup.sh`. It installs Python 3.11 with fixed versions (`gpu/requirements.txt`), downloads the open models from their makers (95 GB) and writes a ready-made pack (56 GB). About 30 to 60 minutes, once. Every model file is fixed to one version, and its size and sha256 are checked before anything opens it. Another file is deleted and the start stops. The list stands in `gpu/official.py`.
 3. For every order: copy the folder of orders there, `MODELS=... SCRATCH=... bash gpu/start.sh orders clips`, copy the folder `clips` back. A stopped run goes on where it was.
 4. **Switch the machine off.** The most expensive minutes are the forgotten ones.
+
+**The versions.** The packages that make the pictures (torch 2.4.1, diffusers, transformers, xformers, flash-attn) are old on purpose: every clip was measured with them, and nobody has compared newer ones on a card. Security scanners name known weaknesses in them, most of all in `torch.load`. They need a prepared model file or a program that reads the internet. Here only the makers' model files and files that this program wrote itself are opened, and after the downloads the model libraries work offline. So never open model files or trained parts of strangers with this Python, and run nothing else on that machine. Everything around them (Python, pillow, certifi and other helpers) was renewed on 27 December 2026. That was tried without a card: the programs import with the processor build of torch and with stand-ins for xformers and flash-attn, and reading a picture, reading a voice and writing a clip give the same numbers as before. The packages for the card itself and the cut-out model were not loaded, and no clip has been made with this list yet. So make one short clip first and look at it.
 
 | Card | one piece (2.9 s) | start | our price | a piece costs |
 |---|---|---|---|---|

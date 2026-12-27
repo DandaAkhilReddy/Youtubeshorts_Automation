@@ -69,6 +69,10 @@ STEP = WINDOW - OVERLAP
 
 # Four places of the official wan/multitalk.py are changed when it is unpacked. Each must be there exactly once.
 EDITS = (
+    (  # a name that Python 3.11 no longer has; the official code imports it and never uses it
+        'from inspect import ArgSpec\n',
+        '',
+    ),
     (  # a piece may start from given last pictures, at a given place of the voice
         '        is_first_clip = True\n        arrive_last_frame = False\n        cur_motion_frames_num = 1\n'
         '        audio_start_idx = 0\n',
@@ -159,6 +163,7 @@ class Maker:
             os.environ['HF_HUB_OFFLINE'] = '1'
             if not os.path.exists(pack.P + '/meta.json'):
                 sys.exit(f'there is no model pack in {pack.P}: run setup.sh first')
+            O.check_pack(json.load(open(pack.P + '/meta.json'))['files'], pack.P)
             pool = ThreadPoolExecutor(1)
             big = pool.submit(pack.read_dit, log)
             pack.read_files(self.w, log)
@@ -279,6 +284,7 @@ class Maker:
             os.replace(f + '.tmp', f)
         else:
             if 'text' not in self.nets:
+                O.check_text(pack.P)
                 self.nets['text'] = self.text_class(
                     text_len=512,
                     dtype=torch.bfloat16,
@@ -321,7 +327,7 @@ class Maker:
             self.tail[name] = np.load(f + '.npy')
             return log('already there: ' + name)
         if not self.words or self.words[0] != c['instruction']:
-            read = torch.load(f'{pack.P}/ctx-{c["instruction"]}.pt')
+            read = torch.load(f'{pack.P}/ctx-{c["instruction"]}.pt', weights_only=True)  # a list of two tensors
             self.words = (c['instruction'], [x.to('cuda') for x in read])
         S = self.settings
         self.k, scale = float(c['k']), float(S['audio_scale'])
@@ -597,6 +603,7 @@ def write_pack():
         for n in os.listdir(f'{M.w}/{d}'):
             if os.path.isfile(f'{M.w}/{d}/{n}'):
                 pack.put(f'{M.w}/{d}/{n}', f'{d}/{n}', meta)
+    O.check_pack(meta, pack.P)
     made = time.strftime('%F %TZ', time.gmtime())
     json.dump(
         {'files': meta, 'dit': dit, 'made': made, 'sources': O.SOURCES}, open(pack.P + '/meta.tmp', 'w'), indent=1
