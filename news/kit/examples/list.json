@@ -1,0 +1,142 @@
+{
+ "film": "ex-list",
+ "title": "a page of rows: tools, permissions",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  },
+  "te": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "tools",
+   "narration": {
+    "en": "Your server has two {two}tools. One only {read}reads. One {cancel}cancels orders.",
+    "te": "మీ server కి రెండు {two}tools. ఒకటి {read}చదువుతుంది. ఒకటి order {cancel}cancel చేస్తుంది."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "screen",
+     "about": "the tools of your server",
+     "screen": {
+      "app": "list",
+      "title": "Tools from your server",
+      "icon": "server",
+      "rows": [
+       {
+        "name": "find_order",
+        "note": "Use when someone asks",
+        "icon": "search",
+        "badge": "reads only",
+        "tone": "good"
+       },
+       {
+        "name": "cancel_order",
+        "note": "Use when cancelling",
+        "icon": "cancel",
+        "badge": "changes data",
+        "tone": "danger"
+       }
+      ]
+     },
+     "do": [
+      {
+       "at": "two",
+       "act": "row",
+       "row": 1
+      }
+     ]
+    },
+    {
+     "at": "read",
+     "closer": true,
+     "about": "one only reads",
+     "do": [
+      {
+       "at": "read",
+       "act": "row",
+       "row": 2,
+       "after": 3
+      }
+     ],
+     "crop": "screen",
+     "optional": true
+    },
+    {
+     "at": "cancel",
+     "closer": true,
+     "about": "a tool that changes data",
+     "do": [
+      {
+       "at": "cancel",
+       "act": "alarm",
+       "row": 2,
+       "text": "not run"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "set",
+   "narration": {
+    "en": "{point}This switch runs it without asking. Turn it {off}off.",
+    "te": "ఈ {point}switch అడక్కుండా run చేస్తుంది. దాన్ని {off}off చేయండి."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "hands",
+     "about": "you switch a permission off",
+     "screen": {
+      "app": "list",
+      "title": "Permissions",
+      "icon": "lock",
+      "rows": [
+       {
+        "name": "Read orders",
+        "on": true
+       },
+       {
+        "name": "Refund without asking",
+        "on": true
+       }
+      ]
+     },
+     "do": [
+      {
+       "at": "point",
+       "act": "point",
+       "to": "switch2",
+       "after": 6
+      }
+     ]
+    },
+    {
+     "at": "off",
+     "closer": true,
+     "about": "it is off",
+     "do": [
+      {
+       "at": "off",
+       "act": "toggle",
+       "row": 2,
+       "after": 8
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

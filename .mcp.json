@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "youtube-shorts": {
+      "command": "npx",
+      "args": ["tsx", "src/mcp/server.ts"]
+    }
+  }
+}

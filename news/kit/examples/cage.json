@@ -1,0 +1,206 @@
+{
+ "film": "ex-cage",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "find",
+   "narration": {
+    "en": "Your {db}database: {order}order forty two, {ship}shipped. A {second}second refund is {no}refused."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "cage",
+     "plate": "cage_open",
+     "about": "order 42 is found in the table",
+     "screen": {
+      "app": "table",
+      "name": "orders",
+      "columns": [
+       "order",
+       "status",
+       "shipped"
+      ],
+      "rows": [
+       [
+        "41",
+        "delivered",
+        "19 Dec"
+       ],
+       [
+        "42",
+        "[ok:shipped]",
+        "21 Dec"
+       ],
+       [
+        "43",
+        "packing",
+        "-"
+       ]
+      ],
+      "hide": 2
+     },
+     "do": [
+      {
+       "at": "order",
+       "act": "find",
+       "row": 2
+      },
+      {
+       "at": "ship",
+       "act": "known"
+      }
+     ]
+    },
+    {
+     "at": "second",
+     "use": "terminal",
+     "plate": "server",
+     "about": "the same refund is not paid twice",
+     "screen": {
+      "app": "table",
+      "name": "refunds",
+      "columns": [
+       "id",
+       "order",
+       "refund"
+      ],
+      "rows": [
+       [
+        "r6",
+        "17",
+        "paid"
+       ],
+       [
+        "r7",
+        "42",
+        "[ok:paid]"
+       ],
+       [
+        "r7",
+        "42",
+        "[wait:again]"
+       ]
+      ],
+      "note": "Same ID: pays once"
+     },
+     "do": [
+      {
+       "at": "second",
+       "act": "refuse",
+       "says": "not run"
+      },
+      {
+       "at": "no",
+       "act": "note"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "locked",
+   "narration": {
+    "en": "But it is {locked}locked in a real {database}database. {files}Your files need one. {code}So does your code. Now {move}move your database. It {breaks}{end}breaks."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "cage",
+     "plate": "cage_locked",
+     "about": "the answer is locked in the database",
+     "print": {
+      "sign": "YOUR DATABASE"
+     },
+     "inside": "42",
+     "do": [
+      {
+       "at": "locked",
+       "act": "show"
+      },
+      {
+       "at": "database",
+       "act": "rattle"
+      }
+     ]
+    },
+    {
+     "at": "files",
+     "use": "cage",
+     "plate": "sources3",
+     "crop": "wide",
+     "keep": "none",
+     "about": "three places, three cables",
+     "print": {
+      "near": [
+       "YOUR DATABASE",
+       "db.shop.example"
+      ],
+      "middle": "YOUR FILES",
+      "far": "YOUR CODE"
+     },
+     "do": [
+      {
+       "at": "files",
+       "act": "connect",
+       "cage": "middle"
+      },
+      {
+       "at": "code",
+       "act": "lit",
+       "cage": "far"
+      },
+      {
+       "at": "code",
+       "act": "connect",
+       "cage": "far",
+       "after": 6
+      }
+     ]
+    },
+    {
+     "at": "move",
+     "closer": true,
+     "crop": "near",
+     "keep": "none",
+     "about": "the database moves, the cable does not",
+     "do": [
+      {
+       "at": "move",
+       "act": "move",
+       "to": "new-db.shop.example"
+      }
+     ]
+    },
+    {
+     "at": "end",
+     "closer": true,
+     "crop": {
+      "focus": [
+       590,
+       1300
+      ],
+      "zoom": 1.6
+     },
+     "about": "closer",
+     "keep": "none",
+     "do": [
+      {
+       "at": "breaks",
+       "act": "fail",
+       "cage": "near"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

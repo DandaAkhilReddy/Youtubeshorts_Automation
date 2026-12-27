@@ -1,0 +1,318 @@
+{
+ "film": "ex-editor",
+ "title": "the code editor",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  },
+  "te": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "write",
+   "narration": {
+    "en": "You write a {type}connector by hand: {pour}ten lines of custom code.",
+    "te": "మీరు {type}connector చేత్తో రాస్తారు: {pour}పది lines custom code."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "type_a",
+     "about": "a connector is written by hand",
+     "screen": {
+      "app": "editor",
+      "files": [
+       {
+        "name": "orders-db.js",
+        "lines": [
+         "// connector"
+        ]
+       }
+      ],
+      "status": "new file"
+     },
+     "do": [
+      {
+       "at": "type",
+       "act": "type",
+       "line": 1,
+       "after": -8
+      }
+     ]
+    },
+    {
+     "at": "pour",
+     "use": "laptop",
+     "plate": "screen",
+     "about": "ten lines of custom code",
+     "screen": {
+      "app": "editor",
+      "files": [
+       {
+        "name": "orders-db.js",
+        "lines": [
+         "// connector: custom code",
+         "// from: Shop Assistant",
+         "// to:   Orders DB",
+         "const db = connect(",
+         "  \"db.shop.example\");",
+         "app.addAction(\"find_order\",",
+         "  (n) => db.query(",
+         "   \"SELECT status FROM orders\"",
+         "   + \" WHERE order_number=$1\",",
+         "   [n]));"
+        ]
+       }
+      ],
+      "status": "saved"
+     },
+     "do": [
+      {
+       "at": "pour",
+       "act": "pour"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fix",
+   "narration": {
+    "en": "The address {brk}changed. You {fix}type it anew.",
+    "te": "Address {brk}మారింది, కొత్తది {fix}type చేస్తారు."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "type_a",
+     "about": "the address is typed anew",
+     "screen": {
+      "app": "editor",
+      "files": [
+       {
+        "name": "orders-db.js",
+        "lines": [
+         "// connector: custom code",
+         "// from: Shop Assistant",
+         "// to:   Orders DB",
+         "const db = connect(",
+         "  \"new-db.shop.example\");"
+        ]
+       }
+      ],
+      "status": "2 of 6 broken",
+      "tone": "bad"
+     },
+     "do": [
+      {
+       "at": "brk",
+       "act": "break",
+       "line": 5
+      },
+      {
+       "at": "fix",
+       "act": "type",
+       "line": 5,
+       "insert": "new-",
+       "after": 2
+      },
+      {
+       "at": "fix",
+       "act": "status",
+       "text": "1 of 6 broken",
+       "tone": "bad",
+       "after": 14
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "same",
+   "narration": {
+    "en": "Two files, and {same}this line is the same.",
+    "te": "రెండు files, కానీ {same}ఈ line ఒకటే."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "screen",
+     "about": "the same line in two files",
+     "screen": {
+      "app": "editor",
+      "files": [
+       {
+        "name": "orders-db.js",
+        "from": 4,
+        "lines": [
+         "const db = connect(",
+         "  \"new-db.shop.example\");",
+         "   \"SELECT status FROM orders\""
+        ]
+       },
+       {
+        "name": "orders_db.py",
+        "from": 4,
+        "lines": [
+         "db = connect(",
+         "  \"new-db.shop.example\")",
+         "   \"SELECT status FROM orders\""
+        ]
+       }
+      ],
+      "status": "6 connectors, all custom",
+      "tone": "ok"
+     },
+     "do": [
+      {
+       "at": "same",
+       "act": "light",
+       "line": 3
+      },
+      {
+       "at": "same",
+       "act": "light",
+       "line": 3,
+       "file": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tree",
+   "narration": {
+    "en": "Six connectors {six}go. Three servers stay: {one}orders, {two}files and {three}code.",
+    "te": "ఆరు connectors {six}పోతాయి. మూడు servers ఉంటాయి: {one}orders, {two}files, {three}code."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "desk",
+     "about": "six connectors are struck out",
+     "screen": {
+      "app": "editor",
+      "numbers": true,
+      "tree": [
+       {
+        "folder": "shop-assistant/",
+        "files": [
+         "orders-db.js",
+         "files.js",
+         "code.js"
+        ]
+       },
+       {
+        "folder": "code-helper/",
+        "files": [
+         "orders_db.py",
+         "files.py",
+         "code.py"
+        ]
+       }
+      ],
+      "status": "6 connectors, all custom",
+      "tone": "ok"
+     },
+     "do": [
+      {
+       "at": "six",
+       "act": "strike"
+      }
+     ]
+    },
+    {
+     "at": "one",
+     "use": "laptop",
+     "plate": "screen",
+     "about": "three servers, each built once",
+     "screen": {
+      "app": "editor",
+      "tree": [
+       {
+        "folder": "servers/",
+        "files": [
+         "orders-mcp.js",
+         "files-mcp.js",
+         "code-mcp.js"
+        ]
+       }
+      ],
+      "status": "3 servers, each built once",
+      "tone": "ok"
+     },
+     "do": [
+      {
+       "at": "one",
+       "act": "tick"
+      },
+      {
+       "at": "two",
+       "act": "tick"
+      },
+      {
+       "at": "three",
+       "act": "tick"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "night",
+   "narration": {
+    "en": "Somebody writes it {night}once, at night.",
+    "te": "ఎవరో ఒకరు రాత్రి {night}రాస్తారు."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "developer_monitors",
+     "about": "a developer writes the server",
+     "screen": {
+      "app": "editor",
+      "files": [
+       {
+        "name": "orders-mcp.js",
+        "lines": [
+         "server.tool(",
+         "  \"find_order\",",
+         "  findOrder);"
+        ]
+       }
+      ]
+     },
+     "crop": "mid"
+    },
+    {
+     "at": "night",
+     "closer": true,
+     "about": "find_order is written",
+     "do": [
+      {
+       "at": "night",
+       "act": "light",
+       "line": 2,
+       "after": 4
+      }
+     ],
+     "crop": "screen",
+     "keep": "line2"
+    }
+   ]
+  }
+ ]
+}

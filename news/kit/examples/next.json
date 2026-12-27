@@ -1,0 +1,53 @@
+{
+ "film": "ex-next",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "next",
+   "narration": {
+    "en": "Watch the {roll}next video: {title}inside the {scan}hardware."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "next",
+     "plate": "conveyor_empty",
+     "about": "the next video arrives",
+     "title": "Inside the hardware",
+     "crop": "mid",
+     "do": [
+      {
+       "at": "@start",
+       "act": "roll",
+       "until": "roll"
+      },
+      {
+       "at": "title",
+       "act": "reveal"
+      }
+     ]
+    },
+    {
+     "at": "scan",
+     "closer": true,
+     "about": "scanned",
+     "crop": "screen",
+     "do": [
+      {
+       "at": "scan",
+       "act": "scan"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

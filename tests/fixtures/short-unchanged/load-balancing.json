@@ -1,0 +1,562 @@
+{
+  "schemaVersion": 1,
+  "topicId": "load-balancing",
+  "title": "Load Balancing",
+  "kicker": "Scalability",
+  "hook": "1 server. 1 million users.",
+  "scenes": [
+    {
+      "id": "problem",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "app"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "app",
+            "kind": "server",
+            "label": "Server",
+            "sub": "1 machine"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "app"
+          }
+        ],
+        "steps": [
+          {
+            "at": "one",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "flood",
+            "do": "send",
+            "path": [
+              "users",
+              "app"
+            ],
+            "count": 8,
+            "color": "blue"
+          },
+          {
+            "at": "flood",
+            "do": "badge",
+            "id": "app",
+            "text": "CPU 99%",
+            "color": "amber"
+          },
+          {
+            "at": "dies",
+            "do": "fail",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "dies",
+            "do": "send",
+            "path": [
+              "users",
+              "app"
+            ],
+            "count": 3,
+            "color": "blue"
+          },
+          {
+            "at": "dies",
+            "do": "note",
+            "text": "Single point of failure",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Your app runs on {one}one server. Then it goes viral. {flood}Thousands of requests land on the same machine, the CPU maxes out, and {dies}it dies. Every user sees an error.",
+        "hi": "Viral होते ही app crash क्यों हो जाता है? क्योंकि वो {one}एक ही server पर चलता है। {flood}हज़ारों requests उसी machine पर आती हैं, CPU full, {dies}server down। हर user को बस error दिखता है।",
+        "te": "మీ app {one}ఒక్క server మీదే run అవుతోందా? Viral అయిన రోజే down అవుతుంది. {flood}వేల requests అదే machine మీద పడతాయి, CPU full, {dies}server crash. Users అందరికీ error వస్తుంది."
+      }
+    },
+    {
+      "id": "spread",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "Server 3"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "s1"
+          },
+          {
+            "from": "lb",
+            "to": "s2"
+          },
+          {
+            "from": "lb",
+            "to": "s3"
+          }
+        ],
+        "steps": [
+          {
+            "at": "lb",
+            "do": "highlight",
+            "ids": [
+              "lb"
+            ]
+          },
+          {
+            "at": "first",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s1"
+            ],
+            "label": "req 1"
+          },
+          {
+            "at": "second",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s2"
+            ],
+            "label": "req 2"
+          },
+          {
+            "at": "third",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s3"
+            ],
+            "label": "req 3"
+          },
+          {
+            "at": "rr",
+            "do": "clear"
+          },
+          {
+            "at": "rr",
+            "do": "note",
+            "text": "Round robin",
+            "color": "green"
+          },
+          {
+            "at": "rr",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s1"
+            ]
+          },
+          {
+            "at": "@80%",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s2"
+            ]
+          },
+          {
+            "at": "@92%",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s3"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "The fix: put a {lb}load balancer in front, and add more servers behind it. The {first}first request goes to server one, the {second}second to server two, the {third}third to server three. This is called {rr}round robin. No single machine carries the whole load.",
+        "hi": "Fix simple है। सामने एक {lb}load balancer लगाइए, पीछे कई servers। {first}पहली request server one पर, {second}दूसरी server two पर, {third}तीसरी server three पर। इसे कहते हैं {rr}round robin। अब load तीनों में बँट गया।",
+        "te": "Solution? ముందు ఒక {lb}load balancer పెట్టండి, వెనక ఇంకొన్ని servers. {first}మొదటి request server one కి, {second}రెండోది server two కి, {third}మూడోది server three కి. ఇదే {rr}round robin. ఇక load ఒకే machine మీద పడదు."
+      }
+    },
+    {
+      "id": "failure",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "Server 3"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "s1"
+          },
+          {
+            "from": "lb",
+            "to": "s2"
+          },
+          {
+            "from": "lb",
+            "to": "s3"
+          }
+        ],
+        "steps": [
+          {
+            "at": "crash",
+            "do": "fail",
+            "ids": [
+              "s2"
+            ]
+          },
+          {
+            "at": "health",
+            "do": "broadcast",
+            "from": "lb",
+            "to": [
+              "s1",
+              "s2",
+              "s3"
+            ],
+            "label": "health?",
+            "color": "amber",
+            "outcome": "ok"
+          },
+          {
+            "at": "stops",
+            "do": "dim",
+            "ids": [
+              "s2",
+              "lb>s2"
+            ]
+          },
+          {
+            "at": "stops",
+            "do": "badge",
+            "id": "s2",
+            "text": "out",
+            "color": "red"
+          },
+          {
+            "at": "others",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s1"
+            ],
+            "count": 2,
+            "outcome": "ok"
+          },
+          {
+            "at": "others",
+            "do": "highlight",
+            "ids": [
+              "s1",
+              "s3"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "@88%",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s3"
+            ],
+            "count": 2,
+            "outcome": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Now suppose server two {crash}crashes. The load balancer keeps sending small {health}health checks to every server. Server two does not answer, so the balancer {stops}stops sending it traffic. Requests flow to the {others}healthy servers, and your users never notice.",
+        "hi": "मान लीजिए server two {crash}crash हो गया। Balancer हर server को {health}health checks भेजता रहता है। Server two जवाब नहीं देता, तो उसका traffic {stops}बंद। Requests {others}healthy servers पर जाती हैं, users को पता भी नहीं चलता।",
+        "te": "Server two {crash}crash అయిందనుకోండి. Balancer ప్రతి server కి {health}health checks పంపుతూ ఉంటుంది. Reply రాని server కి traffic {stops}ఆపేస్తుంది. Requests {others}healthy servers కి వెళ్తాయి, users కి తేడా తెలియదు."
+      }
+    },
+    {
+      "id": "takeaway",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3",
+            "s4"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "Server 3"
+          },
+          {
+            "id": "s4",
+            "kind": "server",
+            "label": "Server 4",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "s1"
+          },
+          {
+            "from": "lb",
+            "to": "s2"
+          },
+          {
+            "from": "lb",
+            "to": "s3"
+          },
+          {
+            "from": "lb",
+            "to": "s4"
+          }
+        ],
+        "steps": [
+          {
+            "at": "more",
+            "do": "show",
+            "ids": [
+              "s4"
+            ]
+          },
+          {
+            "at": "more",
+            "do": "badge",
+            "id": "s4",
+            "text": "new",
+            "color": "green"
+          },
+          {
+            "at": "scale",
+            "do": "broadcast",
+            "from": "lb",
+            "to": [
+              "s1",
+              "s2",
+              "s3",
+              "s4"
+            ],
+            "color": "cyan",
+            "outcome": "ok"
+          },
+          {
+            "at": "avail",
+            "do": "highlight",
+            "ids": [
+              "lb"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "@90%",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s4"
+            ],
+            "count": 3
+          }
+        ]
+      },
+      "narration": {
+        "en": "Need more capacity? {more}Add another server and the balancer starts using it. That is horizontal {scale}scaling. One idea gives you both scale and high {avail}availability, and that is why a load balancer sits in front of almost every large system.",
+        "hi": "Capacity बढ़ानी है? {more}एक और server जोड़िए, balancer उसे भी traffic भेजने लगेगा। यही है horizontal {scale}scaling। एक idea से scale भी, high {avail}availability भी। इसीलिए लगभग हर बड़े system के आगे load balancer होता है।",
+        "te": "Traffic పెరిగిందా? {more}ఇంకో server add చేయండి, balancer దాన్నీ వాడుతుంది. ఇదే horizontal {scale}scaling. ఒకే idea తో scale, high {avail}availability రెండూ. అందుకే దాదాపు ప్రతి పెద్ద system ముందు load balancer ఉంటుంది."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Load Balancing explained in 59 seconds",
+      "description": "Why one server is never enough, how a load balancer spreads requests with round robin, and how health checks route around a crashed server.\n\nOne system design concept every day, explained with animated diagrams.",
+      "tags": [
+        "load balancing",
+        "system design",
+        "distributed systems",
+        "scalability",
+        "backend",
+        "round robin",
+        "health checks",
+        "high availability"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#loadbalancing",
+        "#backend"
+      ]
+    },
+    "hi": {
+      "title": "Viral hote hi app crash kyun? Load Balancing in 59 seconds | System Design Hindi",
+      "description": "एक ही server पर चलने वाला app traffic बढ़ते ही क्यों बैठ जाता है? देखिए load balancer round robin से requests कैसे बाँटता है, और health checks crashed server को कैसे हटा देते हैं।\n\nरोज़ एक system design concept, animated diagrams के साथ।",
+      "tags": [
+        "load balancing",
+        "system design hindi",
+        "distributed systems",
+        "scalability",
+        "backend",
+        "round robin",
+        "health checks"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#loadbalancing",
+        "#hindi"
+      ]
+    },
+    "te": {
+      "title": "Okka server enduku chaladu? Load Balancing in 59 seconds | System Design Telugu",
+      "description": "ఒక్క server మీదే app run చేస్తే ఏమవుతుంది? Load balancer round robin తో requests ని ఎలా పంచుతుందో, health checks తో crash అయిన server ని ఎలా పక్కన పెడుతుందో చూడండి.\n\nరోజుకో system design concept, animated diagrams తో.",
+      "tags": [
+        "load balancing",
+        "system design telugu",
+        "distributed systems",
+        "scalability",
+        "backend",
+        "round robin",
+        "health checks"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#loadbalancing",
+        "#telugu"
+      ]
+    }
+  }
+}

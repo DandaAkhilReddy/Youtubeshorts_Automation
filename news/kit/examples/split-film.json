@@ -1,0 +1,40 @@
+{
+ "film": "ex-split", "version": 2, "form": "split", "title": "A split film: the presenter below from the first frame to the last, quick real pictures above", "gold": "",
+ "captions": {"en": {"write": {"Six lakh": "6 lakh"}}, "te": {"write": {"ఆరు లక్షల": "6 lakh", "మీ ఛానెల్": "Your Telugu Channel"}}},
+ "scenes": [
+  {"id": "hook",
+   "narration": {
+    "en": "[excited] {wow}This robot {drives}drives all by itself! {eyes}Its eyes sit up here, on a mast. {cable}The person behind it {holds}only holds the cable.",
+    "te": "[excited] {wow}ఈ robot {drives}తానే నడుస్తుంది! {eyes}దీని కళ్ళు ఇక్కడ పైన ఉన్నాయి. {cable}వెనక ఉన్న మనిషి {holds}cable మాత్రమే పట్టుకున్నారు."},
+   "shots": [
+    {"at": "@start", "use": "clip", "plate": "robots.rover", "about": "the test rover drives", "title": {"en": "NO DRIVER", "te": "DRIVER లేరు"}, "when": "2022", "speed": 0.6, "crop": {"box": [280, 60, 1060, 960]}},
+    {"at": "eyes", "closer": true, "crop": {"box": [420, 80, 560, 520]}, "about": "its eyes on the mast", "do": [{"at": "eyes", "act": "ring", "after": 6, "box": [540, 150, 150, 190], "tone": "yellow"}]},
+    {"at": "cable", "closer": true, "crop": {"box": [1240, 200, 640, 640]}, "about": "the person with the cable", "do": [{"at": "cable", "act": "off"}, {"at": "holds", "act": "arrow", "box": [1690, 460, 160, 260], "from": "left"}]}],
+   "moments": [{"id": "S1", "from": "@start", "to": "rocket.weld", "style": "split", "room": "developer_monitors"}]},
+  {"id": "rocket",
+   "narration": {
+    "en": "{weld}This one builds a rocket. {dome}And this is only one piece of it: {big}look how big!",
+    "te": "{weld}ఇది rocket తయారు చేస్తుంది. {dome}ఇది దానిలో ఒక్క ముక్క మాత్రమే: {big}ఎంత పెద్దదో చూడండి!"},
+   "shots": [
+    {"at": "@start", "use": "clip", "plate": "robots.weld", "about": "the tool on the rocket part", "title": "ROCKET FACTORY", "when": "2025"},
+    {"at": "dome", "use": "clip", "plate": "robots.dome", "about": "the dome, upright video", "when": "2025", "stay": true, "crop": {"box": [100, 1250, 1420, 1390]}},
+    {"at": "big", "closer": true, "crop": {"box": [400, 1400, 820, 760]}, "about": "closer: the hole in its middle"}],
+   "moments": [{"id": "S2", "from": "weld", "to": "india.come", "style": "split", "room": "developer_monitors"}]},
+  {"id": "india",
+   "narration": {
+    "en": "{come}Machines like these came to Delhi. {lakh}Six lakh people went to see them. {page}The government {wrote}wrote it down. {gpus}And {more}20,000 GPUs are coming.",
+    "te": "{come}ఇలాంటి machines Delhi కి వచ్చాయి. {lakh}ఆరు లక్షల మంది చూశారు. {page}ప్రభుత్వమే {wrote}రాసింది. {gpus}ఇంకా {more}20,000 GPUs వస్తున్నాయి."},
+   "shots": [
+    {"at": "@start", "use": "picture", "plate": "robots.summit", "about": "the hall of the summit", "title": "NEW DELHI", "when": "16 Feb 2026", "crop": {"box": [0, 100, 1500, 1400]}},
+    {"at": "lakh", "use": "picture", "plate": "robots.globe", "about": "the globe among the people", "title": "6 LAKH PEOPLE", "when": "17 Feb 2026"},
+    {"at": "page", "use": "post", "plate": "robots.headline", "about": "the page of the government", "when": "2 Mar 2026", "do": [{"at": "@start", "act": "land"}, {"at": "wrote", "act": "mark", "words": "India AI Impact Summit 2026:"}]},
+    {"at": "gpus", "closer": true, "crop": "line", "about": "20,000 more", "do": [{"at": "more", "act": "mark", "words": "20,000 GPUs"}]}],
+   "moments": [{"id": "S3", "from": "come", "to": "end.line", "style": "split", "room": "developer_monitors"}]},
+  {"id": "end",
+   "narration": {"en": "{line}Subscribe to Your Channel {miss}so you don't miss it.", "te": "{line}Miss అవ్వకుండా మీ ఛానెల్ channel {miss}subscribe చేయండి."},
+   "shots": [
+    {"at": "@start", "use": "picture", "plate": "robots.globe", "about": "the globe once more, closer", "crop": {"box": [900, 200, 900, 860]}, "title": {"en": "YOUR CHANNEL", "te": "YOUR TELUGU CHANNEL"}, "when": "17 Feb 2026"},
+    {"at": "miss", "use": "clip", "plate": "robots.rover", "about": "back to the robot of the first picture", "from": 0.4, "speed": 0.6, "when": "2022", "crop": {"box": [280, 60, 1060, 960]}}],
+   "moments": [{"id": "S4", "from": "line", "to": "@end", "style": "split", "room": "developer_monitors", "line": {"en": "subscribe-en", "te": "subscribe-te"}}]}
+ ]
+}

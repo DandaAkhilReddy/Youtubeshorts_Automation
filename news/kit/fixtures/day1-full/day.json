@@ -1,0 +1,344 @@
+{
+ "film": "day1-full",
+ "format": "wide",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "next": "Inside an MCP message",
+ "to": "Priya's Mom\n14 Lake Road",
+ "names": {
+  "Customer": "Priya"
+ },
+ "items": [
+  {
+   "film": "what-is-mcp",
+   "from": "hook",
+   "mark": {
+    "en": "Can an AI find a real order?",
+    "te": "AI real order ని కనిపెట్టగలదా?"
+   }
+  },
+  {
+   "chapter": 1,
+   "title": {
+    "en": "What MCP really is",
+    "te": "అసలు MCP అంటే ఏంటి?"
+   },
+   "plate": "cable_out",
+   "frames": 60
+  },
+  {
+   "film": "what-is-mcp",
+   "from": "shop",
+   "to": "answer",
+   "drop": [
+    "ask",
+    "answer.12"
+   ]
+  },
+  {
+   "film": "what-is-mcp",
+   "from": "next"
+  },
+  {
+   "chapter": 2,
+   "title": {
+    "en": "The time thief",
+    "te": "Time దొంగ ఎవరు?"
+   },
+   "plate": "hourglass"
+  },
+  {
+   "film": "mcp-call-network",
+   "from": "hook",
+   "drop": [
+    "hook.4",
+    "hook.5",
+    "hook.6",
+    "hook.7"
+   ]
+  },
+  {
+   "film": "mcp-call-network",
+   "from": "crime",
+   "to": "queue",
+   "drop": [
+    "fix.6"
+   ]
+  },
+  {
+   "film": "mcp-call-network",
+   "from": "why",
+   "to": "recap"
+  },
+  {
+   "film": "mcp-call-network",
+   "from": "next"
+  },
+  {
+   "chapter": 3,
+   "title": {
+    "en": "Inside the hardware",
+    "te": "Hardware లోపలి కథ"
+   },
+   "line": {
+    "en": "Back to Priya's question",
+    "te": "Priya question కి తిరిగి వెళ్దాం"
+   },
+   "plate": "chip_macro"
+  },
+  {
+   "film": "mcp-call-hardware",
+   "from": "hook",
+   "drop": [
+    "hook.4",
+    "hook.5",
+    "hook.6",
+    "hook.7"
+   ]
+  },
+  {
+   "film": "mcp-call-hardware",
+   "from": "shop",
+   "to": "payoff",
+   "drop": [
+    "ask",
+    "shop.1",
+    "dc"
+   ]
+  },
+  {
+   "film": "what-is-mcp",
+   "from": "why",
+   "to": "recap",
+   "mark": {
+    "en": "So, how did the AI find it?",
+    "te": "మరి AI order ని ఎలా కనిపెట్టింది?"
+   }
+  },
+  {
+   "film": "mcp-call-hardware",
+   "from": "next",
+   "to": "outro",
+   "still": {
+    "en": [
+     "outro.6"
+    ],
+    "te": [
+     "outro.6"
+    ]
+   }
+  }
+ ],
+ "think": {
+  "1.rehook.8": 40,
+  "2.lineup.7": 40,
+  "2.radio.10": 40,
+  "2.model.8": 24,
+  "2.quiz.3": 40,
+  "2.why.2": 30,
+  "3.bits.3": 40,
+  "3.stranger.5": 40,
+  "1.why.4": 30
+ },
+ "crossings": 8,
+ "end": {
+  "hold": 270
+ },
+ "fix": {
+  "1.pileup.2": {
+   "crop": "wide"
+  },
+  "1.list.7": {
+   "use": "photo",
+   "plate": "waiter_menu",
+   "screens": {},
+   "crop": "mid",
+   "keep": "none",
+   "print": {
+    "menu": [
+     "TOOLS",
+     "find_order",
+     "cancel_order"
+    ]
+   }
+  },
+  "1.request.8": {
+   "use": "photo",
+   "plate": "typewriter_key",
+   "screens": {},
+   "crop": "mid",
+   "keep": "none",
+   "view": {
+    "s": 1.585,
+    "focus": [
+     608,
+     1215
+    ],
+    "at": [
+     960,
+     540
+    ]
+   }
+  },
+  "1.request.9": {
+   "enter": "cut"
+  },
+  "1.recap.6": {
+   "crop": "wide"
+  },
+  "2.hook.2": {
+   "acts": {
+    "tag": [
+     {
+      "dx": -110
+     }
+    ]
+   }
+  },
+  "2.refund.2": {
+   "view": {
+    "s": 1.4696,
+    "focus": [
+     438,
+     1138.2081291961533
+    ],
+    "at": [
+     643.6848,
+     470
+    ]
+   }
+  },
+  "2.model.7": {
+   "plate": "desk"
+  },
+  "3.radio.5": {
+   "lean": false
+  },
+  "3.radio.6": {
+   "crop": "screen",
+   "lean": false
+  },
+  "3.arrive.2": {
+   "print": {
+    "label": [
+     "ROUTER"
+    ],
+    "flagLeft": [
+     "TO",
+     "203.0.113.8"
+    ],
+    "flagRight": [
+     "TO",
+     "198.51.100.4"
+    ]
+   }
+  },
+  "3.key.3": {
+   "print": {
+    "key": [
+     "KEY"
+    ],
+    "scanner": [
+     "SCANNER"
+    ],
+    "scissors": [
+     "SCISSORS"
+    ]
+   }
+  },
+  "3.busted.4": {
+   "keep": "none",
+   "print": {
+    "key": [
+     "PRIVATE",
+     "KEY"
+    ],
+    "scanner": [
+     "SCANNER"
+    ],
+    "scissors": [
+     "SCISSORS"
+    ]
+   }
+  },
+  "3.cpu.3": {
+   "view": {
+    "s": 1.5821,
+    "focus": [
+     941,
+     909.26
+    ],
+    "at": [
+     1484.9,
+     470
+    ]
+   },
+   "acts": {
+    "tag": [
+     {
+      "spot": [
+       690,
+       872
+      ],
+      "side": "left",
+      "far": 250
+     },
+     {
+      "spot": [
+       655,
+       985
+      ],
+      "side": "left",
+      "far": 215
+     },
+     {
+      "spot": [
+       715,
+       1098
+      ],
+      "side": "left",
+      "far": 275
+     }
+    ]
+   }
+  },
+  "2.quiz.3": {
+   "crop": {
+    "part": "all"
+   }
+  },
+  "3.bits.5": {
+   "view": {
+    "s": 1.585,
+    "focus": [
+     608,
+     1215
+    ],
+    "at": [
+     960,
+     540
+    ]
+   }
+  },
+  "3.impostor.6": {
+   "crop": {
+    "part": "all"
+   },
+   "keep": "none"
+  },
+  "3.request.3": {
+   "crop": {
+    "part": "all"
+   }
+  },
+  "3.gpu.1": {
+   "plate": "model_bay"
+  },
+  "1.rehook.1": {
+   "plate": "racks"
+  },
+  "1.rehook.2": {
+   "plate": "model_bay"
+  }
+ }
+}

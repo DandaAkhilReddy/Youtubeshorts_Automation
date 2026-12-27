@@ -1,0 +1,345 @@
+{
+  "schemaVersion": 1,
+  "topicId": "hash-ring-rebalancing",
+  "title": "Rebalancing a Hash Ring",
+  "kicker": "Partitioning",
+  "scenes": [
+    {
+      "id": "cluster",
+      "visual": {
+        "type": "ring",
+        "nodes": [
+          {
+            "id": "n1",
+            "label": "shard-01",
+            "pos": 0
+          },
+          {
+            "id": "n2",
+            "label": "shard-02",
+            "pos": 45
+          },
+          {
+            "id": "n3",
+            "label": "Cache-EU",
+            "pos": 90
+          },
+          {
+            "id": "n4",
+            "label": "shard-04",
+            "pos": 135,
+            "hidden": true
+          },
+          {
+            "id": "n5",
+            "label": "shard-05",
+            "pos": 180
+          },
+          {
+            "id": "n6",
+            "label": "shard-06",
+            "pos": 225
+          },
+          {
+            "id": "n7",
+            "label": "shard-07",
+            "pos": 270,
+            "hidden": true
+          },
+          {
+            "id": "n8",
+            "label": "shard-08",
+            "pos": 315
+          }
+        ],
+        "keys": [
+          {
+            "id": "k1",
+            "label": "user:417",
+            "pos": 12
+          },
+          {
+            "id": "k2",
+            "label": "cart:992",
+            "pos": 20
+          },
+          {
+            "id": "k3",
+            "label": "sess:a1f",
+            "pos": 28
+          },
+          {
+            "id": "k4",
+            "label": "img:0042",
+            "pos": 62
+          },
+          {
+            "id": "k5",
+            "label": "feed:tl9",
+            "pos": 105
+          },
+          {
+            "id": "k6",
+            "label": "order:77",
+            "pos": 118
+          },
+          {
+            "id": "k7",
+            "label": "geo:IN-5",
+            "pos": 200
+          },
+          {
+            "id": "k8",
+            "label": "tok:9f2c",
+            "pos": 248
+          },
+          {
+            "id": "k9",
+            "label": "page:idx",
+            "pos": 262
+          },
+          {
+            "id": "k10",
+            "label": "cfg:prod",
+            "pos": 338
+          }
+        ],
+        "steps": [
+          {
+            "at": "keys",
+            "do": "place",
+            "keys": [
+              "k1",
+              "k2",
+              "k3",
+              "k4",
+              "k5",
+              "k6",
+              "k7",
+              "k8"
+            ]
+          },
+          {
+            "at": "late",
+            "do": "place",
+            "keys": [
+              "k9",
+              "k10"
+            ]
+          },
+          {
+            "at": "range",
+            "do": "arc",
+            "from": 225,
+            "to": 315,
+            "color": "pink"
+          },
+          {
+            "at": "range",
+            "do": "highlight",
+            "ids": [
+              "k8",
+              "k9",
+              "n8"
+            ],
+            "color": "pink"
+          },
+          {
+            "at": "join",
+            "do": "clear"
+          },
+          {
+            "at": "join",
+            "do": "add",
+            "node": "n7"
+          },
+          {
+            "at": "join",
+            "do": "note",
+            "text": "New shard takes only its own arc",
+            "color": "green"
+          },
+          {
+            "at": "again",
+            "do": "add",
+            "node": "n4"
+          },
+          {
+            "at": "dies",
+            "do": "remove",
+            "node": "n1"
+          },
+          {
+            "at": "dies",
+            "do": "note",
+            "text": "Its keys walk on to the next shard!!",
+            "color": "red"
+          },
+          {
+            "at": "hot",
+            "do": "highlight",
+            "ids": [
+              "k1",
+              "k2",
+              "k3",
+              "k4",
+              "k5",
+              "k6",
+              "k7",
+              "k10"
+            ]
+          },
+          {
+            "at": "calm",
+            "do": "clear"
+          },
+          {
+            "at": "calm",
+            "do": "remove",
+            "node": "n5"
+          },
+          {
+            "at": "@94%",
+            "do": "place",
+            "keys": [
+              "k1",
+              "k5",
+              "k9"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "Six shards sit on one hash ring. Requests arrive, and each {keys}key walks clockwise to the first shard it meets. Two more {late}keys land the same way. One shard is clearly {range}hotter than the rest, so we {join}add a new shard inside its range, and only the keys in that range move. {again}Another shard joins on the far side. Then the first shard {dies}dies, and its keys simply walk on to the next one. Look at {hot}everything that never moved. {calm}Lose one more, and the ring still routes every single key."
+      }
+    },
+    {
+      "id": "pair",
+      "visual": {
+        "type": "ring",
+        "nodes": [
+          {
+            "id": "east",
+            "label": "East",
+            "pos": 90,
+            "color": "blue"
+          },
+          {
+            "id": "west",
+            "label": "West",
+            "pos": 270,
+            "color": "pink",
+            "hidden": true
+          }
+        ],
+        "keys": [
+          {
+            "id": "a",
+            "label": "a",
+            "pos": 30
+          },
+          {
+            "id": "b",
+            "label": "b",
+            "pos": 140
+          },
+          {
+            "id": "c",
+            "label": "c",
+            "pos": 210
+          },
+          {
+            "id": "d",
+            "label": "d",
+            "pos": 300
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "place",
+            "keys": [
+              "a",
+              "b",
+              "c",
+              "d"
+            ]
+          },
+          {
+            "at": "whole",
+            "do": "arc",
+            "from": 0,
+            "to": 0,
+            "color": "blue"
+          },
+          {
+            "at": "second",
+            "do": "clear"
+          },
+          {
+            "at": "second",
+            "do": "add",
+            "node": "west"
+          },
+          {
+            "at": "half",
+            "do": "arc",
+            "from": 90,
+            "to": 270,
+            "color": "pink"
+          },
+          {
+            "at": "lookup",
+            "do": "clear"
+          },
+          {
+            "at": "lookup",
+            "do": "place",
+            "keys": [
+              "a",
+              "c"
+            ]
+          },
+          {
+            "at": "gone",
+            "do": "remove",
+            "node": "east"
+          },
+          {
+            "at": "empty",
+            "do": "remove",
+            "node": "west"
+          },
+          {
+            "at": "empty",
+            "do": "note",
+            "text": "No servers, no owners",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Now start with a single server. It owns {whole}the whole ring, so every key walks to it. {second}Add a second server and it takes only the keys on its side: each one now owns {half}half the ring. A {lookup}lookup is always the same clockwise walk, so any client can find any key on its own. If the first server {gone}fails, the survivor takes its keys. Lose {empty}both, and no key has a home."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Rebalancing a hash ring in 59 seconds",
+      "description": "What happens to the keys on a consistent-hashing ring when shards join, leave and fail.\n\nOne system design concept every day, explained with animated diagrams.",
+      "tags": [
+        "consistent hashing",
+        "system design",
+        "distributed systems",
+        "hash ring",
+        "sharding",
+        "rebalancing"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#consistenthashing",
+        "#backend"
+      ]
+    }
+  }
+}

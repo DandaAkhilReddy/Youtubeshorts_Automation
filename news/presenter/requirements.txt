@@ -1,0 +1,8 @@
+# the presenter's tools on YOUR computer (Python 3.11 or newer). The machine with the graphics card has its own list: gpu/requirements.txt
+numpy
+scipy
+opencv-python-headless>=4.8.1.78
+mediapipe
+onnxruntime
+# older ones have critical faults in reading pictures of others
+pillow>=13.0.0

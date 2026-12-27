@@ -1,0 +1,818 @@
+{
+  "schemaVersion": 1,
+  "topicId": "scaling-up-vs-out",
+  "title": "Scaling Up vs Scaling Out",
+  "kicker": "Scalability",
+  "hook": "Bigger server, or more servers?",
+  "scenes": [
+    {
+      "id": "up",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "app"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "app",
+            "kind": "server",
+            "label": "Server",
+            "sub": "4 CPU, 16 GB"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "app"
+          }
+        ],
+        "steps": [
+          {
+            "at": "busy",
+            "do": "send",
+            "path": [
+              "users",
+              "app"
+            ],
+            "count": 6,
+            "color": "blue"
+          },
+          {
+            "at": "busy",
+            "do": "badge",
+            "id": "app",
+            "text": "CPU 100%",
+            "color": "amber"
+          },
+          {
+            "at": "cpu",
+            "do": "set",
+            "id": "app",
+            "sub": "16 CPU, 16 GB"
+          },
+          {
+            "at": "cpu",
+            "do": "badge",
+            "id": "app",
+            "text": ""
+          },
+          {
+            "at": "ram",
+            "do": "set",
+            "id": "app",
+            "sub": "16 CPU, 64 GB"
+          },
+          {
+            "at": "name",
+            "do": "note",
+            "text": "Vertical scaling"
+          },
+          {
+            "at": "max",
+            "do": "set",
+            "id": "app",
+            "sub": "biggest size"
+          },
+          {
+            "at": "max",
+            "do": "badge",
+            "id": "app",
+            "text": "max",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Your {busy}server is maxed out. The simple fix is a bigger machine: {cpu}more CPU, {ram}more RAM, same code. That is {name}scaling up. But each size costs more, and {max}there is a biggest one you can buy."
+      }
+    },
+    {
+      "id": "one",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "app"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "app",
+            "kind": "server",
+            "label": "Server",
+            "sub": "4 CPU, 16 GB"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "app"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "app",
+            "sub": "16 CPU, 16 GB"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "app",
+            "sub": "16 CPU, 64 GB"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "app",
+            "sub": "biggest size"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "app",
+            "text": "max",
+            "color": "amber"
+          },
+          {
+            "at": "one",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "crash",
+            "do": "fail",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "all",
+            "do": "send",
+            "path": [
+              "users",
+              "app"
+            ],
+            "count": 4,
+            "color": "blue"
+          },
+          {
+            "at": "all",
+            "do": "note",
+            "text": "Single point of failure",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "And {one}it is still one machine. One {crash}crash, or even a reboot, and {all}every user gets an error."
+      }
+    },
+    {
+      "id": "out",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3",
+            "s4"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "Server 3"
+          },
+          {
+            "id": "s4",
+            "kind": "server",
+            "label": "Server 4",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "s1"
+          },
+          {
+            "from": "lb",
+            "to": "s2"
+          },
+          {
+            "from": "lb",
+            "to": "s3"
+          },
+          {
+            "from": "lb",
+            "to": "s4"
+          }
+        ],
+        "steps": [
+          {
+            "at": "name",
+            "do": "note",
+            "text": "Horizontal scaling"
+          },
+          {
+            "at": "many",
+            "do": "pulse",
+            "ids": [
+              "s1",
+              "s2",
+              "s3"
+            ]
+          },
+          {
+            "at": "lb",
+            "do": "highlight",
+            "ids": [
+              "lb"
+            ]
+          },
+          {
+            "at": "lb",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s1"
+            ]
+          },
+          {
+            "at": "lb",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s2"
+            ]
+          },
+          {
+            "at": "lb",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s3"
+            ]
+          },
+          {
+            "at": "add",
+            "do": "show",
+            "ids": [
+              "s4"
+            ]
+          },
+          {
+            "at": "add",
+            "do": "badge",
+            "id": "s4",
+            "text": "new",
+            "color": "green"
+          },
+          {
+            "at": "add",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s4"
+            ]
+          },
+          {
+            "at": "crash",
+            "do": "fail",
+            "ids": [
+              "s2"
+            ]
+          },
+          {
+            "at": "rest",
+            "do": "dim",
+            "ids": [
+              "s2",
+              "lb>s2"
+            ]
+          },
+          {
+            "at": "rest",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s1"
+            ],
+            "outcome": "ok"
+          },
+          {
+            "at": "rest",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s3"
+            ],
+            "outcome": "ok"
+          },
+          {
+            "at": "rest",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s4"
+            ],
+            "outcome": "ok"
+          },
+          {
+            "at": "slice",
+            "do": "highlight",
+            "ids": [
+              "s1",
+              "s3",
+              "s4"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{name}Scaling out puts {many}several small servers behind a {lb}load balancer. More capacity? {add}Add a server. If {crash}one dies, the {rest}rest take over: you lose a slice, {slice}not the whole app."
+      }
+    },
+    {
+      "id": "data",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3",
+            "s4"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "Server 3"
+          },
+          {
+            "id": "s4",
+            "kind": "server",
+            "label": "Server 4",
+            "hidden": true
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Database",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "s1"
+          },
+          {
+            "from": "lb",
+            "to": "s2"
+          },
+          {
+            "from": "lb",
+            "to": "s3"
+          },
+          {
+            "from": "lb",
+            "to": "s4"
+          },
+          {
+            "from": "s1",
+            "to": "db"
+          },
+          {
+            "from": "s2",
+            "to": "db"
+          },
+          {
+            "from": "s3",
+            "to": "db"
+          },
+          {
+            "from": "s4",
+            "to": "db"
+          }
+        ],
+        "steps": [
+          {
+            "at": "any",
+            "do": "pulse",
+            "ids": [
+              "s1",
+              "s2",
+              "s3"
+            ]
+          },
+          {
+            "at": "req",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s1"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "req",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s2"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "req",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s3"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "db",
+            "do": "show",
+            "ids": [
+              "db"
+            ]
+          },
+          {
+            "at": "acct",
+            "do": "store",
+            "id": "db",
+            "text": "account"
+          },
+          {
+            "at": "orders",
+            "do": "store",
+            "id": "db",
+            "text": "orders"
+          },
+          {
+            "at": "use",
+            "do": "send",
+            "path": [
+              "s1",
+              "db",
+              "s1"
+            ]
+          },
+          {
+            "at": "use",
+            "do": "send",
+            "path": [
+              "s2",
+              "db",
+              "s2"
+            ]
+          },
+          {
+            "at": "use",
+            "do": "send",
+            "path": [
+              "s3",
+              "db",
+              "s3"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "The catch: {any}any server must be able to answer {req}any request. So shared data has to live {db}outside the app servers, in a database: your {acct}account, your {orders}orders. {use}Every server reads and writes it."
+      }
+    },
+    {
+      "id": "rule",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3",
+            "s4"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "Server 3"
+          },
+          {
+            "id": "s4",
+            "kind": "server",
+            "label": "Server 4",
+            "hidden": true
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Database",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "s1"
+          },
+          {
+            "from": "lb",
+            "to": "s2"
+          },
+          {
+            "from": "lb",
+            "to": "s3"
+          },
+          {
+            "from": "lb",
+            "to": "s4"
+          },
+          {
+            "from": "s1",
+            "to": "db"
+          },
+          {
+            "from": "s2",
+            "to": "db"
+          },
+          {
+            "from": "s3",
+            "to": "db"
+          },
+          {
+            "from": "s4",
+            "to": "db"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "db"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "db",
+            "text": "account"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "db",
+            "text": "orders"
+          },
+          {
+            "at": "any",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s2",
+              "db",
+              "s2"
+            ],
+            "label": "view orders",
+            "color": "blue",
+            "outcome": "ok"
+          },
+          {
+            "at": "any",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s1",
+              "db",
+              "s1"
+            ],
+            "color": "blue",
+            "outcome": "ok"
+          },
+          {
+            "at": "any",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s3",
+              "db",
+              "s3"
+            ],
+            "color": "blue",
+            "outcome": "ok"
+          },
+          {
+            "at": "any",
+            "do": "note",
+            "text": "Stateless app servers"
+          },
+          {
+            "at": "out",
+            "do": "show",
+            "ids": [
+              "s4"
+            ]
+          },
+          {
+            "at": "out",
+            "do": "badge",
+            "id": "s4",
+            "text": "new",
+            "color": "green"
+          },
+          {
+            "at": "out",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s4"
+            ]
+          },
+          {
+            "at": "up",
+            "do": "set",
+            "id": "db",
+            "sub": "scaled up"
+          },
+          {
+            "at": "limits",
+            "do": "highlight",
+            "ids": [
+              "db"
+            ],
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Now {any}any server can answer. Often you do both: scale the {out}app servers out, and the {up}database up, with the {limits}same limits."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Bigger server, or more servers? | Scaling Up vs Scaling Out",
+      "description": "Scaling up, or vertical scaling, means a bigger machine with more CPU and RAM and the same code, but each size costs more, there is a biggest one you can buy, and it is still one machine: one crash or reboot, and every user gets an error. Scaling out, or horizontal scaling, puts several small servers behind a load balancer: add a server for more capacity, lose only a slice when one dies, but any server must be able to answer any request, so shared data like your account and your orders lives in a database every server reads and writes. Often you do both: scale the stateless app servers out, and the database up, with the same limits.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "scaling up vs scaling out",
+        "vertical scaling",
+        "horizontal scaling",
+        "scale up",
+        "scale out",
+        "scalability",
+        "load balancer",
+        "stateless servers",
+        "system design",
+        "distributed systems"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#scalability",
+        "#backend"
+      ]
+    }
+  }
+}

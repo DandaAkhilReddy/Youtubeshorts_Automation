@@ -1,0 +1,198 @@
+{
+  "schemaVersion": 1,
+  "topicId": "l4-vs-l7-load-balancing",
+  "title": "L4 vs L7 Load Balancing",
+  "kicker": "Networking",
+  "hook": "Every request hits Server 1.",
+  "scenes": [
+    {
+      "id": "pinned",
+      "visual": {
+        "type": "diagram",
+        "rows": [["app"], ["lb"], ["s1", "s2"]],
+        "nodes": [
+          {"id": "app", "kind": "server", "label": "Your App", "color": "blue"},
+          {"id": "lb", "kind": "loadbalancer", "label": "Load Balancer", "sub": "layer ?"},
+          {"id": "s1", "kind": "server", "label": "Server 1"},
+          {"id": "s2", "kind": "server", "label": "Server 2"}
+        ],
+        "edges": [
+          {"from": "app", "to": "lb"},
+          {"from": "lb", "to": "s1"},
+          {"from": "lb", "to": "s2"}
+        ],
+        "steps": [
+          {"at": "every", "do": "send", "path": ["app", "lb", "s1"], "count": 2, "color": "blue"},
+          {"at": "one", "do": "highlight", "ids": ["app>lb", "lb>s1"], "color": "amber"},
+          {"at": "all", "do": "send", "path": ["app", "lb", "s1"], "count": 3, "color": "blue"},
+          {"at": "idle", "do": "badge", "id": "s2", "text": "idle", "color": "slate"},
+          {"at": "idle", "do": "pulse", "ids": ["s2"]}
+        ]
+      },
+      "narration": {
+        "en": "Your app sends {every}every request over {one}one connection, and they {all}all hit server one. Server two {idle}gets nothing. Why?"
+      }
+    },
+    {
+      "id": "layer4",
+      "visual": {
+        "type": "diagram",
+        "rows": [["app"], ["lb"], ["s1", "s2"]],
+        "nodes": [
+          {"id": "app", "kind": "server", "label": "Your App", "color": "blue"},
+          {"id": "lb", "kind": "loadbalancer", "label": "Load Balancer", "sub": "layer ?"},
+          {"id": "s1", "kind": "server", "label": "Server 1"},
+          {"id": "s2", "kind": "server", "label": "Server 2"}
+        ],
+        "edges": [
+          {"from": "app", "to": "lb"},
+          {"from": "lb", "to": "s1"},
+          {"from": "lb", "to": "s2"}
+        ],
+        "steps": [
+          {"at": "@start", "do": "highlight", "ids": ["app>lb", "lb>s1"], "color": "amber"},
+          {"at": "@start", "do": "badge", "id": "s2", "text": "idle", "color": "slate"},
+          {"at": "l4", "do": "set", "id": "lb", "sub": "layer 4"},
+          {"at": "addr", "do": "send", "path": ["app", "lb"], "label": "IP + port", "color": "blue"},
+          {"at": "open", "do": "send", "path": ["app", "lb"], "label": "new conn", "color": "cyan"},
+          {"at": "open", "do": "send", "path": ["app", "lb", "s2"], "color": "cyan"},
+          {"at": "fwd", "do": "badge", "id": "s2", "text": ""},
+          {"at": "fwd", "do": "highlight", "ids": ["lb>s2"], "color": "cyan"},
+          {"at": "fwd", "do": "send", "path": ["app", "lb"], "label": "bytes", "color": "amber"},
+          {"at": "fwd", "do": "send", "path": ["app", "lb", "s1"], "count": 2, "color": "amber"},
+          {"at": "fwd", "do": "send", "path": ["app", "lb", "s2"], "count": 2, "color": "cyan"},
+          {"at": "cheap", "do": "send", "path": ["app", "lb", "s1"], "count": 3, "color": "amber"},
+          {"at": "cheap", "do": "send", "path": ["app", "lb", "s2"], "count": 3, "color": "cyan"},
+          {"at": "conns", "do": "pulse", "ids": ["s1", "s2"]},
+          {"at": "conns", "do": "note", "text": "Connections, not requests", "color": "amber"}
+        ]
+      },
+      "narration": {
+        "en": "It's {l4}layer four: it sees {addr}addresses and ports, picks a server as a {open}connection opens, then {fwd}forwards bytes without reading them. {cheap}Cheap, and not just for HTTP. But it balances {conns}connections, not requests."
+      }
+    },
+    {
+      "id": "layer7",
+      "visual": {
+        "type": "diagram",
+        "rows": [["app"], ["lb"], ["s1", "s2", "img"]],
+        "nodes": [
+          {"id": "app", "kind": "server", "label": "Your App", "color": "blue"},
+          {"id": "lb", "kind": "loadbalancer", "label": "Load Balancer", "sub": "layer 4"},
+          {"id": "s1", "kind": "server", "label": "Server 1"},
+          {"id": "s2", "kind": "server", "label": "Server 2"},
+          {"id": "img", "kind": "server", "label": "Image Server"}
+        ],
+        "edges": [
+          {"from": "app", "to": "lb"},
+          {"from": "lb", "to": "s1"},
+          {"from": "lb", "to": "s2"},
+          {"from": "lb", "to": "img"}
+        ],
+        "steps": [
+          {"at": "l7", "do": "set", "id": "lb", "sub": "layer 7"},
+          {"at": "reads", "do": "send", "path": ["app", "lb"], "label": "GET /api", "color": "blue"},
+          {"at": "path", "do": "note", "text": "Path, host or header"},
+          {"at": "api", "do": "send", "path": ["lb", "s1"], "color": "blue"},
+          {"at": "img", "do": "send", "path": ["app", "lb"], "label": "GET /images", "color": "violet"},
+          {"at": "isrv", "do": "send", "path": ["lb", "img"], "color": "violet"},
+          {"at": "next", "do": "send", "path": ["app", "lb"], "label": "GET /api", "color": "blue"},
+          {"at": "two", "do": "send", "path": ["lb", "s2"], "color": "blue"},
+          {"at": "one", "do": "highlight", "ids": ["app>lb"], "color": "amber"}
+        ]
+      },
+      "narration": {
+        "en": "A {l7}layer seven balancer {reads}reads each request, so it can route by {path}path, host or header: {api}slash API to server one, {img}slash images to the {isrv}image server, the {next}next call to {two}server two, all on {one}one connection."
+      }
+    },
+    {
+      "id": "costs",
+      "visual": {
+        "type": "diagram",
+        "rows": [["app"], ["lb"], ["s1", "s2", "img"]],
+        "nodes": [
+          {"id": "app", "kind": "server", "label": "Your App", "color": "blue"},
+          {"id": "lb", "kind": "loadbalancer", "label": "Load Balancer", "sub": "layer ?"},
+          {"id": "s1", "kind": "server", "label": "Server 1"},
+          {"id": "s2", "kind": "server", "label": "Server 2"},
+          {"id": "img", "kind": "server", "label": "Image Server"}
+        ],
+        "edges": [
+          {"from": "app", "to": "lb"},
+          {"from": "lb", "to": "s1"},
+          {"from": "lb", "to": "s2"},
+          {"from": "lb", "to": "img"}
+        ],
+        "steps": [
+          {"at": "@start", "do": "set", "id": "lb", "sub": "layer 7"},
+          {"at": "@start", "do": "highlight", "ids": ["app>lb"], "color": "amber"},
+          {"at": "req", "do": "send", "path": ["app", "lb", "s1"], "color": "blue", "outcome": "fail"},
+          {"at": "retry", "do": "send", "path": ["lb", "s2"], "color": "green", "outcome": "ok"},
+          {"at": "tls", "do": "note", "text": "TLS ends at the balancer"},
+          {"at": "cpu", "do": "badge", "id": "lb", "text": "CPU up", "color": "amber"},
+          {"at": "cpu", "do": "highlight", "ids": ["lb"], "color": "amber"}
+        ]
+      },
+      "narration": {
+        "en": "If a {req}request fails, the balancer can {retry}retry on another server. To read HTTPS, it {tls}terminates TLS, and all that costs {cpu}more CPU per request."
+      }
+    },
+    {
+      "id": "both",
+      "visual": {
+        "type": "diagram",
+        "rows": [["users"], ["l4"], ["p1", "p2", "p3"], ["srv"]],
+        "nodes": [
+          {"id": "users", "kind": "user", "label": "Users"},
+          {"id": "l4", "kind": "loadbalancer", "label": "Load Balancer", "sub": "layer 4"},
+          {"id": "p1", "kind": "loadbalancer", "label": "Proxy 1", "sub": "layer 7"},
+          {"id": "p2", "kind": "loadbalancer", "label": "Proxy 2", "sub": "layer 7"},
+          {"id": "p3", "kind": "loadbalancer", "label": "Proxy 3", "sub": "layer 7"},
+          {"id": "srv", "kind": "server", "label": "Servers"}
+        ],
+        "edges": [
+          {"from": "users", "to": "l4"},
+          {"from": "l4", "to": "p1"},
+          {"from": "l4", "to": "p2"},
+          {"from": "l4", "to": "p3"},
+          {"from": "p1", "to": "srv"},
+          {"from": "p2", "to": "srv"},
+          {"from": "p3", "to": "srv"}
+        ],
+        "steps": [
+          {"at": "front", "do": "highlight", "ids": ["l4"], "color": "blue"},
+          {"at": "front", "do": "pulse", "ids": ["l4"]},
+          {"at": "fleet", "do": "highlight", "ids": ["p1", "p2", "p3"], "color": "violet"},
+          {"at": "moves", "do": "send", "path": ["users", "l4", "p1"], "color": "cyan"},
+          {"at": "moves", "do": "send", "path": ["users", "l4", "p2"], "color": "cyan"},
+          {"at": "moves", "do": "send", "path": ["users", "l4", "p3"], "color": "cyan"},
+          {"at": "reads", "do": "send", "path": ["p1", "srv"], "label": "GET /api", "color": "violet"},
+          {"at": "reads", "do": "send", "path": ["p2", "srv"], "color": "violet"},
+          {"at": "reads", "do": "send", "path": ["p3", "srv"], "color": "violet"}
+        ]
+      },
+      "narration": {
+        "en": "So big sites often put {front}layer four in front of a {fleet}fleet of layer seven proxies: layer four {moves}moves connections, layer seven {reads}reads requests."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Why every request hits server one | L4 vs L7 Load Balancing",
+      "description": "Your app sends every request over one connection, and they all hit server one, because a layer 4 balancer sees addresses and ports, picks a server as a connection opens and balances connections, not requests. A layer 7 balancer reads each request, so it can route by path, host or header, send the requests of one connection to different servers and retry a failed request on another server, but to read HTTPS it terminates TLS, and all that costs more CPU per request. So big sites often put layer 4 in front of a fleet of layer 7 proxies: layer 4 moves connections, layer 7 reads requests.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "l4 vs l7 load balancing",
+        "layer 4 load balancing",
+        "layer 7 load balancing",
+        "load balancer",
+        "load balancing",
+        "path based routing",
+        "tls termination",
+        "system design",
+        "networking",
+        "backend"
+      ],
+      "hashtags": ["#systemdesign", "#loadbalancing", "#backend"]
+    }
+  }
+}

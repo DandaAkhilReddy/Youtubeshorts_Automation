@@ -1,0 +1,3176 @@
+{
+  "schemaVersion": 2,
+  "format": "short3",
+  "topicId": "mcp-call-hardware",
+  "title": "Inside the Hardware",
+  "kicker": "MCP",
+  "hook": "Words into radio, light, math?",
+  "parts": [
+    {
+      "id": "air",
+      "title": "Into the air"
+    },
+    {
+      "id": "light",
+      "title": "Racing as light"
+    },
+    {
+      "id": "lock",
+      "title": "The secret lock"
+    },
+    {
+      "id": "chips",
+      "title": "Inside the chips"
+    }
+  ],
+  "terms": [
+    "bits",
+    "data center",
+    "fiber",
+    "router",
+    "encryption",
+    "certificate",
+    "CPU",
+    "GPU"
+  ],
+  "scenes": [
+    {
+      "id": "hook",
+      "role": "hook",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "tower",
+            "phone"
+          ],
+          [
+            "gpu"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "gpu",
+            "kind": "gpu",
+            "label": "AI Chip"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "gpu",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "phone",
+            "text": "order 42?",
+            "color": "amber"
+          },
+          {
+            "at": "radio",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "then",
+            "do": "send",
+            "path": [
+              "tower",
+              "gpu"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "math",
+            "do": "highlight",
+            "ids": [
+              "gpu"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "want",
+            "do": "badge",
+            "id": "gpu",
+            "text": "?",
+            "color": "slate"
+          },
+          {
+            "at": "want",
+            "do": "pulse",
+            "ids": [
+              "gpu"
+            ]
+          },
+          {
+            "at": "heres",
+            "do": "clear"
+          },
+          {
+            "at": "heres",
+            "do": "dim",
+            "ids": [
+              "tower",
+              "gpu",
+              "phone>tower",
+              "tower>gpu"
+            ]
+          },
+          {
+            "at": "heres",
+            "do": "highlight",
+            "ids": [
+              "phone"
+            ],
+            "color": "blue"
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[curious] Can your words turn into {radio}radio waves, {then}then light, then {math}math in a chip? [pause] {want}Want to know how? {heres}Here's how."
+      }
+    },
+    {
+      "id": "shop",
+      "role": "teach",
+      "part": "air",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "customer",
+            "you",
+            "phone"
+          ],
+          [
+            "dc",
+            "tower",
+            "watch"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "customer",
+            "kind": "user",
+            "label": "Customer"
+          },
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You",
+            "sub": "shop owner"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone",
+            "sub": "AI chat app"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.000 s"
+          }
+        ],
+        "edges": [
+          {
+            "from": "customer",
+            "to": "you",
+            "both": true
+          },
+          {
+            "from": "you",
+            "to": "phone",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "dc",
+            "dashed": true
+          },
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "say",
+            "do": "show",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "online",
+            "do": "pulse",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "a",
+            "do": "show",
+            "ids": [
+              "customer"
+            ]
+          },
+          {
+            "at": "a",
+            "do": "badge",
+            "id": "customer",
+            "text": "waiting",
+            "color": "amber"
+          },
+          {
+            "at": "wants",
+            "do": "send",
+            "path": [
+              "customer",
+              "you"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "wants",
+            "do": "set",
+            "id": "customer",
+            "sub": "where is 42?"
+          },
+          {
+            "at": "forty",
+            "do": "pulse",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "you",
+            "do": "send",
+            "path": [
+              "you",
+              "phone"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "ai",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{say}Say you run an {online}online shop. {a}A customer {wants}wants order number {forty}forty two. {you}You ask the {ai}AI chat app on your phone."
+      }
+    },
+    {
+      "id": "phone",
+      "role": "teach",
+      "part": "air",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "customer",
+            "you",
+            "phone"
+          ],
+          [
+            "dc",
+            "tower",
+            "watch"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "customer",
+            "kind": "user",
+            "label": "Customer",
+            "sub": "where is 42?"
+          },
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You",
+            "sub": "shop owner"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone",
+            "sub": "AI chat app"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.000 s"
+          }
+        ],
+        "edges": [
+          {
+            "from": "customer",
+            "to": "you",
+            "both": true
+          },
+          {
+            "from": "you",
+            "to": "phone",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "dc",
+            "dashed": true
+          },
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "customer",
+            "text": "waiting",
+            "color": "amber"
+          },
+          {
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "far",
+            "do": "show",
+            "ids": [
+              "dc",
+              "phone>dc"
+            ]
+          },
+          {
+            "at": "in",
+            "do": "pulse",
+            "ids": [
+              "dc"
+            ]
+          },
+          {
+            "at": "a",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "violet"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{but}But the AI lives {far}far away, {in}in a data center: {a}a building full of computers."
+      }
+    },
+    {
+      "id": "send",
+      "role": "teach",
+      "part": "air",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "customer",
+            "you",
+            "phone"
+          ],
+          [
+            "dc",
+            "tower",
+            "watch"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "customer",
+            "kind": "user",
+            "label": "Customer"
+          },
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You",
+            "sub": "shop owner"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone",
+            "sub": "AI chat app"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.000 s"
+          }
+        ],
+        "edges": [
+          {
+            "from": "customer",
+            "to": "you",
+            "both": true
+          },
+          {
+            "from": "you",
+            "to": "phone",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "dc",
+            "dashed": true
+          },
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "hide",
+            "ids": [
+              "customer",
+              "customer>you"
+            ]
+          },
+          {
+            "at": "tap",
+            "do": "send",
+            "path": [
+              "you",
+              "phone"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "tap",
+            "do": "show",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "tap",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0,
+            "decimals": 3,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "your",
+            "do": "highlight",
+            "ids": [
+              "phone"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "each",
+            "do": "badge",
+            "id": "phone",
+            "text": "W",
+            "color": "amber"
+          },
+          {
+            "at": "as",
+            "do": "note",
+            "text": "W = 87",
+            "color": "blue"
+          },
+          {
+            "at": "ones",
+            "do": "note",
+            "text": "W = 87 = 01010111",
+            "color": "blue"
+          },
+          {
+            "at": "bits",
+            "do": "badge",
+            "id": "phone",
+            "text": "bits",
+            "color": "blue"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{tap}Tap send. {your}Your phone keeps {each}each letter {as}as a number, in {ones}ones and zeros: {bits}bits."
+      }
+    },
+    {
+      "id": "radio",
+      "role": "teach",
+      "part": "air",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "customer",
+            "you",
+            "phone"
+          ],
+          [
+            "dc",
+            "tower",
+            "watch"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "customer",
+            "kind": "user",
+            "label": "Customer"
+          },
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You",
+            "sub": "shop owner"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone",
+            "sub": "AI chat app"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.000 s"
+          }
+        ],
+        "edges": [
+          {
+            "from": "customer",
+            "to": "you",
+            "both": true
+          },
+          {
+            "from": "you",
+            "to": "phone",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "dc",
+            "dashed": true
+          },
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "phone",
+            "text": "bits",
+            "color": "blue"
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0,
+            "decimals": 3,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "a",
+            "do": "set",
+            "id": "phone",
+            "kind": "cpu",
+            "label": "Radio Chip",
+            "sub": "in the phone"
+          },
+          {
+            "at": "a",
+            "do": "badge",
+            "id": "phone",
+            "text": ""
+          },
+          {
+            "at": "shapes",
+            "do": "highlight",
+            "ids": [
+              "phone"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "to",
+            "do": "clear"
+          },
+          {
+            "at": "to",
+            "do": "set",
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone",
+            "sub": "AI chat app"
+          },
+          {
+            "at": "alittle",
+            "do": "note",
+            "text": "A wave a little taller: 11",
+            "color": "amber"
+          },
+          {
+            "at": "later",
+            "do": "note",
+            "text": "A little later: 01",
+            "color": "amber"
+          },
+          {
+            "at": "each",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "afew",
+            "do": "badge",
+            "id": "phone",
+            "text": "11 01",
+            "color": "amber"
+          },
+          {
+            "at": "on",
+            "do": "highlight",
+            "ids": [
+              "phone"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "anearby",
+            "do": "clear"
+          },
+          {
+            "at": "anearby",
+            "do": "show",
+            "ids": [
+              "tower"
+            ]
+          },
+          {
+            "at": "catches",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "label": "11010010",
+            "color": "amber"
+          },
+          {
+            "at": "turns",
+            "do": "badge",
+            "id": "tower",
+            "text": "bits",
+            "color": "blue"
+          },
+          {
+            "at": "turns",
+            "do": "pulse",
+            "ids": [
+              "watch"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{a}A radio chip {shapes}shapes radio waves {to}to carry those bits. {alittle}A little taller, {later}a little later: {each}each change spells out {afew}a few bits {on}on the waves. {anearby}A nearby cell tower {catches}catches them and {turns}turns them back into bits."
+      }
+    },
+    {
+      "id": "fiber",
+      "role": "teach",
+      "part": "light",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "tower",
+            "watch"
+          ],
+          [
+            "router"
+          ],
+          [
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.000 s"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "router",
+            "kind": "router",
+            "label": "Router"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "router",
+            "medium": "fiber"
+          },
+          {
+            "from": "router",
+            "to": "dc",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone",
+              "watch",
+              "tower",
+              "phone>tower"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "router",
+              "dc",
+              "tower>router",
+              "router>dc"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "dim",
+            "ids": [
+              "router"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0,
+            "decimals": 3,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "soon",
+            "do": "pulse",
+            "ids": [
+              "tower"
+            ]
+          },
+          {
+            "at": "soon",
+            "do": "badge",
+            "id": "tower",
+            "text": "laser",
+            "color": "amber"
+          },
+          {
+            "at": "flashes",
+            "do": "send",
+            "path": [
+              "tower",
+              "router",
+              "dc"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "hairthin",
+            "do": "note",
+            "text": "Glass fiber, thin as a hair",
+            "color": "slate"
+          },
+          {
+            "at": "even",
+            "do": "highlight",
+            "ids": [
+              "tower>router",
+              "router>dc"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "light",
+            "do": "send",
+            "path": [
+              "tower",
+              "router",
+              "dc"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "two",
+            "do": "note",
+            "text": "200 km in 1/1000 s",
+            "color": "slate"
+          },
+          {
+            "at": "a",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0.001,
+            "decimals": 3,
+            "unit": " s",
+            "color": "amber",
+            "where": "sub",
+            "turn": 2
+          }
+        ]
+      },
+      "narration": {
+        "en": "{soon}A laser {flashes}flashes them down {hairthin}hair-thin glass fiber. {even}Even in glass, {light}light covers {two}two hundred kilometers in {a}a thousandth of a second."
+      }
+    },
+    {
+      "id": "arrive",
+      "role": "teach",
+      "part": "light",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "tower",
+            "watch"
+          ],
+          [
+            "router"
+          ],
+          [
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.000 s"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "router",
+            "kind": "router",
+            "label": "Router"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "router",
+            "medium": "fiber"
+          },
+          {
+            "from": "router",
+            "to": "dc",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 0.001,
+            "to": 0.001,
+            "decimals": 3,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "routers",
+            "do": "clear"
+          },
+          {
+            "at": "routers",
+            "do": "pulse",
+            "ids": [
+              "router"
+            ]
+          },
+          {
+            "at": "where",
+            "do": "send",
+            "path": [
+              "tower",
+              "router"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "where",
+            "do": "note",
+            "text": "It reads the address",
+            "color": "slate"
+          },
+          {
+            "at": "pass",
+            "do": "send",
+            "path": [
+              "router",
+              "dc"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "faster",
+            "do": "note",
+            "text": "Faster than a blink",
+            "color": "green"
+          },
+          {
+            "at": "they",
+            "do": "count",
+            "id": "watch",
+            "from": 0.001,
+            "to": 0.03,
+            "decimals": 3,
+            "unit": " s",
+            "color": "amber",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "the",
+            "do": "stamp",
+            "id": "dc",
+            "stamp": "ok"
+          },
+          {
+            "at": "the",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "violet"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{routers}Routers read {where}where they're going and {pass}pass them on. [excited] {faster}Faster than a blink, {they}they reach {the}the data center."
+      }
+    },
+    {
+      "id": "ask",
+      "role": "subscribe",
+      "part": "light",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "tower",
+            "watch"
+          ],
+          [
+            "router"
+          ],
+          [
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.000 s"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "router",
+            "kind": "router",
+            "label": "Router"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "router",
+            "medium": "fiber"
+          },
+          {
+            "from": "router",
+            "to": "dc",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 0.03,
+            "to": 0.03,
+            "decimals": 3,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "if",
+            "do": "pulse",
+            "ids": [
+              "router"
+            ]
+          },
+          {
+            "at": "tap",
+            "do": "pulse",
+            "ids": [
+              "dc"
+            ]
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "{if}If this is helping, {tap}tap subscribe."
+      }
+    },
+    {
+      "id": "rehook",
+      "role": "teach",
+      "part": "lock",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone"
+          ],
+          [
+            "tower",
+            "stranger"
+          ],
+          [
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "stranger",
+            "kind": "user",
+            "label": "Stranger",
+            "color": "slate",
+            "sub": "listening"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "phone",
+            "to": "stranger",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone",
+              "tower",
+              "dc",
+              "phone>tower",
+              "tower>dc"
+            ]
+          },
+          {
+            "at": "but",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "label": "11010010",
+            "color": "amber"
+          },
+          {
+            "at": "spread",
+            "do": "highlight",
+            "ids": [
+              "phone>tower"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "spread",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "anyone",
+            "do": "show",
+            "ids": [
+              "stranger"
+            ]
+          },
+          {
+            "at": "can",
+            "do": "broadcast",
+            "from": "phone",
+            "to": [
+              "tower",
+              "stranger"
+            ],
+            "label": "11010010",
+            "color": "amber"
+          },
+          {
+            "at": "so",
+            "do": "badge",
+            "id": "stranger",
+            "text": "????",
+            "color": "slate"
+          },
+          {
+            "at": "read",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "read",
+            "do": "note",
+            "text": "Why can't they read it?",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {but}But radio waves {spread}spread out, and {anyone}anyone nearby {can}can catch them. {so}So why can't they {read}read your question?"
+      }
+    },
+    {
+      "id": "lock",
+      "role": "teach",
+      "part": "lock",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone"
+          ],
+          [
+            "tower",
+            "stranger"
+          ],
+          [
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "stranger",
+            "kind": "user",
+            "label": "Stranger",
+            "color": "slate",
+            "sub": "listening"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "phone",
+            "to": "stranger",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "stranger",
+            "text": "????",
+            "color": "slate"
+          },
+          {
+            "at": "your",
+            "do": "stamp",
+            "id": "phone",
+            "stamp": "locked"
+          },
+          {
+            "at": "before",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "color": "amber",
+            "lock": true
+          },
+          {
+            "at": "thats",
+            "do": "note",
+            "text": "Encryption: a lock and key",
+            "color": "slate"
+          },
+          {
+            "at": "scrambled",
+            "do": "badge",
+            "id": "stranger",
+            "text": ""
+          },
+          {
+            "at": "scrambled",
+            "do": "set",
+            "id": "stranger",
+            "sub": "11010010"
+          },
+          {
+            "at": "scrambled",
+            "do": "broadcast",
+            "from": "phone",
+            "to": [
+              "tower",
+              "stranger"
+            ],
+            "color": "amber",
+            "lock": true
+          },
+          {
+            "at": "only",
+            "do": "stamp",
+            "id": "phone",
+            "stamp": "none"
+          },
+          {
+            "at": "only",
+            "do": "badge",
+            "id": "phone",
+            "text": "key",
+            "color": "amber"
+          },
+          {
+            "at": "only",
+            "do": "badge",
+            "id": "dc",
+            "text": "key",
+            "color": "amber"
+          },
+          {
+            "at": "undoes",
+            "do": "stamp",
+            "id": "stranger",
+            "stamp": "fail"
+          },
+          {
+            "at": "theaddress",
+            "do": "note",
+            "text": "Address: outside the lock",
+            "color": "slate"
+          },
+          {
+            "at": "theaddress",
+            "do": "stamp",
+            "id": "stranger",
+            "stamp": "none"
+          },
+          {
+            "at": "theaddress",
+            "do": "badge",
+            "id": "dc",
+            "text": ""
+          },
+          {
+            "at": "outside",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "label": "chat.example",
+            "color": "amber",
+            "lock": true
+          },
+          {
+            "at": "routers",
+            "do": "send",
+            "path": [
+              "tower",
+              "dc"
+            ],
+            "label": "chat.example",
+            "color": "amber",
+            "lock": true
+          },
+          {
+            "at": "deliver",
+            "do": "stamp",
+            "id": "dc",
+            "stamp": "ok"
+          },
+          {
+            "at": "deliver",
+            "do": "pulse",
+            "ids": [
+              "dc"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "[calm] {your}Your phone locked it {before}before it left. {thats}That's encryption: {scrambled}scrambled nonsense {only}only the right key {undoes}undoes. {theaddress}The address stays {outside}outside the lock, so {routers}routers can {deliver}deliver it."
+      }
+    },
+    {
+      "id": "key",
+      "role": "teach",
+      "part": "lock",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "stranger",
+            "kind": "user",
+            "label": "Stranger",
+            "color": "slate"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          }
+        ],
+        "messages": [
+          {
+            "at": "heres",
+            "from": "phone",
+            "to": "phone",
+            "label": "no key yet"
+          },
+          {
+            "at": "the",
+            "from": "phone",
+            "to": "dc",
+            "label": "the key",
+            "kind": "fail"
+          },
+          {
+            "at": "each",
+            "from": "phone",
+            "to": "phone",
+            "label": "mix secret a"
+          },
+          {
+            "at": "a",
+            "from": "dc",
+            "to": "dc",
+            "label": "mix secret b"
+          },
+          {
+            "at": "they",
+            "from": "phone",
+            "to": "dc",
+            "label": "result A"
+          },
+          {
+            "at": "results",
+            "from": "dc",
+            "to": "phone",
+            "label": "result B",
+            "kind": "reply"
+          },
+          {
+            "at": "both",
+            "from": "phone",
+            "to": "phone",
+            "label": "key: mix a with B"
+          },
+          {
+            "at": "same",
+            "from": "dc",
+            "to": "dc",
+            "label": "key: mix b with A"
+          },
+          {
+            "at": "no",
+            "from": "stranger",
+            "to": "stranger",
+            "label": "has A and B: no key",
+            "kind": "fail"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[excited] {heres}Here's the part most people miss: {the}the key never travels. {each}Each side mixes {a}a secret number into some math, and {they}they swap only the {results}results. {both}Both get the {same}same key, but {no}no listener can."
+      }
+    },
+    {
+      "id": "cert",
+      "role": "teach",
+      "part": "lock",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "ca"
+          ],
+          [
+            "cert"
+          ],
+          [
+            "dc",
+            "fake"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "ca",
+            "kind": "user",
+            "label": "Authority",
+            "color": "green"
+          },
+          {
+            "id": "cert",
+            "kind": "file",
+            "label": "Certificate",
+            "sub": "chat.example"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "fake",
+            "kind": "datacenter",
+            "label": "Look-alike",
+            "color": "slate"
+          }
+        ],
+        "edges": [
+          {
+            "from": "dc",
+            "to": "cert",
+            "both": true
+          },
+          {
+            "from": "cert",
+            "to": "phone",
+            "both": true
+          },
+          {
+            "from": "ca",
+            "to": "phone"
+          },
+          {
+            "from": "fake",
+            "to": "cert",
+            "dashed": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone",
+              "dc"
+            ]
+          },
+          {
+            "at": "but",
+            "do": "badge",
+            "id": "dc",
+            "text": "?",
+            "color": "slate"
+          },
+          {
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "dc"
+            ]
+          },
+          {
+            "at": "it",
+            "do": "send",
+            "path": [
+              "dc",
+              "cert"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "signed",
+            "do": "show",
+            "ids": [
+              "ca"
+            ]
+          },
+          {
+            "at": "signed",
+            "do": "badge",
+            "id": "cert",
+            "text": "signed",
+            "color": "green"
+          },
+          {
+            "at": "your",
+            "do": "send",
+            "path": [
+              "cert",
+              "phone"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "your",
+            "do": "show",
+            "ids": [
+              "ca>phone"
+            ]
+          },
+          {
+            "at": "trusts",
+            "do": "highlight",
+            "ids": [
+              "ca>phone"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "trusts",
+            "do": "stamp",
+            "id": "phone",
+            "stamp": "ok"
+          },
+          {
+            "at": "anyone",
+            "do": "show",
+            "ids": [
+              "fake",
+              "fake>cert"
+            ]
+          },
+          {
+            "at": "so",
+            "do": "badge",
+            "id": "cert",
+            "text": ""
+          },
+          {
+            "at": "so",
+            "do": "badge",
+            "id": "dc",
+            "text": ""
+          },
+          {
+            "at": "so",
+            "do": "stamp",
+            "id": "phone",
+            "stamp": "none"
+          },
+          {
+            "at": "signs",
+            "do": "send",
+            "path": [
+              "phone",
+              "cert",
+              "dc"
+            ],
+            "label": "fresh: 4821",
+            "color": "amber"
+          },
+          {
+            "at": "with",
+            "do": "send",
+            "path": [
+              "dc",
+              "cert",
+              "phone"
+            ],
+            "label": "signed",
+            "color": "green"
+          },
+          {
+            "at": "no",
+            "do": "stamp",
+            "id": "fake",
+            "stamp": "fail"
+          },
+          {
+            "at": "no",
+            "do": "badge",
+            "id": "dc",
+            "text": "key",
+            "color": "violet"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[serious] {but}But is that the real data center? {it}It shows a certificate: an ID {signed}signed by someone {your}your phone {trusts}trusts. {anyone}Anyone can copy a certificate, though. {so}So the real data center {signs}signs a fresh note, {with}with a key {no}no copy has."
+      }
+    },
+    {
+      "id": "cpu",
+      "role": "teach",
+      "part": "lock",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "dc",
+            "watch"
+          ],
+          [
+            "cpu",
+            "gpu"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.030 s"
+          },
+          {
+            "id": "cpu",
+            "kind": "cpu",
+            "label": "CPU",
+            "sub": "front server"
+          },
+          {
+            "id": "gpu",
+            "kind": "gpu",
+            "label": "GPU",
+            "sub": "GPU server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "dc",
+            "to": "cpu"
+          },
+          {
+            "from": "cpu",
+            "to": "gpu"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "dc",
+              "watch"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 0.03,
+            "to": 0.03,
+            "decimals": 3,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "inside",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "a",
+            "do": "show",
+            "ids": [
+              "cpu",
+              "dc>cpu"
+            ]
+          },
+          {
+            "at": "the",
+            "do": "highlight",
+            "ids": [
+              "cpu"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "unlocks",
+            "do": "send",
+            "path": [
+              "dc",
+              "cpu"
+            ],
+            "label": "your question",
+            "color": "amber",
+            "lock": true
+          },
+          {
+            "at": "builtin",
+            "do": "stamp",
+            "id": "cpu",
+            "stamp": "unlocked"
+          },
+          {
+            "at": "builtin",
+            "do": "badge",
+            "id": "cpu",
+            "text": "built-in",
+            "color": "blue"
+          },
+          {
+            "at": "for",
+            "do": "pulse",
+            "ids": [
+              "cpu"
+            ]
+          },
+          {
+            "at": "in",
+            "do": "send",
+            "path": [
+              "dc",
+              "cpu"
+            ],
+            "count": 3,
+            "color": "amber",
+            "lock": true
+          },
+          {
+            "at": "of",
+            "do": "note",
+            "text": "Unlock: millionths of a second",
+            "color": "slate"
+          },
+          {
+            "at": "of",
+            "do": "pulse",
+            "ids": [
+              "watch"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "[calm] {inside}Inside, {a}a CPU, {the}the chip that runs programs, {unlocks}unlocks your question. {builtin}Built-in instructions {for}for locks do it {in}in millionths {of}of a second."
+      }
+    },
+    {
+      "id": "gpu",
+      "role": "teach",
+      "part": "chips",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "dc",
+            "watch"
+          ],
+          [
+            "cpu",
+            "gpu"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.030 s"
+          },
+          {
+            "id": "cpu",
+            "kind": "cpu",
+            "label": "CPU",
+            "sub": "front server"
+          },
+          {
+            "id": "gpu",
+            "kind": "gpu",
+            "label": "GPU",
+            "sub": "GPU server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "dc",
+            "to": "cpu"
+          },
+          {
+            "from": "cpu",
+            "to": "gpu"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 0.03,
+            "to": 0.03,
+            "decimals": 3,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "now",
+            "do": "send",
+            "path": [
+              "cpu",
+              "gpu"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "the",
+            "do": "note",
+            "text": "Where is order 42?",
+            "color": "amber"
+          },
+          {
+            "at": "into",
+            "do": "note",
+            "text": "11977 382 2569 220 4689 30",
+            "color": "blue"
+          },
+          {
+            "at": "chips",
+            "do": "pulse",
+            "ids": [
+              "gpu"
+            ]
+          },
+          {
+            "at": "full",
+            "do": "highlight",
+            "ids": [
+              "gpu"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "multiply",
+            "do": "badge",
+            "id": "gpu",
+            "text": "multiply",
+            "color": "violet"
+          },
+          {
+            "at": "billionsx",
+            "do": "note",
+            "text": "Billions of multiplies per word",
+            "color": "violet"
+          },
+          {
+            "at": "billionsx",
+            "do": "count",
+            "id": "watch",
+            "from": 0.03,
+            "to": 0.88,
+            "decimals": 2,
+            "unit": " s",
+            "color": "violet",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "pickx",
+            "do": "badge",
+            "id": "gpu",
+            "text": "find",
+            "color": "amber"
+          },
+          {
+            "at": "thex",
+            "do": "badge",
+            "id": "gpu",
+            "text": "find_order",
+            "color": "amber"
+          },
+          {
+            "at": "findx",
+            "do": "note",
+            "text": "find_order 42",
+            "color": "amber"
+          },
+          {
+            "at": "fortyx",
+            "do": "stamp",
+            "id": "gpu",
+            "stamp": "ok"
+          },
+          {
+            "at": "fortyx",
+            "do": "pulse",
+            "ids": [
+              "gpu"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{now}Now the math: {the}the AI turns your words {into}into its own numbers. {chips}Chips like GPUs, {full}full of tiny calculators, {multiply}multiply them. {billionsx}Billions of multiplications {pickx}pick each next word. {thex}The AI writes a request: {findx}find order, {fortyx}forty two."
+      }
+    },
+    {
+      "id": "shopserver",
+      "role": "teach",
+      "part": "chips",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "watch"
+          ],
+          [
+            "tower",
+            "mcp"
+          ],
+          [
+            "dc",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "your shop"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "dc",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "dc",
+              "watch"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 0.88,
+            "to": 0.88,
+            "decimals": 2,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "from",
+            "do": "pulse",
+            "ids": [
+              "dc"
+            ]
+          },
+          {
+            "at": "your",
+            "do": "send",
+            "path": [
+              "dc",
+              "mcp"
+            ],
+            "label": "find_order 42",
+            "color": "amber",
+            "lock": true
+          },
+          {
+            "at": "locked",
+            "do": "stamp",
+            "id": "dc",
+            "stamp": "locked"
+          },
+          {
+            "at": "yourshops",
+            "do": "pulse",
+            "ids": [
+              "mcp"
+            ]
+          },
+          {
+            "at": "its",
+            "do": "set",
+            "id": "mcp",
+            "kind": "cpu",
+            "label": "MCP Server",
+            "sub": "its CPU"
+          },
+          {
+            "at": "its",
+            "do": "highlight",
+            "ids": [
+              "mcp"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "unlocks",
+            "do": "stamp",
+            "id": "mcp",
+            "stamp": "unlocked"
+          },
+          {
+            "at": "runs",
+            "do": "set",
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "your shop"
+          },
+          {
+            "at": "runs",
+            "do": "badge",
+            "id": "mcp",
+            "text": "find_order",
+            "color": "amber"
+          },
+          {
+            "at": "they",
+            "do": "show",
+            "ids": [
+              "db",
+              "mcp>db"
+            ]
+          },
+          {
+            "at": "findsy",
+            "do": "send",
+            "path": [
+              "mcp",
+              "db"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "findsy",
+            "do": "pulse",
+            "ids": [
+              "db"
+            ]
+          },
+          {
+            "at": "kepty",
+            "do": "set",
+            "id": "db",
+            "sub": "on a drive"
+          },
+          {
+            "at": "kepty",
+            "do": "highlight",
+            "ids": [
+              "db"
+            ],
+            "color": "violet"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{from}From there, {your}your app sends it, {locked}locked, to {yourshops}your shop's MCP server. {its}Its CPU {unlocks}unlocks it and {runs}runs find order. {they}The database {findsy}finds order forty two {kepty}on a storage drive."
+      }
+    },
+    {
+      "id": "back",
+      "role": "teach",
+      "part": "chips",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "watch"
+          ],
+          [
+            "tower",
+            "mcp"
+          ],
+          [
+            "dc",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "your shop"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "dc",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 0.88,
+            "to": 0.88,
+            "decimals": 2,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "the",
+            "do": "send",
+            "path": [
+              "db",
+              "mcp"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "the",
+            "do": "count",
+            "id": "watch",
+            "from": 0.88,
+            "to": 1.11,
+            "decimals": 2,
+            "unit": " s",
+            "color": "amber",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "locked",
+            "do": "send",
+            "path": [
+              "mcp",
+              "dc"
+            ],
+            "label": "shipped",
+            "color": "green",
+            "lock": true
+          },
+          {
+            "at": "theai",
+            "do": "hide",
+            "ids": [
+              "db",
+              "mcp>db"
+            ]
+          },
+          {
+            "at": "theai",
+            "do": "set",
+            "id": "dc",
+            "kind": "gpu",
+            "label": "AI Chips"
+          },
+          {
+            "at": "theai",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "theai",
+            "do": "count",
+            "id": "watch",
+            "from": 1.11,
+            "to": 1.97,
+            "decimals": 2,
+            "unit": " s",
+            "color": "violet",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "races",
+            "do": "clear"
+          },
+          {
+            "at": "races",
+            "do": "set",
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "at": "races",
+            "do": "send",
+            "path": [
+              "dc",
+              "tower"
+            ],
+            "color": "green",
+            "lock": true
+          },
+          {
+            "at": "as",
+            "do": "highlight",
+            "ids": [
+              "tower>dc"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "then",
+            "do": "send",
+            "path": [
+              "tower",
+              "phone"
+            ],
+            "color": "green",
+            "lock": true
+          }
+        ]
+      },
+      "narration": {
+        "en": "{the}The answer comes back, {locked}locked. {theai}The AI writes your reply. It {races}races home {as}as light, {then}then radio."
+      }
+    },
+    {
+      "id": "done",
+      "role": "teach",
+      "part": "chips",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "customer",
+            "you",
+            "phone"
+          ],
+          [
+            "dc",
+            "tower",
+            "watch"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "customer",
+            "kind": "user",
+            "label": "Customer",
+            "sub": "where is 42?"
+          },
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You",
+            "sub": "shop owner"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone",
+            "sub": "AI chat app"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.000 s"
+          }
+        ],
+        "edges": [
+          {
+            "from": "customer",
+            "to": "you",
+            "both": true
+          },
+          {
+            "from": "you",
+            "to": "phone",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "dc",
+            "dashed": true
+          },
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "customer",
+              "you",
+              "phone",
+              "dc",
+              "watch",
+              "customer>you",
+              "you>phone",
+              "phone>dc"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "customer",
+            "text": "waiting",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 1.97,
+            "to": 1.97,
+            "decimals": 2,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "your",
+            "do": "stamp",
+            "id": "phone",
+            "stamp": "unlocked"
+          },
+          {
+            "at": "order",
+            "do": "send",
+            "path": [
+              "phone",
+              "you"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "shipped",
+            "do": "send",
+            "path": [
+              "you",
+              "customer"
+            ],
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "shipped",
+            "do": "note",
+            "text": "Order 42 shipped yesterday",
+            "color": "green"
+          },
+          {
+            "at": "shipped",
+            "do": "badge",
+            "id": "customer",
+            "text": ""
+          },
+          {
+            "at": "about",
+            "do": "count",
+            "id": "watch",
+            "from": 1.97,
+            "to": 2.0,
+            "decimals": 2,
+            "unit": " s",
+            "color": "amber",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "mostly",
+            "do": "set",
+            "id": "dc",
+            "kind": "gpu",
+            "label": "AI Chips"
+          },
+          {
+            "at": "mostly",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "mostly",
+            "do": "note",
+            "text": "Mostly chips doing math",
+            "color": "violet"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{your}Your phone unlocks it: {order}order forty two {shipped}shipped yesterday. [thoughtful] {about}About two seconds, {mostly}mostly chips doing math."
+      }
+    },
+    {
+      "id": "why",
+      "role": "why",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "tower",
+            "phone"
+          ],
+          [
+            "gpu"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "gpu",
+            "kind": "gpu",
+            "label": "AI Chip"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "gpu",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "so",
+            "do": "dim",
+            "ids": [
+              "tower",
+              "gpu",
+              "phone>tower",
+              "tower>gpu"
+            ]
+          },
+          {
+            "at": "your",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "your",
+            "do": "badge",
+            "id": "phone",
+            "text": "order 42?",
+            "color": "amber"
+          },
+          {
+            "at": "radio",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "then",
+            "do": "send",
+            "path": [
+              "tower",
+              "gpu"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "thenmath",
+            "do": "clear"
+          },
+          {
+            "at": "thenmath",
+            "do": "highlight",
+            "ids": [
+              "gpu"
+            ],
+            "color": "violet"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So how did {your}your words turn into {radio}radio waves, {then}then light, {thenmath}then math?"
+      }
+    },
+    {
+      "id": "recap",
+      "role": "recap",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "tower",
+            "phone"
+          ],
+          [
+            "gpu"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "gpu",
+            "kind": "gpu",
+            "label": "AI Chip"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "gpu",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "your",
+            "do": "clear"
+          },
+          {
+            "at": "your",
+            "do": "stamp",
+            "id": "phone",
+            "stamp": "locked"
+          },
+          {
+            "at": "yourwords",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "a",
+            "do": "badge",
+            "id": "phone",
+            "text": "key",
+            "color": "amber"
+          },
+          {
+            "at": "a",
+            "do": "badge",
+            "id": "gpu",
+            "text": "key",
+            "color": "amber"
+          },
+          {
+            "at": "a",
+            "do": "note",
+            "text": "Locked, the key stays home",
+            "color": "green"
+          },
+          {
+            "at": "radio",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower",
+              "gpu"
+            ],
+            "color": "amber",
+            "lock": true
+          },
+          {
+            "at": "in",
+            "do": "pulse",
+            "ids": [
+              "tower"
+            ]
+          },
+          {
+            "at": "in",
+            "do": "note",
+            "text": "Radio and light: a blink",
+            "color": "green"
+          },
+          {
+            "at": "chips",
+            "do": "highlight",
+            "ids": [
+              "gpu"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "the",
+            "do": "note",
+            "text": "The math takes the time",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[calm] {your}Your phone locked {yourwords}your words with {a}a key that never travels. {radio}Radio and light carried them {in}in a blink. {chips}Chips did the math, and {the}the math took the time."
+      }
+    },
+    {
+      "id": "next",
+      "role": "next",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "ai",
+            "mcp"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "ai",
+            "kind": "gpu",
+            "label": "Your AI"
+          },
+          {
+            "id": "mcp",
+            "kind": "server",
+            "label": "MCP Server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "ai",
+            "to": "mcp",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "your",
+            "do": "show",
+            "ids": [
+              "ai"
+            ]
+          },
+          {
+            "at": "your",
+            "do": "highlight",
+            "ids": [
+              "ai"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "find",
+            "do": "send",
+            "path": [
+              "ai",
+              "mcp"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "so",
+            "do": "note",
+            "text": "Who wrote the rest?",
+            "color": "slate"
+          },
+          {
+            "at": "so",
+            "do": "store",
+            "id": "mcp",
+            "text": "find_order 42"
+          },
+          {
+            "at": "the",
+            "do": "store",
+            "id": "mcp",
+            "text": "? ? ? ? ?"
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[thoughtful] {your}Your AI only wrote {find}find order, forty two. [pause] {so}So who wrote {the}the rest? [long pause]"
+      }
+    },
+    {
+      "id": "outro",
+      "role": "outro",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "ai",
+            "mcp"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "ai",
+            "kind": "gpu",
+            "label": "Your AI",
+            "hidden": true
+          },
+          {
+            "id": "mcp",
+            "kind": "server",
+            "label": "MCP Server",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "ai",
+            "to": "mcp",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "mcp",
+            "text": "find_order 42"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "mcp",
+            "text": "? ? ? ? ?"
+          },
+          {
+            "at": "next",
+            "do": "clear"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: inside an MCP message. [warmly] Subscribe to Akhil Reddy Danda so you don't miss it."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Can your words turn into radio waves, then light, then math? | Inside the Hardware in 3 minutes",
+      "description": "Can your words turn into radio waves, then light, then math in a chip? Follow one question, \"where is order 42?\", from your phone's radio chip to a cell tower, down hair-thin glass fiber at about 200 kilometers a millisecond, through routers into a data center, and back. On the way: how your phone locks it before it leaves, why the key itself never travels, how a certificate and a secret key prove who is who, and why every word of an AI answer takes billions of multiplications.\n\nOne concept a day, explained with an animated whiteboard.",
+      "tags": [
+        "MCP",
+        "how the internet works",
+        "cell tower",
+        "fiber optics",
+        "encryption explained",
+        "TLS",
+        "HTTPS",
+        "data center",
+        "CPU vs GPU",
+        "AI hardware",
+        "how AI works",
+        "system design",
+        "Akhilreddydanda"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#systemdesign"
+      ]
+    }
+  }
+}

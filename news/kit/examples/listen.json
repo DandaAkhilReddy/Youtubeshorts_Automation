@@ -1,0 +1,80 @@
+{
+ "film": "ex-listen",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "listen",
+   "narration": {
+    "en": "A stranger is {catch}listening. He caught your {l2}waves too. Can he {try}read them? {no}No! {again}Then he is {bust}busted."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "world",
+     "plate": "cafe_stranger",
+     "about": "a stranger listens in",
+     "crop": "wide",
+     "screen": {
+      "app": "listen",
+      "from": [
+       "phone",
+       "tablet",
+       "laptop"
+      ]
+     },
+     "do": [
+      {
+       "at": "catch",
+       "act": "catch"
+      }
+     ]
+    },
+    {
+     "at": "l2",
+     "closer": true,
+     "about": "your waves too",
+     "crop": "screen"
+    },
+    {
+     "at": "try",
+     "closer": true,
+     "about": "he cannot read it",
+     "crop": {
+      "part": "all"
+     },
+     "do": [
+      {
+       "at": "try",
+       "act": "try"
+      },
+      {
+       "at": "no",
+       "act": "fail",
+       "text": "CANNOT READ"
+      }
+     ]
+    },
+    {
+     "at": "again",
+     "closer": true,
+     "about": "busted",
+     "crop": "line",
+     "do": [
+      {
+       "at": "bust",
+       "act": "busted"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,3672 @@
+{
+  "schemaVersion": 2,
+  "format": "short3",
+  "topicId": "mcp-call-hardware",
+  "title": "Inside the Hardware",
+  "kicker": "MCP",
+  "hook": "A stranger reading your words?",
+  "parts": [
+    {
+      "id": "air",
+      "title": "Into air and glass"
+    },
+    {
+      "id": "lock",
+      "title": "The stranger"
+    },
+    {
+      "id": "chips",
+      "title": "Inside the chips"
+    }
+  ],
+  "terms": [
+    "bits",
+    "data center",
+    "fiber",
+    "router",
+    "encryption",
+    "certificate",
+    "CPU",
+    "GPU"
+  ],
+  "style": 2,
+  "hookWritten": "whole",
+  "hookKey": "stranger",
+  "scenes": [
+    {
+      "id": "hook",
+      "role": "hook",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "tower"
+          ],
+          [
+            "stranger",
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your phone"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "stranger",
+            "kind": "user",
+            "label": "Stranger",
+            "color": "red"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "phone",
+            "to": "stranger",
+            "medium": "radio"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "color": "amber",
+            "count": 3,
+            "wait": false
+          },
+          {
+            "at": "stranger",
+            "do": "highlight",
+            "ids": [
+              "stranger"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "stranger",
+            "do": "send",
+            "path": [
+              "phone",
+              "stranger"
+            ],
+            "color": "amber",
+            "count": 3,
+            "wait": false
+          },
+          {
+            "at": "words",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "color": "amber",
+            "count": 3,
+            "wait": false
+          },
+          {
+            "at": "words",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "never",
+            "do": "badge",
+            "id": "stranger",
+            "text": "x7#q?",
+            "color": "red"
+          },
+          {
+            "at": "never",
+            "do": "send",
+            "path": [
+              "tower",
+              "dc"
+            ],
+            "color": "amber",
+            "count": 2,
+            "wait": false
+          },
+          {
+            "at": "day",
+            "do": "badge",
+            "id": "tower",
+            "text": "DAY 1",
+            "color": "violet"
+          },
+          {
+            "at": "hero",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "want",
+            "do": "pulse",
+            "ids": [
+              "stranger"
+            ]
+          },
+          {
+            "at": "heres",
+            "do": "clear"
+          },
+          {
+            "at": "heres",
+            "do": "dim",
+            "ids": [
+              "tower",
+              "dc",
+              "stranger",
+              "tower>dc"
+            ]
+          },
+          {
+            "at": "heres",
+            "do": "highlight",
+            "ids": [
+              "phone"
+            ],
+            "color": "cyan"
+          }
+        ],
+        "build": false
+      },
+      "narration": {
+        "en": "[curious] Can a {stranger}stranger hear your {words}words, yet {never}never read them? {day}Day one of learning AI, from zero to {hero}hero. {want}Want to know how? {heres}Here's how.",
+        "te": "[curious] {stranger}ఒక stranger మీ {words}మాటలు విన్నా, {never}చదవలేడంటే నమ్ముతారా? {day}Day one, AI ని zero to {hero}hero నేర్చుకుందాం. {want}ఎలాగో తెలుసుకోవాలా? {heres}ఇదిగో ఇలా."
+      }
+    },
+    {
+      "id": "shop",
+      "role": "teach",
+      "part": "air",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "shop",
+            "priya",
+            "gift"
+          ],
+          [
+            "phone",
+            "stranger"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "shop",
+            "kind": "box",
+            "label": "Your shop",
+            "art": "shop",
+            "color": "green",
+            "hidden": true
+          },
+          {
+            "id": "priya",
+            "kind": "user",
+            "label": "Priya",
+            "color": "pink",
+            "hidden": true
+          },
+          {
+            "id": "gift",
+            "kind": "box",
+            "label": "Mom's gift",
+            "color": "pink",
+            "hidden": true
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your phone",
+            "sub": "AI app",
+            "hidden": true
+          },
+          {
+            "id": "stranger",
+            "kind": "user",
+            "label": "Stranger",
+            "color": "red",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "priya",
+            "to": "shop",
+            "hidden": true
+          },
+          {
+            "from": "shop",
+            "to": "phone",
+            "hidden": true
+          },
+          {
+            "from": "phone",
+            "to": "stranger",
+            "medium": "radio",
+            "hidden": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "shop"
+            ]
+          },
+          {
+            "at": "shop",
+            "do": "pulse",
+            "ids": [
+              "shop"
+            ]
+          },
+          {
+            "at": "priya",
+            "do": "drop",
+            "ids": [
+              "priya"
+            ]
+          },
+          {
+            "at": "asks",
+            "do": "send",
+            "path": [
+              "priya",
+              "shop"
+            ],
+            "cargo": "question",
+            "color": "pink"
+          },
+          {
+            "at": "where",
+            "do": "note",
+            "near": "priya",
+            "text": "Where is order 42?",
+            "bubble": "speech",
+            "color": "pink"
+          },
+          {
+            "at": "order",
+            "do": "pulse",
+            "ids": [
+              "shop"
+            ]
+          },
+          {
+            "at": "gift",
+            "do": "drop",
+            "ids": [
+              "gift"
+            ]
+          },
+          {
+            "at": "you",
+            "do": "pulse",
+            "ids": [
+              "shop"
+            ]
+          },
+          {
+            "at": "you",
+            "do": "show",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "you",
+            "do": "show",
+            "ids": [
+              "shop>phone"
+            ]
+          },
+          {
+            "at": "ai",
+            "do": "send",
+            "path": [
+              "shop",
+              "phone"
+            ],
+            "cargo": "question",
+            "color": "amber"
+          },
+          {
+            "at": "stranger",
+            "do": "drop",
+            "ids": [
+              "stranger"
+            ]
+          },
+          {
+            "at": "stranger",
+            "do": "highlight",
+            "ids": [
+              "stranger"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "listening",
+            "do": "show",
+            "ids": [
+              "phone>stranger"
+            ]
+          },
+          {
+            "at": "listening",
+            "do": "send",
+            "path": [
+              "phone",
+              "stranger"
+            ],
+            "color": "amber",
+            "count": 3,
+            "wait": false
+          },
+          {
+            "at": "keep",
+            "do": "zoom",
+            "ids": [
+              "phone",
+              "stranger"
+            ]
+          },
+          {
+            "at": "keep",
+            "do": "badge",
+            "id": "stranger",
+            "text": "listens",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Picture your online {shop}shop. {priya}Priya {asks}asks {where}where {order}order forty two is, her {gift}mom's birthday gift. {you}You ask your {ai}AI. [serious] But a {stranger}stranger is {listening}listening. {keep}Keep an eye on him.",
+        "te": "మీకో online {shop}shop ఉందనుకోండి. {priya}Priya {asks}అడిగింది: {where}నా {order}order forty two ఎక్కడ? అమ్మ birthday {gift}gift! {you}మీరు {ai}AI ని అడిగారు. [serious] కానీ ఒక {stranger}stranger {listening}వింటున్నాడు! {keep}ఓ కన్నేసి ఉంచండి!"
+      }
+    },
+    {
+      "id": "dc",
+      "role": "teach",
+      "part": "air",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "stranger"
+          ],
+          [
+            "dc"
+          ],
+          [
+            "c1",
+            "c2"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your phone",
+            "sub": "AI app"
+          },
+          {
+            "id": "stranger",
+            "kind": "user",
+            "label": "Stranger",
+            "color": "red"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "hidden": true
+          },
+          {
+            "id": "c1",
+            "kind": "server",
+            "label": "Computer",
+            "hidden": true
+          },
+          {
+            "id": "c2",
+            "kind": "server",
+            "label": "Computer",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "stranger",
+            "medium": "radio"
+          },
+          {
+            "from": "phone",
+            "to": "dc",
+            "dashed": true,
+            "hidden": true
+          },
+          {
+            "from": "dc",
+            "to": "c1",
+            "hidden": true
+          },
+          {
+            "from": "dc",
+            "to": "c2",
+            "hidden": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone",
+              "stranger",
+              "phone>stranger"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "stranger",
+            "text": "listens",
+            "color": "red"
+          },
+          {
+            "at": "ai",
+            "do": "highlight",
+            "ids": [
+              "phone"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "far",
+            "do": "drop",
+            "ids": [
+              "dc"
+            ]
+          },
+          {
+            "at": "far",
+            "do": "show",
+            "ids": [
+              "phone>dc"
+            ]
+          },
+          {
+            "at": "far",
+            "do": "note",
+            "text": "Far away",
+            "color": "cyan"
+          },
+          {
+            "at": "center",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "building",
+            "do": "show",
+            "ids": [
+              "c1",
+              "c2"
+            ],
+            "from": "dc"
+          },
+          {
+            "at": "computers",
+            "do": "highlight",
+            "ids": [
+              "c1",
+              "c2"
+            ],
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Your {ai}AI lives {far}far away, in a {center}data center: a {building}building full of {computers}computers.",
+        "te": "మీ {ai}AI {far}దూరంగా, {center}data center లో: {building}building నిండా {computers}computers!"
+      }
+    },
+    {
+      "id": "bits",
+      "role": "teach",
+      "part": "air",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "stranger"
+          ],
+          [
+            "a",
+            "n",
+            "b"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your phone",
+            "sub": "AI app"
+          },
+          {
+            "id": "stranger",
+            "kind": "user",
+            "label": "Stranger",
+            "color": "red"
+          },
+          {
+            "id": "a",
+            "kind": "box",
+            "label": "Letters?",
+            "color": "slate",
+            "hidden": true
+          },
+          {
+            "id": "n",
+            "kind": "box",
+            "label": "72",
+            "sub": "its number",
+            "color": "violet",
+            "hidden": true
+          },
+          {
+            "id": "b",
+            "kind": "box",
+            "label": "Numbers?",
+            "color": "slate",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "stranger",
+            "medium": "radio"
+          },
+          {
+            "from": "a",
+            "to": "n",
+            "hidden": true
+          },
+          {
+            "from": "n",
+            "to": "b",
+            "hidden": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone",
+              "stranger",
+              "phone>stranger"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "stranger",
+            "text": "listens",
+            "color": "red"
+          },
+          {
+            "at": "tap",
+            "do": "send",
+            "path": [
+              "phone",
+              "stranger"
+            ],
+            "color": "amber",
+            "count": 2,
+            "wait": false
+          },
+          {
+            "at": "what",
+            "do": "note",
+            "text": "What leaves your phone?",
+            "color": "amber"
+          },
+          {
+            "at": "letters",
+            "do": "drop",
+            "ids": [
+              "a"
+            ]
+          },
+          {
+            "at": "numbers",
+            "do": "drop",
+            "ids": [
+              "b"
+            ]
+          },
+          {
+            "at": "answer",
+            "do": "stamp",
+            "id": "b",
+            "stamp": "ok",
+            "shake": true
+          },
+          {
+            "at": "answer",
+            "do": "stamp",
+            "id": "a",
+            "stamp": "fail"
+          },
+          {
+            "at": "letter",
+            "do": "stamp",
+            "id": "a",
+            "stamp": "none"
+          },
+          {
+            "at": "letter",
+            "do": "stamp",
+            "id": "b",
+            "stamp": "none"
+          },
+          {
+            "at": "letter",
+            "do": "set",
+            "id": "a",
+            "label": "H",
+            "sub": "a letter",
+            "color": "cyan"
+          },
+          {
+            "at": "letter",
+            "do": "set",
+            "id": "b",
+            "label": "01001000",
+            "sub": "in bits",
+            "color": "green"
+          },
+          {
+            "at": "letter",
+            "do": "show",
+            "ids": [
+              "n"
+            ]
+          },
+          {
+            "at": "ones",
+            "do": "show",
+            "ids": [
+              "a>n",
+              "n>b"
+            ]
+          },
+          {
+            "at": "ones",
+            "do": "send",
+            "path": [
+              "a",
+              "n",
+              "b"
+            ],
+            "cargo": "slip",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "zeros",
+            "do": "highlight",
+            "ids": [
+              "b"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "bits",
+            "do": "highlight",
+            "ids": [
+              "stranger"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "bits",
+            "do": "badge",
+            "id": "stranger",
+            "text": "leans in",
+            "color": "red"
+          },
+          {
+            "at": "bits",
+            "do": "note",
+            "text": "BITS",
+            "big": true
+          }
+        ]
+      },
+      "narration": {
+        "en": "{tap}You tap send. {what}What leaves your phone: {letters}letters, or {numbers}numbers? [pause] {answer}Numbers! Each {letter}letter becomes {ones}ones and {zeros}zeros, called {bits}bits.",
+        "te": "{tap}Send నొక్కారు. {what}Phone లోంచి వెళ్ళేవి {letters}అక్షరాలా, {numbers}numbers ఆ? [pause] {answer}Numbers! ప్రతి {letter}అక్షరం {ones}ones, {zeros}zeros అవుతుంది: {bits}bits."
+      }
+    },
+    {
+      "id": "radio",
+      "role": "teach",
+      "part": "air",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "tower",
+            "stranger"
+          ],
+          [
+            "phone"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower",
+            "hidden": true
+          },
+          {
+            "id": "stranger",
+            "kind": "user",
+            "label": "Stranger",
+            "color": "red"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your phone",
+            "sub": "radio chip"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "phone",
+            "to": "stranger",
+            "medium": "radio"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone",
+              "stranger",
+              "phone>stranger"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "stranger",
+            "text": "listens",
+            "color": "red"
+          },
+          {
+            "at": "fly",
+            "do": "drop",
+            "ids": [
+              "tower"
+            ]
+          },
+          {
+            "at": "chip",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "shapes",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "color": "amber",
+            "count": 4,
+            "wait": false
+          },
+          {
+            "at": "carry",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "color": "amber",
+            "count": 2,
+            "label": "01001000",
+            "wait": false
+          },
+          {
+            "at": "taller",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "color": "violet",
+            "count": 1,
+            "label": "taller wave 01",
+            "wait": false
+          },
+          {
+            "at": "later",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "color": "green",
+            "count": 1,
+            "label": "later wave 00",
+            "wait": false
+          },
+          {
+            "at": "spells",
+            "do": "note",
+            "text": "Each change = a few bits",
+            "color": "violet"
+          },
+          {
+            "at": "bits",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "color": "amber",
+            "count": 4,
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "someone",
+            "do": "broadcast",
+            "from": "phone",
+            "to": [
+              "tower",
+              "stranger"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "someone",
+            "do": "highlight",
+            "ids": [
+              "stranger"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "tuning",
+            "do": "badge",
+            "id": "stranger",
+            "text": "tuned in",
+            "color": "red"
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[curious] How do bits {fly}fly? A {chip}radio chip {shapes}shapes radio waves to {carry}carry them. A little {taller}taller, a little {later}later: each change {spells}spells a few {bits}bits. [serious] And {someone}someone is {tuning}tuning in.",
+        "te": "[curious] Bits ఎలా {fly}ఎగురుతాయి? {chip}Radio chip, {shapes}waves ని మలిచి {carry}పంపుతుంది. కొంచెం {taller}ఎత్తు, కొంచెం {later}ఆలస్యం: ప్రతి మార్పూ {spells}కొన్ని {bits}bits. [serious] {someone}ఎవడో {tuning}tune అయ్యాడు!"
+      }
+    },
+    {
+      "id": "fiber",
+      "role": "teach",
+      "part": "air",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "tower",
+            "stranger"
+          ],
+          [
+            "near",
+            "far"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "stranger",
+            "kind": "user",
+            "label": "Stranger",
+            "color": "red"
+          },
+          {
+            "id": "near",
+            "kind": "box",
+            "label": "2 km?",
+            "color": "slate",
+            "hidden": true
+          },
+          {
+            "id": "far",
+            "kind": "box",
+            "label": "Far city",
+            "color": "slate",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "tower",
+            "to": "near",
+            "medium": "fiber",
+            "hidden": true
+          },
+          {
+            "from": "tower",
+            "to": "far",
+            "medium": "fiber",
+            "hidden": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "tower",
+              "stranger"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "stranger",
+            "text": "tuned in",
+            "color": "red"
+          },
+          {
+            "at": "tower",
+            "do": "highlight",
+            "ids": [
+              "tower"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "catches",
+            "do": "pulse",
+            "ids": [
+              "tower"
+            ]
+          },
+          {
+            "at": "laser",
+            "do": "note",
+            "text": "Laser light",
+            "color": "amber"
+          },
+          {
+            "at": "flashes",
+            "do": "drop",
+            "ids": [
+              "far"
+            ]
+          },
+          {
+            "at": "flashes",
+            "do": "show",
+            "ids": [
+              "tower>far"
+            ]
+          },
+          {
+            "at": "flashes",
+            "do": "send",
+            "path": [
+              "tower",
+              "far"
+            ],
+            "color": "amber",
+            "count": 3,
+            "wait": false
+          },
+          {
+            "at": "hair",
+            "do": "note",
+            "text": "Glass fiber, thin as a hair",
+            "color": "cyan"
+          },
+          {
+            "at": "hair",
+            "do": "badge",
+            "id": "stranger",
+            "text": "still here",
+            "color": "red"
+          },
+          {
+            "at": "far",
+            "do": "set",
+            "id": "far",
+            "label": "200 km?"
+          },
+          {
+            "at": "far",
+            "do": "drop",
+            "ids": [
+              "near"
+            ]
+          },
+          {
+            "at": "thousandth",
+            "do": "show",
+            "ids": [
+              "tower>near"
+            ]
+          },
+          {
+            "at": "thousandth",
+            "do": "note",
+            "text": "IN 1 ms?",
+            "big": true
+          },
+          {
+            "at": "two",
+            "do": "send",
+            "path": [
+              "tower",
+              "far"
+            ],
+            "color": "amber",
+            "count": 4,
+            "wait": false
+          },
+          {
+            "at": "two",
+            "do": "stamp",
+            "id": "far",
+            "stamp": "ok",
+            "shake": true
+          },
+          {
+            "at": "two",
+            "do": "stamp",
+            "id": "near",
+            "stamp": "fail"
+          },
+          {
+            "at": "two",
+            "do": "set",
+            "id": "far",
+            "label": "200 km",
+            "color": "green"
+          },
+          {
+            "at": "two",
+            "do": "highlight",
+            "ids": [
+              "tower>far"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "two",
+            "do": "pulse",
+            "ids": [
+              "stranger"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "A cell {tower}tower {catches}catches them. A {laser}laser {flashes}flashes them down {hair}hair-thin glass fiber. How {far}far in a {thousandth}thousandth of a second? {two}Two hundred kilometers!",
+        "te": "Cell {tower}tower వాటిని {catches}పట్టి, {laser}laser {flashes}మెరుపులతో {hair}వెంట్రుకంత glass fiber లో పంపుతుంది. {far}ఎంత దూరం, {thousandth}వెయ్యో వంతు second లో? {two}రెండు వందల kilometers!"
+      }
+    },
+    {
+      "id": "arrive",
+      "role": "teach",
+      "part": "air",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "tower"
+          ],
+          [
+            "stranger",
+            "router",
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your phone",
+            "sub": "radio chip"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "stranger",
+            "kind": "user",
+            "label": "Stranger",
+            "color": "red"
+          },
+          {
+            "id": "router",
+            "kind": "router",
+            "label": "Router"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "router",
+            "medium": "fiber"
+          },
+          {
+            "from": "router",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "phone",
+            "to": "stranger",
+            "medium": "radio",
+            "hidden": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone",
+              "tower",
+              "stranger",
+              "phone>tower"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "stranger",
+            "text": "listens",
+            "color": "red"
+          },
+          {
+            "at": "routers",
+            "do": "show",
+            "ids": [
+              "router",
+              "tower>router"
+            ]
+          },
+          {
+            "at": "routers",
+            "do": "highlight",
+            "ids": [
+              "router"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "routers",
+            "do": "note",
+            "text": "Routers: like postmen",
+            "color": "amber"
+          },
+          {
+            "at": "where",
+            "do": "badge",
+            "id": "router",
+            "text": "to AI",
+            "color": "cyan"
+          },
+          {
+            "at": "pass",
+            "do": "show",
+            "ids": [
+              "dc",
+              "router>dc"
+            ]
+          },
+          {
+            "at": "pass",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower",
+              "router",
+              "dc"
+            ],
+            "cargo": "envelope",
+            "color": "amber"
+          },
+          {
+            "at": "faster",
+            "do": "note",
+            "text": "BLINK!",
+            "big": true
+          },
+          {
+            "at": "reach",
+            "do": "badge",
+            "id": "router",
+            "text": ""
+          },
+          {
+            "at": "reach",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "reach",
+            "do": "stamp",
+            "id": "dc",
+            "stamp": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{routers}Routers, like postmen, read {where}where they're going and {pass}pass them on. [excited] {faster}Faster than a blink, your bits {reach}arrive.",
+        "te": "{routers}Routers postman లా {where}address చూసి {pass}పంపుతాయి. [excited] {faster}రెప్పపాటులో bits {reach}చేరాయి!"
+      }
+    },
+    {
+      "id": "ask",
+      "role": "subscribe",
+      "part": "air",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "tower"
+          ],
+          [
+            "stranger",
+            "router",
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your phone",
+            "sub": "radio chip"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "stranger",
+            "kind": "user",
+            "label": "Stranger",
+            "color": "red"
+          },
+          {
+            "id": "router",
+            "kind": "router",
+            "label": "Router"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "router",
+            "medium": "fiber"
+          },
+          {
+            "from": "router",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "phone",
+            "to": "stranger",
+            "medium": "radio",
+            "hidden": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "stranger",
+            "text": "listens",
+            "color": "red"
+          },
+          {
+            "at": "tap",
+            "do": "pulse",
+            "ids": [
+              "dc"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "If this is helping, {tap}tap subscribe.",
+        "te": "ఇది help అవుతుంటే, {tap}subscribe నొక్కండి."
+      }
+    },
+    {
+      "id": "stranger",
+      "role": "teach",
+      "part": "lock",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "tower"
+          ],
+          [
+            "stranger",
+            "router",
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your phone",
+            "sub": "radio chip"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "stranger",
+            "kind": "user",
+            "label": "Stranger",
+            "color": "red"
+          },
+          {
+            "id": "router",
+            "kind": "router",
+            "label": "Router"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "router",
+            "medium": "fiber"
+          },
+          {
+            "from": "router",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "phone",
+            "to": "stranger",
+            "medium": "radio"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone",
+              "tower",
+              "stranger",
+              "router",
+              "dc"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone>tower",
+              "tower>router",
+              "router>dc"
+            ]
+          },
+          {
+            "at": "stranger",
+            "do": "highlight",
+            "ids": [
+              "stranger"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "spreads",
+            "do": "show",
+            "ids": [
+              "phone>stranger"
+            ]
+          },
+          {
+            "at": "spreads",
+            "do": "broadcast",
+            "from": "phone",
+            "to": [
+              "tower",
+              "stranger"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "caught",
+            "do": "badge",
+            "id": "stranger",
+            "text": "heard",
+            "color": "red"
+          },
+          {
+            "at": "can",
+            "do": "zoom",
+            "ids": [
+              "phone",
+              "stranger"
+            ]
+          },
+          {
+            "at": "can",
+            "do": "send",
+            "path": [
+              "phone",
+              "stranger"
+            ],
+            "color": "amber",
+            "count": 2,
+            "wait": false
+          },
+          {
+            "at": "question",
+            "do": "note",
+            "text": "Can he read it?",
+            "color": "red",
+            "stay": true
+          },
+          {
+            "at": "guess",
+            "do": "pulse",
+            "ids": [
+              "stranger"
+            ]
+          },
+          {
+            "at": "question",
+            "do": "pulse",
+            "ids": [
+              "stranger"
+            ]
+          },
+          {
+            "at": "no",
+            "do": "zoom",
+            "ids": []
+          },
+          {
+            "at": "no",
+            "do": "note",
+            "text": "NO!",
+            "big": true
+          },
+          {
+            "at": "no",
+            "do": "stamp",
+            "id": "stranger",
+            "stamp": "fail",
+            "shake": true
+          }
+        ]
+      },
+      "narration": {
+        "en": "[serious] But remember the {stranger}stranger? Radio {spreads}spreads out, so he {caught}caught your waves too. {can}Can he read your {question}question? {guess}Yes or no? [pause] [calm] {no}No!",
+        "te": "[serious] {stranger}ఆ stranger గుర్తున్నాడా? Radio waves {spreads}అంతటా పాకి, వాడికీ {caught}చిక్కాయి. {can}వాడు {question}question చదవగలడా? {guess}Yes ఆ, no ఆ? [pause] [calm] {no}No!"
+      }
+    },
+    {
+      "id": "lock",
+      "role": "teach",
+      "part": "lock",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "tower"
+          ],
+          [
+            "stranger",
+            "router",
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your phone",
+            "sub": "radio chip"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "stranger",
+            "kind": "user",
+            "label": "Stranger",
+            "color": "red"
+          },
+          {
+            "id": "router",
+            "kind": "router",
+            "label": "Router"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "router",
+            "medium": "fiber"
+          },
+          {
+            "from": "router",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "phone",
+            "to": "stranger",
+            "medium": "radio"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone",
+              "tower",
+              "stranger",
+              "router",
+              "dc"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone>tower",
+              "tower>router",
+              "router>dc",
+              "phone>stranger"
+            ]
+          },
+          {
+            "at": "why",
+            "do": "badge",
+            "id": "stranger",
+            "text": "?",
+            "color": "red"
+          },
+          {
+            "at": "locked",
+            "do": "stamp",
+            "id": "phone",
+            "stamp": "locked",
+            "shake": true
+          },
+          {
+            "at": "enc",
+            "do": "note",
+            "text": "Encryption: scrambled",
+            "color": "violet"
+          },
+          {
+            "at": "scrambled",
+            "do": "send",
+            "path": [
+              "phone",
+              "stranger"
+            ],
+            "color": "violet",
+            "lock": true
+          },
+          {
+            "at": "scrambled",
+            "do": "badge",
+            "id": "stranger",
+            "text": "x7#q?",
+            "color": "red"
+          },
+          {
+            "at": "key",
+            "do": "note",
+            "text": "Only the right key opens it",
+            "color": "green"
+          },
+          {
+            "at": "address",
+            "do": "stamp",
+            "id": "phone",
+            "stamp": "none"
+          },
+          {
+            "at": "address",
+            "do": "badge",
+            "id": "router",
+            "text": "to AI",
+            "color": "cyan"
+          },
+          {
+            "at": "address",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "color": "violet",
+            "lock": true
+          },
+          {
+            "at": "routers",
+            "do": "send",
+            "path": [
+              "tower",
+              "router"
+            ],
+            "color": "violet",
+            "lock": true
+          },
+          {
+            "at": "deliver",
+            "do": "send",
+            "path": [
+              "router",
+              "dc"
+            ],
+            "color": "violet",
+            "lock": true
+          },
+          {
+            "at": "deliver",
+            "do": "stamp",
+            "id": "dc",
+            "stamp": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{why}Why not? Your phone {locked}locked it before it left. That's {enc}encryption: {scrambled}scrambled nonsense only the right {key}key undoes. The {address}address stays readable, so {routers}routers can {deliver}deliver it.",
+        "te": "{why}ఎందుకో తెలుసా? Phone ముందే {locked}lock చేసింది! అదే {enc}encryption: {scrambled}గజిబిజి, సరైన {key}key తోనే విప్పగలం. {address}Address బయటే: {routers}routers {deliver}చేర్చాలిగా!"
+      }
+    },
+    {
+      "id": "key",
+      "role": "teach",
+      "part": "lock",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone"
+          ],
+          [
+            "stranger",
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your phone"
+          },
+          {
+            "id": "stranger",
+            "kind": "user",
+            "label": "Stranger",
+            "color": "red"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "dc",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "stranger",
+            "medium": "radio"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone",
+              "dc",
+              "stranger"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone>dc",
+              "phone>stranger"
+            ]
+          },
+          {
+            "at": "puzzle",
+            "do": "note",
+            "text": "Puzzle: how to unlock it?",
+            "color": "amber"
+          },
+          {
+            "at": "unlock",
+            "do": "stamp",
+            "id": "dc",
+            "stamp": "locked"
+          },
+          {
+            "at": "send",
+            "do": "send",
+            "path": [
+              "phone",
+              "dc"
+            ],
+            "cargo": "envelope",
+            "label": "the key",
+            "color": "amber",
+            "blocked": true,
+            "shake": true
+          },
+          {
+            "at": "key",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "never",
+            "do": "note",
+            "text": "NEVER!",
+            "big": true
+          },
+          {
+            "at": "math",
+            "do": "highlight",
+            "ids": [
+              "dc",
+              "phone"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "secret",
+            "do": "set",
+            "id": "phone",
+            "sub": "own secret",
+            "color": "pink"
+          },
+          {
+            "at": "secret",
+            "do": "set",
+            "id": "dc",
+            "color": "cyan"
+          },
+          {
+            "at": "secret",
+            "do": "badge",
+            "id": "dc",
+            "text": "secret",
+            "color": "cyan"
+          },
+          {
+            "at": "swap",
+            "do": "send",
+            "path": [
+              "phone",
+              "dc"
+            ],
+            "cargo": "slip",
+            "color": "pink",
+            "wait": false
+          },
+          {
+            "at": "results",
+            "do": "send",
+            "path": [
+              "dc",
+              "phone"
+            ],
+            "cargo": "slip",
+            "color": "cyan",
+            "wait": false
+          },
+          {
+            "at": "results",
+            "do": "send",
+            "path": [
+              "phone",
+              "stranger"
+            ],
+            "color": "pink",
+            "count": 2,
+            "wait": false
+          },
+          {
+            "at": "results",
+            "do": "badge",
+            "id": "stranger",
+            "text": "??",
+            "color": "red"
+          },
+          {
+            "at": "same",
+            "do": "set",
+            "id": "phone",
+            "sub": "same key",
+            "color": "green"
+          },
+          {
+            "at": "same",
+            "do": "set",
+            "id": "dc",
+            "color": "green"
+          },
+          {
+            "at": "same",
+            "do": "badge",
+            "id": "dc",
+            "text": "same key",
+            "color": "green"
+          },
+          {
+            "at": "same",
+            "do": "stamp",
+            "id": "dc",
+            "stamp": "unlocked"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] The {puzzle}puzzle: the data center must {unlock}unlock it. Did your phone {send}send the {key}key? [long pause] {never}Never! Each side does {math}math with its own {secret}secret number. {swap}Only the {results}results travel. Both get the {same}same key.",
+        "te": "[curious] {puzzle}Puzzle: data center ఆ lock {unlock}విప్పాలిగా! Phone {send}పంపేసిందా {key}key ని? [long pause] {never}Never! రెండూ {math}math చేస్తాయి, దేని {secret}secret దానిదే. {swap}వెళ్ళేవి {results}results మాత్రమే. రెంటికీ {same}ఒకే key!"
+      }
+    },
+    {
+      "id": "impostor",
+      "role": "teach",
+      "part": "lock",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone"
+          ],
+          [
+            "stranger",
+            "dc"
+          ],
+          [
+            "cert2",
+            "cert"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your phone"
+          },
+          {
+            "id": "stranger",
+            "kind": "user",
+            "label": "Stranger",
+            "color": "red"
+          },
+          {
+            "id": "cert",
+            "kind": "file",
+            "label": "Certificate",
+            "color": "green",
+            "hidden": true
+          },
+          {
+            "id": "cert2",
+            "kind": "file",
+            "label": "Copy",
+            "color": "slate",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "dc",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "stranger",
+            "both": true
+          },
+          {
+            "from": "dc",
+            "to": "cert",
+            "hidden": true
+          },
+          {
+            "from": "stranger",
+            "to": "cert2",
+            "hidden": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone",
+              "dc",
+              "stranger",
+              "phone>dc",
+              "phone>stranger"
+            ]
+          },
+          {
+            "at": "trick",
+            "do": "pulse",
+            "ids": [
+              "stranger"
+            ]
+          },
+          {
+            "at": "pretends",
+            "do": "set",
+            "id": "stranger",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "at": "pretends",
+            "do": "badge",
+            "id": "stranger",
+            "text": "fake!",
+            "color": "red"
+          },
+          {
+            "at": "real",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "cert",
+            "do": "show",
+            "ids": [
+              "cert"
+            ],
+            "from": "dc"
+          },
+          {
+            "at": "cert",
+            "do": "show",
+            "ids": [
+              "dc>cert"
+            ]
+          },
+          {
+            "at": "signed",
+            "do": "stamp",
+            "id": "cert",
+            "stamp": "ok"
+          },
+          {
+            "at": "signed",
+            "do": "badge",
+            "id": "cert",
+            "text": "signed",
+            "color": "green"
+          },
+          {
+            "at": "trusts",
+            "do": "send",
+            "path": [
+              "dc",
+              "phone"
+            ],
+            "cargo": "slip",
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "trusts",
+            "do": "stamp",
+            "id": "phone",
+            "stamp": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[serious] So he tries a {trick}trick: he {pretends}pretends to be the data center. The {real}real one shows a {cert}certificate: an ID {signed}signed by someone your phone {trusts}trusts.",
+        "te": "[serious] వాడి {trick}trick: data center గా {pretends}మారువేషం! {real}అసలుది {cert}certificate చూపిస్తుంది: ID, {signed}sign చేసింది phone {trusts}నమ్మేవాళ్ళే."
+      }
+    },
+    {
+      "id": "busted",
+      "role": "teach",
+      "part": "lock",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone"
+          ],
+          [
+            "stranger",
+            "dc"
+          ],
+          [
+            "cert2",
+            "cert"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your phone"
+          },
+          {
+            "id": "stranger",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "color": "red"
+          },
+          {
+            "id": "cert",
+            "kind": "file",
+            "label": "Certificate",
+            "color": "green"
+          },
+          {
+            "id": "cert2",
+            "kind": "file",
+            "label": "Copy",
+            "color": "slate",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "dc",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "stranger",
+            "both": true
+          },
+          {
+            "from": "dc",
+            "to": "cert"
+          },
+          {
+            "from": "stranger",
+            "to": "cert2",
+            "hidden": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone",
+              "dc",
+              "stranger",
+              "cert"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone>dc",
+              "phone>stranger",
+              "dc>cert"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "cert",
+            "text": "signed",
+            "color": "green"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "stranger",
+            "text": "fake!",
+            "color": "red"
+          },
+          {
+            "at": "copy",
+            "do": "show",
+            "ids": [
+              "cert2"
+            ],
+            "from": "cert"
+          },
+          {
+            "at": "copy",
+            "do": "show",
+            "ids": [
+              "stranger>cert2"
+            ]
+          },
+          {
+            "at": "catch",
+            "do": "note",
+            "text": "How do you catch him?",
+            "color": "amber",
+            "stay": true
+          },
+          {
+            "at": "fresh",
+            "do": "send",
+            "path": [
+              "phone",
+              "dc"
+            ],
+            "cargo": "slip",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "fresh",
+            "do": "send",
+            "path": [
+              "phone",
+              "stranger"
+            ],
+            "cargo": "slip",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "secret",
+            "do": "set",
+            "id": "dc",
+            "color": "green"
+          },
+          {
+            "at": "secret",
+            "do": "note",
+            "text": "Signed with its private key",
+            "color": "green",
+            "stay": true
+          },
+          {
+            "at": "secret",
+            "do": "send",
+            "path": [
+              "dc",
+              "phone"
+            ],
+            "cargo": "envelope",
+            "color": "green",
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "have",
+            "do": "badge",
+            "id": "cert",
+            "text": ""
+          },
+          {
+            "at": "have",
+            "do": "badge",
+            "id": "stranger",
+            "text": "no key",
+            "color": "red"
+          },
+          {
+            "at": "have",
+            "do": "snap",
+            "ids": [
+              "phone>stranger"
+            ]
+          },
+          {
+            "at": "have",
+            "do": "stamp",
+            "id": "stranger",
+            "stamp": "fail",
+            "shake": true
+          },
+          {
+            "at": "busted",
+            "do": "note",
+            "text": "BUSTED!",
+            "big": true
+          },
+          {
+            "at": "busted",
+            "do": "dim",
+            "ids": [
+              "stranger",
+              "cert2"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] But anyone can {copy}copy an ID. So how do you {catch}catch the fake? [pause] The real one signs a {fresh}fresh note with a {secret}private key only it has. He {have}doesn't. {busted}Busted!",
+        "te": "[curious] ID {copy}copy కొట్టొచ్చుగా! Fake ని {catch}పట్టేదెలా? [pause] అసలుది {fresh}కొత్త note ని తన దగ్గరే ఉన్న {secret}private key తో sign చేస్తుంది. వాడి దగ్గర {have}లేదు. {busted}దొరికిపోయాడు!"
+      }
+    },
+    {
+      "id": "cpu",
+      "role": "teach",
+      "part": "chips",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "dc"
+          ],
+          [
+            "msg"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "msg",
+            "kind": "box",
+            "label": "x7#q?!",
+            "sub": "locked",
+            "color": "violet"
+          }
+        ],
+        "edges": [
+          {
+            "from": "msg",
+            "to": "dc"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "dc"
+            ]
+          },
+          {
+            "at": "inside",
+            "do": "pulse",
+            "ids": [
+              "dc"
+            ]
+          },
+          {
+            "at": "cpu",
+            "do": "set",
+            "id": "dc",
+            "kind": "cpu",
+            "label": "CPU"
+          },
+          {
+            "at": "programs",
+            "do": "show",
+            "ids": [
+              "msg",
+              "msg>dc"
+            ]
+          },
+          {
+            "at": "programs",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "unlocks",
+            "do": "send",
+            "path": [
+              "msg",
+              "dc"
+            ],
+            "color": "violet",
+            "lock": true
+          },
+          {
+            "at": "takes",
+            "do": "stamp",
+            "id": "msg",
+            "stamp": "unlocked"
+          },
+          {
+            "at": "takes",
+            "do": "set",
+            "id": "msg",
+            "label": "order 42?",
+            "sub": "unlocked",
+            "color": "green"
+          },
+          {
+            "at": "millionths",
+            "do": "note",
+            "text": "0.000001 s",
+            "big": true
+          }
+        ]
+      },
+      "narration": {
+        "en": "{inside}At the data center, your question meets a {cpu}CPU, the chip that runs {programs}programs. {unlocks}Unlocking it {takes}takes {millionths}millionths of a second.",
+        "te": "{inside}Data center లో {cpu}CPU, {programs}programs నడిపే chip, {unlocks}question ని {takes}విప్పుతుంది, {millionths}microseconds లోనే!"
+      }
+    },
+    {
+      "id": "gpu",
+      "role": "teach",
+      "part": "chips",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "robot",
+            "maths"
+          ],
+          [
+            "words",
+            "gpu"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "robot",
+            "kind": "agent",
+            "label": "Tiny robot?",
+            "color": "pink",
+            "hidden": true
+          },
+          {
+            "id": "maths",
+            "kind": "box",
+            "label": "Just math?",
+            "color": "violet",
+            "hidden": true
+          },
+          {
+            "id": "words",
+            "kind": "box",
+            "label": "order 42?",
+            "sub": "your words",
+            "color": "cyan",
+            "hidden": true
+          },
+          {
+            "id": "gpu",
+            "kind": "gpu",
+            "label": "GPU",
+            "sub": "AI chips",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "words",
+            "to": "gpu",
+            "hidden": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "robot",
+            "do": "drop",
+            "ids": [
+              "robot"
+            ]
+          },
+          {
+            "at": "math",
+            "do": "drop",
+            "ids": [
+              "maths"
+            ]
+          },
+          {
+            "at": "answer",
+            "do": "stamp",
+            "id": "robot",
+            "stamp": "fail",
+            "shake": true
+          },
+          {
+            "at": "answer",
+            "do": "stamp",
+            "id": "maths",
+            "stamp": "ok"
+          },
+          {
+            "at": "numbers",
+            "do": "show",
+            "ids": [
+              "words"
+            ]
+          },
+          {
+            "at": "numbers",
+            "do": "set",
+            "id": "words",
+            "label": "[8, 41, 2]",
+            "sub": "numbers",
+            "color": "violet"
+          },
+          {
+            "at": "gpus",
+            "do": "hide",
+            "ids": [
+              "robot"
+            ]
+          },
+          {
+            "at": "gpus",
+            "do": "drop",
+            "ids": [
+              "gpu"
+            ]
+          },
+          {
+            "at": "gpus",
+            "do": "show",
+            "ids": [
+              "words>gpu"
+            ]
+          },
+          {
+            "at": "billions",
+            "do": "send",
+            "path": [
+              "words",
+              "gpu"
+            ],
+            "count": 8,
+            "color": "violet",
+            "wait": false
+          },
+          {
+            "at": "billions",
+            "do": "highlight",
+            "ids": [
+              "gpu"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "billions",
+            "do": "note",
+            "text": "x BILLIONS",
+            "big": true
+          },
+          {
+            "at": "word",
+            "do": "pulse",
+            "ids": [
+              "gpu"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] Is the AI a {robot}tiny robot reading your words, or just {math}math? {answer}Math! Your words become {numbers}numbers. Chips like {gpus}GPUs do {billions}billions of multiplications per {word}word.",
+        "te": "[curious] AI, బుల్లి {robot}robot ఆ, ఉత్త {math}math ఆ? {answer}Math! మాటలు {numbers}numbers అవుతాయి. {gpus}GPUs, ఒక్కో word కి {billions}వందల కోట్ల లెక్కలు {word}చేస్తాయి."
+      }
+    },
+    {
+      "id": "request",
+      "role": "teach",
+      "part": "chips",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "dc"
+          ],
+          [
+            "mcp"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "sub": "app + AI"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "your shop",
+            "hidden": true
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "dc",
+            "to": "mcp",
+            "both": true
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "dc"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "dc",
+            "text": "AI, GPUs",
+            "color": "violet"
+          },
+          {
+            "at": "writes",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "forty",
+            "do": "note",
+            "text": "find_order 42",
+            "color": "amber"
+          },
+          {
+            "at": "sends",
+            "do": "plug",
+            "ids": [
+              "dc>mcp"
+            ]
+          },
+          {
+            "at": "locked",
+            "do": "stamp",
+            "id": "dc",
+            "stamp": "locked"
+          },
+          {
+            "at": "locked",
+            "do": "send",
+            "path": [
+              "dc",
+              "mcp"
+            ],
+            "color": "violet",
+            "lock": true
+          },
+          {
+            "at": "server",
+            "do": "highlight",
+            "ids": [
+              "mcp"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "server",
+            "do": "stamp",
+            "id": "mcp",
+            "stamp": "unlocked"
+          },
+          {
+            "at": "checks",
+            "do": "show",
+            "ids": [
+              "db",
+              "mcp>db"
+            ]
+          },
+          {
+            "at": "checks",
+            "do": "send",
+            "path": [
+              "mcp",
+              "db"
+            ],
+            "cargo": "question",
+            "color": "amber"
+          },
+          {
+            "at": "database",
+            "do": "stamp",
+            "id": "db",
+            "stamp": "ok"
+          },
+          {
+            "at": "database",
+            "do": "set",
+            "id": "db",
+            "sub": "42: shipped"
+          }
+        ]
+      },
+      "narration": {
+        "en": "That math {writes}writes: find order, {forty}forty two. Your app {sends}sends it, {locked}locked, to your {server}MCP server, the program that {checks}looks up {database}orders.",
+        "te": "Math {writes}రాసింది: find order, {forty}forty two. App {sends}పంపుతుంది, {locked}lock వేసి, {server}MCP server కి: shop orders {checks}వెతికే {database}program."
+      }
+    },
+    {
+      "id": "home",
+      "role": "teach",
+      "part": "chips",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "stranger"
+          ],
+          [
+            "tower"
+          ],
+          [
+            "mcp",
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your phone",
+            "sub": "AI app"
+          },
+          {
+            "id": "stranger",
+            "kind": "user",
+            "label": "Stranger",
+            "color": "red"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "your shop"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          }
+        ],
+        "edges": [
+          {
+            "from": "mcp",
+            "to": "dc",
+            "both": true
+          },
+          {
+            "from": "dc",
+            "to": "tower",
+            "medium": "fiber"
+          },
+          {
+            "from": "tower",
+            "to": "phone",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "stranger",
+            "medium": "radio"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "mcp",
+              "dc",
+              "tower",
+              "phone",
+              "stranger"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "mcp>dc",
+              "dc>tower",
+              "tower>phone",
+              "tower>stranger"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "send",
+            "path": [
+              "mcp",
+              "dc"
+            ],
+            "cargo": "envelope",
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "reads",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "its",
+            "do": "set",
+            "id": "dc",
+            "color": "green"
+          },
+          {
+            "at": "its",
+            "do": "badge",
+            "id": "dc",
+            "text": "shipped",
+            "color": "green"
+          },
+          {
+            "at": "races",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "light",
+            "do": "send",
+            "path": [
+              "dc",
+              "tower"
+            ],
+            "color": "violet",
+            "lock": true,
+            "wait": false
+          },
+          {
+            "at": "radio",
+            "do": "broadcast",
+            "from": "tower",
+            "to": [
+              "phone",
+              "stranger"
+            ],
+            "color": "violet",
+            "lock": true
+          },
+          {
+            "at": "radio",
+            "do": "badge",
+            "id": "stranger",
+            "text": "x7#q?",
+            "color": "red"
+          },
+          {
+            "at": "unlocks",
+            "do": "stamp",
+            "id": "phone",
+            "stamp": "unlocked"
+          },
+          {
+            "at": "shipped",
+            "do": "note",
+            "near": "phone",
+            "text": "Shipped yesterday!",
+            "bubble": "speech",
+            "color": "green"
+          },
+          {
+            "at": "shipped",
+            "do": "highlight",
+            "ids": [
+              "phone"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "The AI {reads}reads the result. {its}Its locked reply {races}races home: {light}light, then {radio}radio, past the stranger. Your phone {unlocks}unlocks it: {shipped}shipped!",
+        "te": "AI {reads}result చదివి, {its}reply రాస్తుంది. Lock తోనే {races}దూసుకొస్తుంది: {light}light, {radio}radio గా, stranger పక్కనుంచే! Phone {unlocks}విప్పగానే: {shipped}ship అయింది!"
+      }
+    },
+    {
+      "id": "payoff",
+      "role": "teach",
+      "part": "chips",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "stranger",
+            "gift"
+          ],
+          [
+            "cafe",
+            "mom"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "stranger",
+            "kind": "user",
+            "label": "Stranger",
+            "color": "red"
+          },
+          {
+            "id": "gift",
+            "kind": "box",
+            "label": "Gift",
+            "sub": "order 42",
+            "color": "pink",
+            "hidden": true
+          },
+          {
+            "id": "cafe",
+            "kind": "box",
+            "label": "Cafe",
+            "sub": "free Wi-Fi",
+            "art": "shop",
+            "color": "amber",
+            "hidden": true
+          },
+          {
+            "id": "mom",
+            "kind": "user",
+            "label": "Priya's mom",
+            "color": "violet",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "gift",
+            "to": "mom"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "stranger"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "zoom",
+            "ids": [
+              "stranger"
+            ]
+          },
+          {
+            "at": "stranger",
+            "do": "highlight",
+            "ids": [
+              "stranger"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "noise",
+            "do": "note",
+            "near": "stranger",
+            "text": "x7#q?! zz#",
+            "bubble": "speech",
+            "color": "red"
+          },
+          {
+            "at": "noise",
+            "do": "stamp",
+            "id": "stranger",
+            "stamp": "fail"
+          },
+          {
+            "at": "noise",
+            "do": "zoom",
+            "ids": []
+          },
+          {
+            "at": "ding",
+            "do": "note",
+            "text": "DING DONG!",
+            "big": true
+          },
+          {
+            "at": "ding",
+            "do": "show",
+            "ids": [
+              "mom"
+            ]
+          },
+          {
+            "at": "gets",
+            "do": "drop",
+            "ids": [
+              "gift"
+            ]
+          },
+          {
+            "at": "gets",
+            "do": "send",
+            "path": [
+              "gift",
+              "mom"
+            ],
+            "cargo": "envelope",
+            "color": "pink",
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "time",
+            "do": "highlight",
+            "ids": [
+              "mom",
+              "gift"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "do",
+            "do": "drop",
+            "ids": [
+              "cafe"
+            ]
+          },
+          {
+            "at": "wifi",
+            "do": "note",
+            "text": "Trust cafe Wi-Fi?",
+            "color": "amber"
+          },
+          {
+            "at": "tell",
+            "do": "note",
+            "text": "Tell me in the comments",
+            "color": "cyan",
+            "stay": true
+          },
+          {
+            "at": "comments",
+            "do": "pulse",
+            "ids": [
+              "cafe"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "[excited] And the {stranger}stranger? He couldn't read {noise}a word. Next day, {ding}ding dong! Mom {gets}gets her gift, just in {time}time. [warmly] {do}Would you trust cafe {wifi}Wi-Fi now? {tell}Tell me in the {comments}comments.",
+        "te": "[excited] మరి {stranger}stranger? పాపం, ఒక్క ముక్కా {noise}చదవలేకపోయాడు! మర్నాడు {ding}ding dong! అమ్మకి gift {gets}అందింది, {time}time కి. [warmly] {do}Cafe {wifi}Wi-Fi ని ఇక నమ్ముతారా? {tell}Comments లో {comments}చెప్పండి."
+      }
+    },
+    {
+      "id": "why",
+      "role": "why",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "tower"
+          ],
+          [
+            "stranger",
+            "phone",
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your phone"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "stranger",
+            "kind": "user",
+            "label": "Stranger",
+            "color": "red"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "phone",
+            "to": "stranger",
+            "medium": "radio"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "phone"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "stranger",
+            "do": "highlight",
+            "ids": [
+              "stranger"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "stranger",
+            "do": "send",
+            "path": [
+              "phone",
+              "stranger"
+            ],
+            "color": "amber",
+            "count": 3,
+            "wait": false
+          },
+          {
+            "at": "words",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower",
+              "dc"
+            ],
+            "color": "amber",
+            "count": 2,
+            "wait": false
+          },
+          {
+            "at": "words",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "never",
+            "do": "badge",
+            "id": "stranger",
+            "text": "??",
+            "color": "red"
+          },
+          {
+            "at": "never",
+            "do": "stamp",
+            "id": "stranger",
+            "stamp": "fail",
+            "shake": true
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] So how did a {stranger}stranger hear your {words}words, yet {never}never read them?",
+        "te": "[curious] {stranger}Stranger మీ {words}మాటలు విన్నా, ఎందుకు {never}చదవలేకపోయాడు?"
+      }
+    },
+    {
+      "id": "recap",
+      "role": "recap",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "tower"
+          ],
+          [
+            "stranger",
+            "phone",
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your phone"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "stranger",
+            "kind": "user",
+            "label": "Stranger",
+            "color": "red"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "phone",
+            "to": "stranger",
+            "medium": "radio"
+          }
+        ],
+        "steps": [
+          {
+            "at": "locked",
+            "do": "stamp",
+            "id": "phone",
+            "stamp": "locked"
+          },
+          {
+            "at": "key",
+            "do": "note",
+            "text": "A key that never travels",
+            "color": "green"
+          },
+          {
+            "at": "radio",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower",
+              "dc"
+            ],
+            "color": "violet",
+            "lock": true,
+            "wait": false
+          },
+          {
+            "at": "radio",
+            "do": "note",
+            "text": "Radio, then light",
+            "color": "amber"
+          },
+          {
+            "at": "stranger",
+            "do": "send",
+            "path": [
+              "phone",
+              "stranger"
+            ],
+            "color": "violet",
+            "lock": true,
+            "wait": false
+          },
+          {
+            "at": "stranger",
+            "do": "note",
+            "text": "Words stayed hidden",
+            "color": "red"
+          },
+          {
+            "at": "chips",
+            "do": "set",
+            "id": "dc",
+            "kind": "gpu",
+            "label": "AI chips"
+          },
+          {
+            "at": "chips",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "chips",
+            "do": "note",
+            "text": "Chips did the math",
+            "color": "violet"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[calm] Your phone {locked}locked your words with a {key}key that never travels. {radio}Radio and light carried them in a blink. The {stranger}stranger heard, but read no words. {chips}Chips did the math.",
+        "te": "[calm] Phone మాటలకి {locked}lock వేసింది, {key}key ఎక్కడికీ వెళ్ళలేదు. {radio}Radio, light రెప్పపాటులో చేర్చాయి. {stranger}Stranger విన్నా, చదవలేకపోయాడు. {chips}Math చేసింది chips ఏ."
+      }
+    },
+    {
+      "id": "next",
+      "role": "next",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "q1",
+            "q2"
+          ],
+          [
+            "four"
+          ],
+          [
+            "q3",
+            "q4"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "q1",
+            "kind": "file",
+            "label": "???",
+            "color": "slate",
+            "hidden": true
+          },
+          {
+            "id": "q2",
+            "kind": "file",
+            "label": "???",
+            "color": "slate",
+            "hidden": true
+          },
+          {
+            "id": "four",
+            "kind": "file",
+            "label": "find order 42",
+            "color": "amber"
+          },
+          {
+            "id": "q3",
+            "kind": "file",
+            "label": "???",
+            "color": "slate",
+            "hidden": true
+          },
+          {
+            "id": "q4",
+            "kind": "file",
+            "label": "???",
+            "color": "slate",
+            "hidden": true
+          }
+        ],
+        "edges": [],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "four"
+            ]
+          },
+          {
+            "at": "four",
+            "do": "highlight",
+            "ids": [
+              "four"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "words",
+            "do": "pulse",
+            "ids": [
+              "four"
+            ]
+          },
+          {
+            "at": "far",
+            "do": "drop",
+            "ids": [
+              "q1",
+              "q2"
+            ]
+          },
+          {
+            "at": "sent",
+            "do": "drop",
+            "ids": [
+              "q3",
+              "q4"
+            ]
+          },
+          {
+            "at": "who",
+            "do": "note",
+            "text": "WHO?",
+            "big": true
+          },
+          {
+            "at": "who",
+            "do": "note",
+            "text": "Who wrote the rest?",
+            "color": "cyan"
+          },
+          {
+            "at": "rest",
+            "do": "highlight",
+            "ids": [
+              "q1",
+              "q2",
+              "q3",
+              "q4"
+            ],
+            "color": "cyan"
+          }
+        ],
+        "groups": [
+          {
+            "id": "msg",
+            "label": "The message",
+            "members": [
+              "q1",
+              "q2",
+              "four",
+              "q3",
+              "q4"
+            ],
+            "color": "cyan"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[thoughtful] Your AI wrote {four}four {words}words. [pause] {far}Far more was {sent}sent. So {who}who wrote the {rest}rest? [long pause]",
+        "te": "[thoughtful] AI రాసింది {four}నాలుగే {words}మాటలు. [pause] కానీ {far}వెళ్ళింది {sent}బోలెడు! {who}రాసిందెవరు {rest}మిగతాదంతా? [long pause]"
+      }
+    },
+    {
+      "id": "outro",
+      "role": "outro",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "srv"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "hidden": true
+          }
+        ],
+        "edges": [],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "clear"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] Want to know? [pause] Watch the next video: inside an MCP message. [warmly] Subscribe to Akhil Reddy Danda so you don't miss it.",
+        "te": "[curious] తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: MCP message లోపల. [warmly] Miss అవ్వకుండా Akhil Reddy Danda channel subscribe చేయండి."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Can a Stranger Read What You Send? | Inside the Hardware",
+      "description": "A spy story in your pocket. You ask an AI where order 42 is, and a stranger nearby is listening. Follow the question from your phone's radio chip to a cell tower, down hair-thin glass fiber at about 200 kilometers a millisecond, through routers into a data center, and back. Can he read it? Why the key never travels, how a certificate and a private key catch a fake, and what the CPU and the GPUs do with your words.\n\nOne concept a day, explained step by step.",
+      "tags": [
+        "MCP",
+        "how the internet works",
+        "cell tower",
+        "fiber optics",
+        "encryption explained",
+        "TLS",
+        "HTTPS",
+        "data center",
+        "CPU vs GPU",
+        "AI hardware",
+        "how AI works",
+        "system design",
+        "Akhilreddydanda"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#systemdesign"
+      ]
+    },
+    "te": {
+      "title": "Stranger vinnaa chadavaledu! Ela? | Inside the Hardware in Telugu",
+      "description": "Stranger మీ మాటలు విన్నా చదవలేడు. ఎలా? ఒక చిన్న కథలో చూద్దాం: Priya తన order 42 ఎక్కడ అని అడిగింది. మీరు AI ని అడిగారు. పక్కనే ఒక stranger వింటున్నాడు!\n\nమీ question radio chip నుంచి cell tower కి, వెంట్రుకంత glass fiber లో millisecond కి దాదాపు 200 kilometers వేగంతో, routers దాటి data center కి ఎలా వెళ్తుంది? Key అసలు travel చేయకుండానే lock ఎలా తెరుచుకుంటుంది? Certificate, private key కలిసి మారువేషం వేసిన fake ని ఎలా పట్టేస్తాయి? CPU, GPUs మీ మాటలతో ఏం చేస్తాయి?\n\nమీరైతే cafe Wi-Fi ని నమ్ముతారా? Comments లో చెప్పండి.\n\nరోజుకి ఒక concept, step by step గా.",
+      "tags": [
+        "MCP",
+        "MCP in Telugu",
+        "how the internet works",
+        "cell tower",
+        "fiber optics",
+        "encryption Telugu",
+        "HTTPS",
+        "data center",
+        "CPU vs GPU",
+        "AI in Telugu",
+        "system design Telugu",
+        "Akhilreddydanda"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#telugu"
+      ]
+    }
+  }
+}

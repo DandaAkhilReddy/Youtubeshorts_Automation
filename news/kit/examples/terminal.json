@@ -1,0 +1,359 @@
+{
+ "film": "ex-terminal",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "request",
+   "narration": {
+    "en": "The {request}request travels down the {cable}cable. Your {server}server {looks}looks it up. The {result}result rides back."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "terminal",
+     "plate": "server",
+     "about": "a request comes in by cable",
+     "screen": {
+      "app": "terminal",
+      "lines": [
+       {
+        "text": "[key:POST] /mcp",
+        "size": "big",
+        "note": "https"
+       },
+       {
+        "text": "[key:find_order] 42",
+        "size": "big",
+        "note": "tools/call"
+       }
+      ]
+     },
+     "do": [
+      {
+       "at": "request",
+       "act": "arrive",
+       "along": "cablePath",
+       "until": "cable"
+      },
+      {
+       "at": "cable",
+       "act": "print"
+      }
+     ]
+    },
+    {
+     "at": "server",
+     "closer": true,
+     "crop": "screen",
+     "about": "the result leaves",
+     "screen": {
+      "app": "terminal",
+      "lines": [
+       {
+        "text": "[key:POST] /mcp",
+        "size": "big",
+        "note": "https"
+       },
+       {
+        "text": "[key:find_order] 42",
+        "size": "big",
+        "note": "tools/call"
+       },
+       {
+        "text": "1 row  [ok:shipped]",
+        "size": "big"
+       }
+      ]
+     },
+     "do": [
+      {
+       "at": "looks",
+       "act": "print"
+      },
+      {
+       "at": "result",
+       "act": "leave",
+       "part": "line3",
+       "to": "right",
+       "color": "green",
+       "chip": "shipped"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "three",
+   "narration": {
+    "en": "One {one}server, two {two}servers, three {three}copies. If {down}one goes down, the {others}others go on. {short}A short cable leads to the {cage}database."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "terminal",
+     "plate": "servers3",
+     "about": "three servers wake one by one",
+     "print": {
+      "1": "COPY 1",
+      "2": "COPY 2",
+      "3": "COPY 3"
+     },
+     "screen": {
+      "app": "terminal",
+      "tab": "YOUR SERVERS",
+      "lines": [
+       "[key:copy-1]  [dim:listening on /mcp]",
+       "[key:copy-2]  [dim:listening on /mcp]",
+       "[key:copy-3]  [dim:listening on /mcp]"
+      ]
+     },
+     "do": [
+      {
+       "at": "one",
+       "act": "boot",
+       "box": 1
+      },
+      {
+       "at": "two",
+       "act": "boot",
+       "box": 2
+      },
+      {
+       "at": "three",
+       "act": "boot",
+       "box": 3
+      },
+      {
+       "at": "three",
+       "act": "print",
+       "after": 4
+      }
+     ]
+    },
+    {
+     "at": "down",
+     "closer": true,
+     "crop": "boxes",
+     "keep": "none",
+     "about": "one server goes down",
+     "do": [
+      {
+       "at": "down",
+       "act": "down",
+       "box": 2
+      },
+      {
+       "at": "others",
+       "act": "wave",
+       "box": 1
+      }
+     ]
+    },
+    {
+     "at": "short",
+     "use": "terminal",
+     "plate": "server_cage",
+     "crop": "wide",
+     "about": "a cable from the server to the database cage",
+     "print": {
+      "cage": [
+       "YOUR",
+       "DATABASE"
+      ]
+     },
+     "screen": {
+      "app": "terminal",
+      "lines": [
+       "orders-mcp  [dim:listening on /mcp]",
+       "database  [dim:db.shop.example]  [ok:ok]"
+      ]
+     },
+     "do": [
+      {
+       "at": "short",
+       "act": "reach",
+       "until": "cage"
+      },
+      {
+       "at": "cage",
+       "act": "print"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "balance",
+   "narration": {
+    "en": "A {thousand}thousand customers ask at once. {run}Run {copies}copies. A {lb}load balancer {share}shares the work. One {dead}fails, and {nobody}nobody notices."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "terminal",
+     "plate": "servers3",
+     "crop": "screen",
+     "about": "a thousand customers wait for one server",
+     "print": {
+      "1": "COPY 1",
+      "2": "COPY 2",
+      "3": "COPY 3"
+     },
+     "screen": {
+      "app": "traffic",
+      "title": "SALE DAY",
+      "waiting": 1000,
+      "copies": [
+       "copy 1",
+       "copy 2",
+       "copy 3"
+      ]
+     },
+     "do": [
+      {
+       "at": "thousand",
+       "act": "rush"
+      }
+     ]
+    },
+    {
+     "at": "run",
+     "closer": true,
+     "crop": "screen",
+     "about": "two more copies",
+     "do": [
+      {
+       "at": "copies",
+       "act": "add",
+       "all": true
+      }
+     ]
+    },
+    {
+     "at": "lb",
+     "closer": true,
+     "crop": "screen",
+     "about": "the load balancer shares the work",
+     "do": [
+      {
+       "at": "lb",
+       "act": "balance"
+      },
+      {
+       "at": "share",
+       "act": "share"
+      }
+     ]
+    },
+    {
+     "at": "dead",
+     "closer": true,
+     "crop": "screen",
+     "about": "one copy fails, the others go on",
+     "do": [
+      {
+       "at": "dead",
+       "act": "fail",
+       "copy": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "id",
+   "narration": {
+    "en": "The {real}real one shows a {cert}certificate, {signed}signed. But {fresh}sign a {note}fresh note? The {fake}fake {cant}can't. {end}Busted!"
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "terminal",
+     "plate": "server",
+     "about": "the real server shows its certificate",
+     "screen": {
+      "app": "certificate",
+      "name": "ai.example",
+      "rows": [
+       [
+        "name",
+        "ai.example"
+       ],
+       [
+        "signed by",
+        "Trusty Root"
+       ],
+       [
+        "good until",
+        "1 Mar 2027"
+       ]
+      ]
+     },
+     "do": [
+      {
+       "at": "real",
+       "act": "show"
+      },
+      {
+       "at": "cert",
+       "act": "check"
+      },
+      {
+       "at": "signed",
+       "act": "check"
+      }
+     ]
+    },
+    {
+     "at": "fresh",
+     "use": "laptop",
+     "plate": "screen",
+     "about": "the fake server cannot sign the note",
+     "screen": {
+      "app": "certificate",
+      "name": "ai.example",
+      "rows": [
+       [
+        "signed by",
+        "Trusty Root"
+       ]
+      ],
+      "note": "prove it: sign 7K2-XQ9",
+      "signed": "no private key",
+      "verdict": "BUSTED"
+     },
+     "do": [
+      {
+       "at": "fresh",
+       "act": "note"
+      },
+      {
+       "at": "fake",
+       "act": "sign"
+      },
+      {
+       "at": "cant",
+       "act": "fail"
+      }
+     ]
+    },
+    {
+     "at": "end",
+     "closer": true,
+     "crop": {
+      "part": "paper"
+     },
+     "about": "closer"
+    }
+   ]
+  }
+ ]
+}

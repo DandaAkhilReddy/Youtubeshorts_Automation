@@ -1,0 +1,58 @@
+{
+ "film": "ex-phone",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "phone",
+   "narration": {
+    "en": "You {tap}tap send, and the {r}answer {c}comes."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "phone",
+     "plate": "phone_raw",
+     "about": "you tap send",
+     "screen": {
+      "app": "messages",
+      "who": "Shop AI",
+      "talk": [
+       {
+        "me": "Where is order 42?"
+       },
+       {
+        "them": "It shipped yesterday!"
+       }
+      ]
+     },
+     "do": [
+      {
+       "at": "tap",
+       "act": "send"
+      }
+     ]
+    },
+    {
+     "at": "r",
+     "closer": true,
+     "about": "the answer",
+     "crop": "line",
+     "do": [
+      {
+       "at": "r",
+       "act": "reply"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

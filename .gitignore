@@ -1,0 +1,48 @@
+# Local secrets written by `elevenlabs onboard`
+/.env
+.env.local
+.env.*.local
+
+# Dependencies and build output. No slash after node_modules: a link of that name (a worktree that borrows another
+# checkout's packages) is ignored too, where "node_modules/" would only match a real folder.
+node_modules
+out/
+.cache/
+*.tsbuildinfo
+
+# Credentials that must never be committed (Google's default download names)
+client_secret*.json
+/credentials.json
+/token.json
+/tokens.json
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Scratch git worktrees of agent workflows (removed when their work is merged)
+.claude/worktrees/
+
+# Freefall run logs (they can hold what was on screen or typed)
+runs/
+
+# The news videos: everything that is made, and your own settings
+news/work/
+news/config.json
+news/kit.local.json
+
+# A face, a voice, a video that was laid into the main folder by mistake (they belong into news/work/)
+/*.jpg
+/*.jpeg
+/*.png
+/*.webp
+/*.heic
+/*.mp4
+/*.mov
+/*.wav
+/*.mp3
+/*.m4a
+
+# Python's own leftovers
+__pycache__/

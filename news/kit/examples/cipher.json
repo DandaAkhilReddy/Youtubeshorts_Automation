@@ -1,0 +1,103 @@
+{
+ "film": "ex-cipher",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "cipher",
+   "narration": {
+    "en": "Your phone {lock}locks it before it leaves. The {read}address stays readable. A {no}stranger has no key. {far}Far away the right {key}key opens it again. {lap}And on the {l2}laptop {looks}too."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "phone",
+     "plate": "phone_raw",
+     "about": "the question gets locked",
+     "crop": {
+      "part": "card"
+     },
+     "screen": {
+      "app": "cipher",
+      "text": "Where is order 42?",
+      "address": "your-ai.example"
+     },
+     "do": [
+      {
+       "at": "lock",
+       "act": "lock"
+      }
+     ]
+    },
+    {
+     "at": "read",
+     "closer": true,
+     "about": "the address stays readable, nobody else opens it",
+     "crop": {
+      "part": "all"
+     },
+     "do": [
+      {
+       "at": "read",
+       "act": "read"
+      },
+      {
+       "at": "no",
+       "act": "refuse",
+       "text": "no key"
+      }
+     ]
+    },
+    {
+     "at": "far",
+     "use": "monitor",
+     "plate": "racks",
+     "about": "unlocked in the data center",
+     "screen": {
+      "app": "cipher",
+      "dark": true,
+      "text": "Where is order 42?",
+      "address": "your-ai.example"
+     },
+     "do": [
+      {
+       "at": "key",
+       "act": "unlock"
+      }
+     ]
+    },
+    {
+     "at": "lap",
+     "use": "laptop",
+     "plate": "screen",
+     "about": "locked on a laptop",
+     "screen": {
+      "app": "cipher",
+      "title": "Encryption",
+      "text": "It shipped yesterday!",
+      "address": "your-phone.example"
+     },
+     "do": [
+      {
+       "at": "l2",
+       "act": "lock"
+      }
+     ]
+    },
+    {
+     "at": "looks",
+     "closer": true,
+     "about": "nonsense",
+     "crop": "line"
+    }
+   ]
+  }
+ ]
+}

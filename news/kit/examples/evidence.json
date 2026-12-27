@@ -1,0 +1,64 @@
+{
+ "film": "ex-evidence", "title": "what stands on screen in a news film", "gold": "", "clock": "Mon 21 Dec 10:14",
+ "captions": {"en": {"write": {"twenty first": "21"}, "tone": {"works!": "success"}}},
+ "scenes": [
+  {"id": "ask", "narration": {"en": "Your AI can {talk}talk to your {friends}friend's AI."},
+   "shots": [
+    {"at": "@start", "use": "pair", "plate": "desk2", "about": "two AIs write to each other", "right": "FRIEND'S AI", "talk": [{"left": "Dinner this week?"}, {"right": "Yes! Thursday?"}],
+     "do": [{"at": "@start", "act": "say", "from": 0.35, "until": "talk"}, {"at": "friends", "act": "say"}]}
+   ],
+   "moments": [{"id": "M1", "from": "@start", "to": "@end", "style": "split", "room": "desk"}]},
+  {"id": "card", "narration": {"en": "It's {called}called {muse}Helper Network. {meta}Acme announced {on}it on December {date}twenty first. {works}It works only if you both say yes."},
+   "shots": [
+    {"at": "@start", "use": "source", "plate": "racks", "enter": "flash", "about": "the source, large", "title": "Helper Network: Connect Your Helpers and Get More Done Together", "publisher": "Acme newsroom", "date": "21 Dec 2026", "lines": ["It works only if you both say yes"], "note": "Our card. Title of Acme's page.",
+     "do": [{"at": "@start", "act": "land"}, {"at": "muse", "act": "mark", "words": "Helper Network"}]},
+    {"at": "meta", "closer": true, "crop": {"part": "publisher"}, "about": "who and when", "do": [{"at": "meta", "act": "mark", "words": "Acme"}, {"at": "date", "act": "ring"}]},
+    {"at": "works", "closer": true, "crop": "screen", "about": "a line comes, the marker over it", "do": [{"at": "works", "act": "line"}, {"at": "works", "act": "mark", "line": 1, "after": 6, "until": "@end"}]}
+   ]},
+  {"id": "yes", "narration": {"en": "It works {if}if you {both}both say {yes}yes, and {joined}then."},
+   "shots": [
+    {"at": "@start", "use": "pair", "plate": "desk2", "about": "a question on each laptop", "right": "FRIEND'S AI", "ask": {"left": "Connect with Ravi?", "right": "Connect with Asha?"},
+     "do": [{"at": "both", "act": "yes", "side": "left"}, {"at": "yes", "act": "yes", "side": "right"}, {"at": "joined", "act": "join"}]}
+   ]},
+  {"id": "brain", "narration": {"en": "No {brain}shared brain, {they}they just {messages}send messages."},
+   "shots": [
+    {"at": "@start", "use": "pair", "plate": "model_bay", "other": "server_cage", "about": "two machines, dark between them", "right": "FRIEND'S AI", "talk": [{"left": "Which evenings?"}, {"right": "Thu or Sat"}],
+     "do": [{"at": "they", "act": "say"}, {"at": "messages", "act": "say"}]}
+   ]},
+  {"id": "week", "narration": {"en": "It {checks}checks your calendar, {back}then comes back. {thu}Thursday works!"},
+   "shots": [
+    {"at": "@start", "use": "laptop", "plate": "screen", "about": "your free evenings", "screen": {"app": "week", "title": "This week", "free": {"You": ["Tue", "Thu"], "Ravi": ["Thu", "Sat"]}, "time": "7 pm"},
+     "do": [{"at": "checks", "act": "light"}, {"at": "back", "act": "second"}]},
+    {"at": "thu", "closer": true, "crop": {"part": "match"}, "about": "Thursday", "do": [{"at": "thu", "act": "match", "day": "Thu"}]}
+   ]},
+  {"id": "pocket", "narration": {"en": "The same {light}week on a {two}phone. And {thu}there it is."},
+   "shots": [
+    {"at": "@start", "use": "phone", "plate": "phone", "keep": "days", "about": "the same on a phone", "screen": {"app": "week", "title": "This week", "free": {"You": ["Tue", "Thu"], "Ravi": ["Thu", "Sat"]}, "time": "7 pm"},
+     "do": [{"at": "light", "act": "light"}, {"at": "two", "act": "second"}, {"at": "thu", "act": "match", "day": "Thu"}]}
+   ]},
+  {"id": "read", "narration": {"en": "And you can read {every}every word the two AIs say. {one}On a laptop {lap}too, line after line."},
+   "shots": [
+    {"at": "@start", "use": "phone", "plate": "customer", "crop": {"part": "talk"}, "keep": "m3", "about": "the whole talk, line after line", "screen": {"app": "talk", "title": "What they said", "names": {"left": "YOUR AI", "right": "FRIEND'S AI"}, "talk": [{"left": "Which evenings is Ravi free?"}, {"right": "Thursday and Saturday."}, {"left": "Thursday, 7 pm?"}, {"right": "Thursday works!"}]},
+     "do": [{"at": "every", "act": "mark", "until": "one"}]},
+    {"at": "one", "use": "laptop", "plate": "screen", "about": "the talk on a laptop", "screen": {"app": "talk", "title": "What they said", "names": {"left": "YOUR AI", "right": "FRIEND'S AI"}, "talk": [{"left": "Which evenings is Ravi free?"}, {"right": "Thursday and Saturday."}, {"left": "Thursday, 7 pm?"}]},
+     "do": [{"at": "one", "act": "say"}, {"at": "lap", "act": "mark"}]}
+   ]},
+  {"id": "rows", "narration": {"en": "It is on {iphone}Phone and {whats}chat app, Android {soon}later. {set}You set the {rules}rules for each {friend}friend."},
+   "shots": [
+    {"at": "@start", "use": "laptop", "plate": "screen", "crop": "mid", "about": "where it runs", "screen": {"app": "list", "name": "Where it runs", "rows": [{"name": "Phone", "icon": "phone", "tick": false}, {"name": "Chat app", "icon": "chat", "tick": false}, {"name": "Android", "icon": "phone", "badge": "soon"}]},
+     "do": [{"at": "iphone", "act": "tick", "row": 1}, {"at": "whats", "act": "tick", "row": 2}, {"at": "soon", "act": "light", "row": 3}]},
+    {"at": "set", "use": "laptop", "plate": "hands", "about": "a switch for each friend", "screen": {"app": "list", "name": "Your AI", "title": "What it may share", "icon": "lock", "rows": [{"name": "Ravi: calendar", "icon": "calendar", "on": false}, {"name": "Ravi: address", "icon": "lock", "on": false}, {"name": "Meera: calendar", "icon": "calendar", "on": true}]},
+     "do": [{"at": "rules", "act": "toggle", "row": 1}, {"at": "friend", "act": "toggle", "row": 3}]}
+   ]},
+  {"id": "promise", "narration": {"en": "Acme's {promise}promise. We {havent}haven't tested it."},
+   "shots": [
+    {"at": "@start", "use": "source", "plate": "city_scooter_rain", "about": "two stamps", "title": "How to use Helper Network", "publisher": "Acme help page", "date": "21 Dec 2026", "note": "Our card, in our words.",
+     "do": [{"at": "promise", "act": "stamp", "text": "META'S PROMISE"}, {"at": "havent", "act": "stamp", "text": "NOT TESTED BY US", "tone": "bad"}]}
+   ]},
+  {"id": "above", "narration": {"en": "{muse}Helper Network, {end}by Acme."},
+   "shots": [
+    {"at": "@start", "use": "source", "plate": "aisle", "about": "the card in the upper part", "title": "Helper Network: Connect Your Helpers and Get More Done Together", "publisher": "Acme newsroom", "date": "21 Dec 2026", "note": "Our card. Title of Acme's page.",
+     "do": [{"at": "muse", "act": "mark", "words": "Helper Network"}, {"at": "end", "act": "mark", "words": "Acme"}]}
+   ],
+   "moments": [{"id": "M2", "from": "@start", "to": "@end", "style": "split", "room": "desk"}]}
+ ]}

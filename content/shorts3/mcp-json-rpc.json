@@ -1,0 +1,2988 @@
+{
+  "schemaVersion": 2,
+  "format": "short3",
+  "topicId": "mcp-json-rpc",
+  "title": "What One MCP Message Says",
+  "kicker": "MCP",
+  "hook": "Few words find meetings?",
+  "parts": [
+    {
+      "id": "rest",
+      "title": "Only a few words"
+    },
+    {
+      "id": "note",
+      "title": "A note with a number"
+    },
+    {
+      "id": "read",
+      "title": "Inside the note"
+    },
+    {
+      "id": "back",
+      "title": "The answer comes back"
+    }
+  ],
+  "terms": [
+    "model",
+    "MCP server",
+    "JSON-RPC",
+    "MCP client",
+    "id",
+    "method",
+    "params",
+    "capabilities"
+  ],
+  "scenes": [
+    {
+      "id": "hook",
+      "role": "hook",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "cal"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "your app"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "calendar"
+          },
+          {
+            "id": "cal",
+            "kind": "cloud",
+            "label": "Calendar",
+            "sub": "Google"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "cal",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "words",
+            "do": "badge",
+            "id": "model",
+            "text": "words",
+            "color": "amber"
+          },
+          {
+            "at": "words",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "find",
+            "do": "show",
+            "ids": [
+              "cal"
+            ]
+          },
+          {
+            "at": "calendar",
+            "do": "pulse",
+            "ids": [
+              "cal"
+            ]
+          },
+          {
+            "at": "cant",
+            "do": "stamp",
+            "id": "cal",
+            "stamp": "locked"
+          },
+          {
+            "at": "day",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "want",
+            "do": "pulse",
+            "ids": [
+              "cal"
+            ]
+          },
+          {
+            "at": "want",
+            "do": "highlight",
+            "ids": [
+              "cal"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "here",
+            "do": "clear"
+          },
+          {
+            "at": "here",
+            "do": "dim",
+            "ids": [
+              "model",
+              "cal"
+            ]
+          },
+          {
+            "at": "here",
+            "do": "show",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "here",
+            "do": "highlight",
+            "ids": [
+              "you"
+            ],
+            "color": "blue"
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[curious] Can a few {words}words from your AI {find}find meetings in a {calendar}calendar it {cant}can't open? {day}Day two of learning AI, from zero to hero. {want}Want to know how? {here}Here's how.",
+        "te": "[curious] మీ AI రాసే {words}కొన్ని మాటలు, {find}meetings వెతకగలవా, {calendar}calendar {cant}open చేయలేకున్నా? {day}Day two, AI ని zero to hero నేర్చుకుందాం. {want}ఎలాగో తెలుసుకోవాలా? {here}ఇదిగో ఇలా."
+      }
+    },
+    {
+      "id": "ask",
+      "role": "teach",
+      "part": "rest",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "cal"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "your app"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "calendar"
+          },
+          {
+            "id": "cal",
+            "kind": "cloud",
+            "label": "Calendar",
+            "sub": "Google"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "cal",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "model",
+              "cal"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "dim",
+            "ids": [
+              "model",
+              "cal"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "you"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "say",
+            "do": "pulse",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "chatgpt",
+            "do": "show",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "chatgpt",
+            "do": "send",
+            "path": [
+              "you",
+              "chat"
+            ],
+            "label": "Friday?",
+            "color": "amber"
+          },
+          {
+            "at": "what",
+            "do": "note",
+            "text": "What's on my calendar Friday?",
+            "color": "amber"
+          },
+          {
+            "at": "friday",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "lives",
+            "do": "clear"
+          },
+          {
+            "at": "lives",
+            "do": "pulse",
+            "ids": [
+              "cal"
+            ]
+          },
+          {
+            "at": "google",
+            "do": "highlight",
+            "ids": [
+              "cal"
+            ],
+            "color": "blue"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{say}Say you ask {chatgpt}ChatGPT or Claude: {what}what's on my calendar this {friday}Friday? {lives}Your calendar lives in {google}Google Calendar.",
+        "te": "{say}మీరు {chatgpt}ChatGPT నో Claude నో అడుగుతారు: {what}ఈ {friday}Friday నా calendar లో ఏముంది? {lives}అది ఉండేది {google}Google Calendar లో."
+      }
+    },
+    {
+      "id": "model",
+      "role": "teach",
+      "part": "rest",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "cal"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "your app"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "calendar"
+          },
+          {
+            "id": "cal",
+            "kind": "cloud",
+            "label": "Calendar",
+            "sub": "Google"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "cal",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "cal"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "inside",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "model",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "model",
+            "do": "show",
+            "ids": [
+              "model>chat"
+            ]
+          },
+          {
+            "at": "writes",
+            "do": "send",
+            "path": [
+              "chat",
+              "model"
+            ],
+            "label": "Friday?",
+            "color": "amber"
+          },
+          {
+            "at": "few",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "list",
+            "do": "send",
+            "path": [
+              "model",
+              "chat"
+            ],
+            "label": "list_events",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "never",
+            "do": "stamp",
+            "id": "cal",
+            "stamp": "locked"
+          },
+          {
+            "at": "never",
+            "do": "note",
+            "text": "The model never touches it",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{inside}Inside the app is a {model}model, the AI that {writes}writes the reply you read. It {few}writes a few words: {list}list events, Friday. [serious] {never}It never touches your calendar itself.",
+        "te": "{inside}App లోపల {model}model ఉంది, {writes}reply రాసే AI. {few}రాసేది కొన్ని మాటలే: {list}list events, Friday. [serious] {never}Calendar ని అది touch చేయదు."
+      }
+    },
+    {
+      "id": "raw",
+      "role": "teach",
+      "part": "rest",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "cal"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "your app"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "calendar"
+          },
+          {
+            "id": "cal",
+            "kind": "cloud",
+            "label": "Calendar",
+            "sub": "Google"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "cal",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "stamp",
+            "id": "cal",
+            "stamp": "locked"
+          },
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "pass",
+            "do": "show",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "pass",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "events Friday",
+            "color": "amber"
+          },
+          {
+            "at": "server",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "reach",
+            "do": "highlight",
+            "ids": [
+              "srv>cal"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "reach",
+            "do": "pulse",
+            "ids": [
+              "cal"
+            ]
+          },
+          {
+            "at": "which",
+            "do": "badge",
+            "id": "srv",
+            "text": "?",
+            "color": "red"
+          },
+          {
+            "at": "which",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "input",
+            "do": "note",
+            "text": "Which is the action? The input?",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{so}Your app could {pass}pass them to an {server}MCP server, the program {reach}that reaches your calendar. [curious] But {which}which word is the action, {input}and which is the input?",
+        "te": "{so}మీ app ఆ మాటల్ని {pass}పంపొచ్చు, {server}MCP server కి, అంటే calendar ని {reach}reach అయ్యే program కి. [curious] కానీ {which}ఏ మాట action, {input}ఏది input?"
+      }
+    },
+    {
+      "id": "twoq",
+      "role": "teach",
+      "part": "rest",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "cal"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "your app"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "calendar"
+          },
+          {
+            "id": "cal",
+            "kind": "cloud",
+            "label": "Calendar",
+            "sub": "Google"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "cal",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "stamp",
+            "id": "cal",
+            "stamp": "locked"
+          },
+          {
+            "at": "now",
+            "do": "pulse",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "second",
+            "do": "send",
+            "path": [
+              "you",
+              "chat"
+            ],
+            "label": "Saturday?",
+            "color": "amber"
+          },
+          {
+            "at": "saturday",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "Saturday",
+            "color": "amber"
+          },
+          {
+            "at": "two",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "color": "amber",
+            "count": 2
+          },
+          {
+            "at": "back",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat"
+            ],
+            "label": "free",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "any",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat"
+            ],
+            "label": "10 am",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "whose",
+            "do": "badge",
+            "id": "chat",
+            "text": "?",
+            "color": "red"
+          },
+          {
+            "at": "whose",
+            "do": "note",
+            "text": "Which answer is Friday's?",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{now}Now ask a {second}second thing: {saturday}what about Saturday? {two}Two questions go out. {back}Answers come back {any}in any order. [serious] {whose}Which one is Friday's?",
+        "te": "{now}ఇప్పుడు {second}ఇంకోటి అడగండి: {saturday}మరి Saturday? {two}రెండు questions వెళ్తాయి. {back}Answers వస్తాయి, {any}ఏ order లో అయినా. [serious] {whose}Friday ది ఏది?"
+      }
+    },
+    {
+      "id": "ticket",
+      "role": "teach",
+      "part": "note",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "cal"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "your app"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "calendar"
+          },
+          {
+            "id": "cal",
+            "kind": "cloud",
+            "label": "Calendar",
+            "sub": "Google"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "cal",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "chat",
+            "text": "?",
+            "color": "red"
+          },
+          {
+            "at": "@start",
+            "do": "stamp",
+            "id": "cal",
+            "stamp": "locked"
+          },
+          {
+            "at": "so",
+            "do": "badge",
+            "id": "chat",
+            "text": ""
+          },
+          {
+            "at": "so",
+            "do": "badge",
+            "id": "srv",
+            "text": ""
+          },
+          {
+            "at": "question",
+            "do": "pulse",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "waiter",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "ticket",
+            "do": "note",
+            "text": "Ticket: table 7, two dosas",
+            "color": "slate"
+          },
+          {
+            "at": "table",
+            "do": "badge",
+            "id": "chat",
+            "text": "7",
+            "color": "cyan"
+          },
+          {
+            "at": "dish",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "table 7",
+            "color": "amber"
+          },
+          {
+            "at": "plate",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat"
+            ],
+            "label": "table 7",
+            "color": "amber",
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "seven",
+            "do": "highlight",
+            "ids": [
+              "chat>srv"
+            ],
+            "color": "cyan"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So how does each answer find its {question}question? {waiter}Think of a waiter in a busy place. {ticket}A ticket: {table}table seven, {dish}two dosas. {plate}The plate comes back {seven}to table seven.",
+        "te": "[curious] {so}ప్రతి answer తన {question}question ని ఎలా కనుక్కుంటుంది? {waiter}ఒక waiter ని చూడండి. {ticket}Ticket: {table}table seven, {dish}రెండు dosas. {plate}Plate {seven}table seven కే వస్తుంది."
+      }
+    },
+    {
+      "id": "wrap",
+      "role": "teach",
+      "part": "note",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "cal"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "your app"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "calendar"
+          },
+          {
+            "id": "cal",
+            "kind": "cloud",
+            "label": "Calendar",
+            "sub": "Google"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "cal",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "chat>srv"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "stamp",
+            "id": "cal",
+            "stamp": "locked"
+          },
+          {
+            "at": "app",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "takes",
+            "do": "send",
+            "path": [
+              "model",
+              "chat"
+            ],
+            "label": "list_events",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "words",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "wraps",
+            "do": "highlight",
+            "ids": [
+              "chat"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "note",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "number",
+            "do": "badge",
+            "id": "chat",
+            "text": "id 7",
+            "color": "amber"
+          },
+          {
+            "at": "id",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "id 7",
+            "color": "amber"
+          },
+          {
+            "at": "id",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "[excited] {app}Your app does the same. {takes}It takes the model's {words}few words. {wraps}It wraps them in a {note}note, {number}with a number on it: {id}seven.",
+        "te": "[excited] {app}మీ app కూడా అదే చేస్తుంది. {takes}Model రాసిన {words}కొన్ని మాటల్ని తీసుకుని, {wraps}{note}note లో పెట్టి, {number}number ఇస్తుంది: {id}seven."
+      }
+    },
+    {
+      "id": "sub",
+      "role": "subscribe",
+      "part": "note",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "cal"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "your app"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "calendar"
+          },
+          {
+            "id": "cal",
+            "kind": "cloud",
+            "label": "Calendar",
+            "sub": "Google"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "cal",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "chat>srv"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "chat"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "chat",
+            "text": "id 7",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "stamp",
+            "id": "cal",
+            "stamp": "locked"
+          },
+          {
+            "at": "if",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "tap",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{if}If this is helping, {tap}tap subscribe.",
+        "te": "{if}ఇది help అవుతుంటే, {tap}subscribe నొక్కండి."
+      }
+    },
+    {
+      "id": "name",
+      "role": "teach",
+      "part": "note",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "cal"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "your app"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "calendar"
+          },
+          {
+            "id": "cal",
+            "kind": "cloud",
+            "label": "Calendar",
+            "sub": "Google"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "cal",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "chat>srv"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "chat",
+            "text": "id 7",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "stamp",
+            "id": "cal",
+            "stamp": "locked"
+          },
+          {
+            "at": "shape",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "jsonrpc",
+            "do": "note",
+            "text": "JSON-RPC: a request as text",
+            "color": "cyan"
+          },
+          {
+            "at": "json",
+            "do": "highlight",
+            "ids": [
+              "chat"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "labels",
+            "do": "badge",
+            "id": "chat",
+            "text": "JSON",
+            "color": "cyan"
+          },
+          {
+            "at": "rpc",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "JSON-RPC",
+            "color": "amber"
+          },
+          {
+            "at": "asking",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "run",
+            "do": "highlight",
+            "ids": [
+              "srv"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "client",
+            "do": "set",
+            "id": "chat",
+            "sub": "MCP client"
+          },
+          {
+            "at": "writes",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{shape}That note, the MCP message, is {jsonrpc}JSON-RPC. [pause] {json}JSON is plain text any program can read, {labels}labels with values. {rpc}RPC means {asking}asking another program {run}to run something for you. {client}Your app, the MCP client, {writes}writes it.",
+        "te": "{shape}ఆ note, MCP message, పేరు {jsonrpc}JSON-RPC. [pause] {json}JSON అంటే plain text, {labels}labels తో values. {rpc}RPC అంటే {asking}ఇంకో program ని {run}ఏదో run చేయమనడం. {client}మీ app, MCP client, {writes}రాస్తుంది."
+      }
+    },
+    {
+      "id": "request",
+      "role": "teach",
+      "part": "read",
+      "visual": {
+        "type": "code",
+        "title": "the request",
+        "lines": [
+          "\"jsonrpc\": \"2.0\",",
+          "\"id\": 7,",
+          "\"method\": \"tools/call\",",
+          "\"params\": {",
+          "  \"name\": \"list_events\",",
+          "  \"arguments\": {\"day\": \"Friday\"}",
+          "}"
+        ],
+        "steps": [
+          {
+            "at": "here",
+            "do": "show",
+            "lines": [
+              4,
+              7
+            ]
+          },
+          {
+            "at": "label",
+            "do": "show",
+            "lines": [
+              1
+            ]
+          },
+          {
+            "at": "two",
+            "do": "note",
+            "text": "JSON-RPC version 2.0",
+            "color": "slate"
+          },
+          {
+            "at": "id",
+            "do": "show",
+            "lines": [
+              2
+            ]
+          },
+          {
+            "at": "method",
+            "do": "show",
+            "lines": [
+              3
+            ]
+          },
+          {
+            "at": "call",
+            "do": "note",
+            "text": "tools/call: run a tool",
+            "color": "slate"
+          },
+          {
+            "at": "params",
+            "do": "mark",
+            "lines": [
+              4,
+              7
+            ]
+          },
+          {
+            "at": "name",
+            "do": "show",
+            "lines": [
+              5
+            ]
+          },
+          {
+            "at": "name",
+            "do": "mark",
+            "lines": [
+              5
+            ]
+          },
+          {
+            "at": "args",
+            "do": "show",
+            "lines": [
+              6
+            ]
+          },
+          {
+            "at": "args",
+            "do": "mark",
+            "lines": [
+              5,
+              6
+            ]
+          },
+          {
+            "at": "args",
+            "do": "note",
+            "text": "These two lines: the model's words",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{here}Here's the note. {label}It opens with a label: {two}JSON-RPC two point oh. {id}Then the id: seven, the table number. {method}The method, {call}tools slash call, means run a tool. {params}Then the params: {name}the tool's name {args}and its input, the model's few words.",
+        "te": "{here}ఇదిగో note. {label}Label: {two}JSON-RPC two point oh. {id}తర్వాత id: seven, table number. {method}Method, {call}tools slash call, అంటే tool run చేయి. {params}Params: {name}tool పేరు, {args}దాని input, model మాటలు."
+      }
+    },
+    {
+      "id": "rehook",
+      "role": "teach",
+      "part": "read",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "cal"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "MCP client"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "calendar"
+          },
+          {
+            "id": "cal",
+            "kind": "cloud",
+            "label": "Calendar",
+            "sub": "Google"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "cal",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "model",
+              "chat",
+              "srv",
+              "cal"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you>chat",
+              "model>chat",
+              "chat>srv",
+              "srv>cal"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "stamp",
+            "id": "cal",
+            "stamp": "locked"
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "chat>srv"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "chat",
+            "text": "id 7",
+            "color": "amber"
+          },
+          {
+            "at": "never",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "how",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "rules",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "id 7",
+            "color": "amber"
+          },
+          {
+            "at": "can",
+            "do": "badge",
+            "id": "srv",
+            "text": "?",
+            "color": "slate"
+          },
+          {
+            "at": "can",
+            "do": "note",
+            "text": "Which version? What can it do?",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "But the server has {never}never met your app. [curious] {how}So how does it know {rules}which rules your app follows, {can}and what it can do?",
+        "te": "కానీ server మీ app ని {never}ఎప్పుడూ కలవలేదు. [curious] {how}దానికి ఎలా తెలుస్తుంది, {rules}app ఏ rules follow చేస్తుందో, {can}ఏం చేయగలదో?"
+      }
+    },
+    {
+      "id": "meta",
+      "role": "teach",
+      "part": "read",
+      "visual": {
+        "type": "code",
+        "title": "inside params",
+        "lines": [
+          "\"params\": {",
+          "  \"name\": \"list_events\", ...",
+          "  \"_meta\": {",
+          "    \".../protocolVersion\":",
+          "      \"2026-07-28\",",
+          "    \".../clientCapabilities\":",
+          "      {...}",
+          "  } }"
+        ],
+        "steps": [
+          {
+            "at": "older",
+            "do": "show",
+            "lines": [
+              1,
+              2,
+              8
+            ]
+          },
+          {
+            "at": "hello",
+            "do": "note",
+            "text": "Before: a handshake first",
+            "color": "slate"
+          },
+          {
+            "at": "now",
+            "do": "note",
+            "text": "Since July 2026",
+            "color": "slate"
+          },
+          {
+            "at": "none",
+            "do": "note",
+            "text": "Now: no handshake",
+            "color": "green"
+          },
+          {
+            "at": "every",
+            "do": "show",
+            "lines": [
+              3
+            ]
+          },
+          {
+            "at": "version",
+            "do": "show",
+            "lines": [
+              4,
+              5
+            ]
+          },
+          {
+            "at": "version",
+            "do": "mark",
+            "lines": [
+              4,
+              5
+            ]
+          },
+          {
+            "at": "caps",
+            "do": "show",
+            "lines": [
+              6,
+              7
+            ]
+          },
+          {
+            "at": "capabilities",
+            "do": "mark",
+            "lines": [
+              6,
+              7
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{older}Older MCP opened with a {hello}handshake, an extra round trip. [excited] {now}Since July twenty twenty six, {none}there's none. {every}Every request carries {version}its version, {caps}and what your app can do: {capabilities}its capabilities.",
+        "te": "{older}పాత MCP {hello}handshake తో మొదలయ్యేది, extra round trip. [excited] {now}July twenty twenty six నుంచి, {none}అది లేదు. {every}ప్రతి request {version}తన version, {caps}app ఏం చేయగలదో, {capabilities}capabilities తీసుకెళ్తుంది."
+      }
+    },
+    {
+      "id": "send",
+      "role": "teach",
+      "part": "back",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "cal"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "MCP client"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "calendar"
+          },
+          {
+            "id": "cal",
+            "kind": "cloud",
+            "label": "Calendar",
+            "sub": "Google"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "cal",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "model",
+              "chat",
+              "srv",
+              "cal"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you>chat",
+              "model>chat",
+              "chat>srv",
+              "srv>cal"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "chat>srv"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "stamp",
+            "id": "cal",
+            "stamp": "locked"
+          },
+          {
+            "at": "off",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "server",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "id 7",
+            "color": "amber"
+          },
+          {
+            "at": "reads",
+            "do": "set",
+            "id": "srv",
+            "sub": "tools/call"
+          },
+          {
+            "at": "runs",
+            "do": "set",
+            "id": "srv",
+            "sub": "list_events"
+          },
+          {
+            "at": "runs",
+            "do": "highlight",
+            "ids": [
+              "srv"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "asks",
+            "do": "send",
+            "path": [
+              "srv",
+              "cal"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "for",
+            "do": "pulse",
+            "ids": [
+              "cal"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{off}Off it goes {server}to the MCP server. {reads}It reads the method, {runs}runs list events, {asks}and asks Google Calendar {for}for Friday.",
+        "te": "{off}Note వెళ్తుంది {server}MCP server కి. అది {reads}method చదివి, {runs}list events run చేసి, {asks}Google Calendar ని {for}Friday గురించి అడుగుతుంది."
+      }
+    },
+    {
+      "id": "result",
+      "role": "teach",
+      "part": "back",
+      "visual": {
+        "type": "code",
+        "title": "the response",
+        "lines": [
+          "\"jsonrpc\": \"2.0\",",
+          "\"id\": 7,",
+          "\"result\": {",
+          "  \"resultType\": \"complete\",",
+          "  \"content\": [{\"type\": \"text\",",
+          "    \"text\": \"Dentist at 10\"}]",
+          "}"
+        ],
+        "steps": [
+          {
+            "at": "back",
+            "do": "show",
+            "lines": [
+              1,
+              7
+            ]
+          },
+          {
+            "at": "same",
+            "do": "show",
+            "lines": [
+              2
+            ]
+          },
+          {
+            "at": "same",
+            "do": "mark",
+            "lines": [
+              2
+            ]
+          },
+          {
+            "at": "same",
+            "do": "note",
+            "text": "Same id as the request",
+            "color": "green"
+          },
+          {
+            "at": "result",
+            "do": "show",
+            "lines": [
+              3
+            ]
+          },
+          {
+            "at": "complete",
+            "do": "show",
+            "lines": [
+              4
+            ]
+          },
+          {
+            "at": "complete",
+            "do": "mark",
+            "lines": [
+              4
+            ]
+          },
+          {
+            "at": "text",
+            "do": "show",
+            "lines": [
+              5
+            ]
+          },
+          {
+            "at": "dentist",
+            "do": "show",
+            "lines": [
+              6
+            ]
+          },
+          {
+            "at": "dentist",
+            "do": "mark",
+            "lines": [
+              6
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{back}Back comes a note {same}with the same id, seven. {result}Inside is a result, {complete}marked complete, {text}and the text from your calendar: {dentist}dentist at ten.",
+        "te": "{back}Note తిరిగొస్తుంది, {same}అదే id seven తో. {result}లోపల result, {complete}complete గా, {text}text: {dentist}పది గంటలకి dentist."
+      }
+    },
+    {
+      "id": "twoids",
+      "role": "teach",
+      "part": "back",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "cal"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "MCP client"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "calendar"
+          },
+          {
+            "id": "cal",
+            "kind": "cloud",
+            "label": "Calendar",
+            "sub": "Google"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "cal",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "model",
+              "chat",
+              "srv",
+              "cal"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you>chat",
+              "model>chat",
+              "chat>srv",
+              "srv>cal"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "chat>srv"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "stamp",
+            "id": "cal",
+            "stamp": "locked"
+          },
+          {
+            "at": "saturday",
+            "do": "pulse",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "went",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "id 8",
+            "color": "amber"
+          },
+          {
+            "at": "eight",
+            "do": "badge",
+            "id": "chat",
+            "text": "7, 8",
+            "color": "amber"
+          },
+          {
+            "at": "first",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat"
+            ],
+            "label": "id 8: free",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "ids",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat"
+            ],
+            "label": "id 7: 10 am",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "apart",
+            "do": "note",
+            "text": "Same id, same question",
+            "color": "green"
+          },
+          {
+            "at": "match",
+            "do": "highlight",
+            "ids": [
+              "chat"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "each",
+            "do": "badge",
+            "id": "chat",
+            "text": ""
+          },
+          {
+            "at": "each",
+            "do": "pulse",
+            "ids": [
+              "chat>srv"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{saturday}Your Saturday question {went}went out as {eight}id eight. {first}Its answer may come back first. [calm] {ids}The ids {apart}keep them apart, {match}so your app matches {each}each answer to its question.",
+        "te": "{saturday}Saturday question {went}వెళ్ళింది {eight}id eight గా. {first}దాని answer ముందే రావచ్చు. [calm] {ids}Ids {apart}వాటిని వేరు చేస్తాయి, {match}App {each}ప్రతి answer ని match చేస్తుంది."
+      }
+    },
+    {
+      "id": "error",
+      "role": "teach",
+      "part": "back",
+      "visual": {
+        "type": "code",
+        "title": "an error",
+        "lines": [
+          "\"jsonrpc\": \"2.0\",",
+          "\"id\": 9,",
+          "\"error\": {",
+          "  \"code\": -32602,",
+          "  \"message\": \"Unknown tool\"",
+          "}"
+        ],
+        "steps": [
+          {
+            "at": "fails",
+            "do": "show",
+            "lines": [
+              1,
+              6
+            ]
+          },
+          {
+            "at": "asks",
+            "do": "note",
+            "text": "Asked for a tool it doesn't have",
+            "color": "red"
+          },
+          {
+            "at": "nothere",
+            "do": "show",
+            "lines": [
+              2
+            ]
+          },
+          {
+            "at": "error",
+            "do": "show",
+            "lines": [
+              3
+            ]
+          },
+          {
+            "at": "error",
+            "do": "mark",
+            "lines": [
+              3
+            ]
+          },
+          {
+            "at": "code",
+            "do": "show",
+            "lines": [
+              4
+            ]
+          },
+          {
+            "at": "code",
+            "do": "mark",
+            "lines": [
+              4
+            ]
+          },
+          {
+            "at": "message",
+            "do": "show",
+            "lines": [
+              5
+            ]
+          },
+          {
+            "at": "message",
+            "do": "mark",
+            "lines": [
+              5
+            ]
+          },
+          {
+            "at": "sameid",
+            "do": "mark",
+            "lines": [
+              2
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "[serious] {fails}And if it fails? Say request nine {asks}asks for a tool {nothere}the server doesn't have. {error}Back comes an error: {code}a number code, {message}a message, {sameid}and the same id.",
+        "te": "[serious] {fails}Fail అయితే? Request nine {asks}server దగ్గర {nothere}లేని tool అడిగింది అనుకోండి. {error}Error వస్తుంది: {code}number code, {message}message, {sameid}అదే id తో."
+      }
+    },
+    {
+      "id": "answer",
+      "role": "teach",
+      "part": "back",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "cal"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "MCP client"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "calendar"
+          },
+          {
+            "id": "cal",
+            "kind": "cloud",
+            "label": "Calendar",
+            "sub": "Google"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "cal",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "model",
+              "chat",
+              "srv",
+              "cal"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you>chat",
+              "model>chat",
+              "chat>srv",
+              "srv>cal"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "chat>srv"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "stamp",
+            "id": "cal",
+            "stamp": "locked"
+          },
+          {
+            "at": "hands",
+            "do": "send",
+            "path": [
+              "chat",
+              "model"
+            ],
+            "label": "Dentist at 10",
+            "color": "amber"
+          },
+          {
+            "at": "model",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "writes",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "friday",
+            "do": "send",
+            "path": [
+              "model",
+              "chat",
+              "you"
+            ],
+            "label": "Dentist at 10",
+            "color": "amber",
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "free",
+            "do": "highlight",
+            "ids": [
+              "you"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "free",
+            "do": "note",
+            "text": "Friday: dentist at 10",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{hands}Your app matches the id and hands the text {model}to the model. {writes}It writes your reply: [pause] {friday}Friday, dentist at ten. {free}Saturday is free.",
+        "te": "{hands}App text ని {model}model కి ఇస్తుంది, {writes}reply రాస్తుంది: [pause] {friday}Friday, పది గంటలకి dentist. {free}Saturday free."
+      }
+    },
+    {
+      "id": "why",
+      "role": "why",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "cal"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "MCP client"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "calendar"
+          },
+          {
+            "id": "cal",
+            "kind": "cloud",
+            "label": "Calendar",
+            "sub": "Google"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "cal",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "you"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "so",
+            "do": "dim",
+            "ids": [
+              "you",
+              "chat",
+              "srv",
+              "you>chat",
+              "model>chat",
+              "chat>srv",
+              "srv>cal"
+            ]
+          },
+          {
+            "at": "words",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "words",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "find",
+            "do": "pulse",
+            "ids": [
+              "cal"
+            ]
+          },
+          {
+            "at": "find",
+            "do": "stamp",
+            "id": "cal",
+            "stamp": "locked"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So how did a few {words}words from your AI {find}find your meetings?",
+        "te": "[curious] {so}మరి మీ AI రాసిన కొన్ని {words}మాటలు, {find}meetings ని ఎలా కనిపెట్టాయి?"
+      }
+    },
+    {
+      "id": "recap",
+      "role": "recap",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "cal"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "MCP client"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "calendar"
+          },
+          {
+            "id": "cal",
+            "kind": "cloud",
+            "label": "Calendar",
+            "sub": "Google"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "cal",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "wrote",
+            "do": "clear"
+          },
+          {
+            "at": "wrote",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "wrote",
+            "do": "note",
+            "text": "AI writes a few words"
+          },
+          {
+            "at": "few",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "app",
+            "do": "send",
+            "path": [
+              "model",
+              "chat"
+            ],
+            "label": "list_events",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "note",
+            "do": "highlight",
+            "ids": [
+              "chat"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "app",
+            "do": "note",
+            "text": "App wraps: method, params, id"
+          },
+          {
+            "at": "method",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "version",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "id 7",
+            "color": "amber"
+          },
+          {
+            "at": "version",
+            "do": "note",
+            "text": "Version in every request"
+          },
+          {
+            "at": "same",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat"
+            ],
+            "label": "id 7",
+            "color": "amber",
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "same",
+            "do": "note",
+            "text": "Answer on the same id",
+            "color": "cyan"
+          },
+          {
+            "at": "id",
+            "do": "highlight",
+            "ids": [
+              "chat>srv"
+            ],
+            "color": "cyan"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[calm] {wrote}Your AI wrote {few}a few words. {app}Your app wrapped them {note}in a JSON-RPC message: {method}method, params and an id. {version}Every request carries its version. {same}And the answer came back {id}on the same id.",
+        "te": "[calm] {wrote}మీ AI రాసింది {few}కొన్ని మాటలే. {app}App వాటిని {note}JSON-RPC note లో పెట్టింది: {method}method, params, id. {version}ప్రతి request తన version తీసుకెళ్తుంది. {same}Answer వచ్చింది, {id}అదే id మీద."
+      }
+    },
+    {
+      "id": "next",
+      "role": "next",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "chat"
+          ],
+          [
+            "srv"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Your App",
+            "sub": "MCP client"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "some",
+            "do": "show",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "some",
+            "do": "highlight",
+            "ids": [
+              "chat"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "cross",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "id 7",
+            "color": "amber"
+          },
+          {
+            "at": "how",
+            "do": "note",
+            "text": "How do notes travel?",
+            "color": "slate"
+          },
+          {
+            "at": "how",
+            "do": "pulse",
+            "ids": [
+              "chat>srv"
+            ]
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[thoughtful] {some}Some notes stay on your laptop. {cross}Some cross the world. [pause] {how}How? [long pause]",
+        "te": "[thoughtful] {some}కొన్ని notes మీ laptop లోనే ఉంటాయి. {cross}కొన్ని ప్రపంచం దాటతాయి. [pause] {how}ఎలా? [long pause]"
+      }
+    },
+    {
+      "id": "outro",
+      "role": "outro",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "chat"
+          ],
+          [
+            "srv"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Your App",
+            "sub": "MCP client",
+            "hidden": true
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "next",
+            "do": "clear"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: how the message travels. [warmly] Subscribe to Akhil Reddy Danda so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: message ఎలా travel చేస్తుంది. [warmly] Miss అవ్వకుండా Akhil Reddy Danda channel subscribe చేయండి."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Can a few words from your AI find your meetings? | What one MCP message says, in 3 minutes",
+      "description": "Can a few words from your AI find meetings in a calendar it can't open? Ask ChatGPT or Claude what's on your Google Calendar this Friday, and follow the one small message behind the reply. The model writes only a tool's name and its input; your app, the MCP client, wraps them in a JSON-RPC 2.0 request with a method, its params and an id. Since the 2026-07-28 MCP specification every request also carries its protocol version and the app's capabilities, so no handshake comes first. The answer, a result or an error, comes back on the same id.\n\nOne concept a day, explained with an animated whiteboard. Next: how the message travels.",
+      "tags": [
+        "MCP",
+        "Model Context Protocol",
+        "JSON-RPC",
+        "JSON-RPC 2.0",
+        "MCP message",
+        "tools/call",
+        "MCP client",
+        "MCP server",
+        "how MCP works",
+        "AI agents",
+        "tool calling",
+        "system design",
+        "Akhilreddydanda"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#systemdesign"
+      ]
+    },
+    "te": {
+      "title": "మీ AI రాసే కొన్ని మాటలు మీ meetings ని కనిపెడతాయా? | ఒక MCP message లోపల, 3 నిమిషాల్లో",
+      "description": "మీ AI రాసే కొన్ని మాటలు, అది open చేయలేని calendar లో meetings ని కనిపెట్టగలవా? ChatGPT నో Claude నో ఈ Friday మీ Google Calendar లో ఏముందో అడగండి, reply వెనుక ఉన్న ఒక్క చిన్న message ని follow చేద్దాం. Model రాసేది tool పేరు, దాని input మాత్రమే; మీ app, అంటే MCP client, వాటిని method, params, id ఉన్న JSON-RPC 2.0 request లో పెడుతుంది. 2026-07-28 MCP specification నుంచి ప్రతి request తన protocol version నీ, app capabilities నీ తీసుకెళ్తుంది, అందుకే ముందు handshake ఉండదు. Answer, result అయినా error అయినా, అదే id తో తిరిగొస్తుంది.\n\nరోజుకి ఒక concept, animated whiteboard తో. తర్వాత: message ఎలా travel చేస్తుంది.",
+      "tags": [
+        "MCP",
+        "MCP in Telugu",
+        "Model Context Protocol",
+        "JSON-RPC",
+        "JSON-RPC 2.0",
+        "MCP message",
+        "tools/call",
+        "MCP client",
+        "MCP server",
+        "how MCP works",
+        "AI agents",
+        "tool calling",
+        "system design Telugu",
+        "Akhilreddydanda"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#telugu"
+      ]
+    }
+  }
+}

@@ -1,0 +1,101 @@
+{
+ "film": "ex-lock",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "lock",
+   "narration": {
+    "en": "It is {locked}locked. {try}Somebody tries it. {end}Only the right {key}key {opens}opens it, and {there}there it is. HTTPS {steel}keeps a stranger {out}out."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "lock",
+     "plate": "lock_shut",
+     "about": "the lock holds",
+     "print": {
+      "brass": "DATABASE",
+      "tag": [
+       "DATABASE",
+       "KEY"
+      ]
+     },
+     "do": [
+      {
+       "at": "locked",
+       "act": "glint"
+      },
+      {
+       "at": "try",
+       "act": "rattle"
+      }
+     ]
+    },
+    {
+     "at": "end",
+     "closer": true,
+     "crop": {
+      "focus": [
+       740,
+       1400
+      ],
+      "zoom": 1.7
+     },
+     "about": "closer",
+     "keep": "none"
+    },
+    {
+     "at": "key",
+     "closer": true,
+     "crop": "screen",
+     "about": "the key opens it",
+     "do": [
+      {
+       "at": "key",
+       "act": "light",
+       "until": "opens"
+      },
+      {
+       "at": "opens",
+       "act": "open"
+      },
+      {
+       "at": "opens",
+       "act": "lean",
+       "to": "key",
+       "after": 2
+      }
+     ],
+     "keep": "none"
+    },
+    {
+     "at": "steel",
+     "use": "lock",
+     "plate": "padlock_box",
+     "about": "HTTPS is a lock on the message",
+     "print": {
+      "brass": "HTTPS"
+     },
+     "do": [
+      {
+       "at": "steel",
+       "act": "glint"
+      },
+      {
+       "at": "out",
+       "act": "rattle"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

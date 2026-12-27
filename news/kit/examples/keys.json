@@ -1,0 +1,145 @@
+{
+ "film": "ex-keys",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "keys",
+   "narration": {
+    "en": "Each side does {math}math with its own {secret}secret {end}number. {only}Only the {results}results travel. The key? {never}Never! Both get the {same}same key."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "screen",
+     "about": "two secrets that stay at home",
+     "screen": {
+      "app": "keys",
+      "left": {
+       "name": "Your phone",
+       "secret": "6",
+       "result": "8"
+      },
+      "right": {
+       "name": "Data center",
+       "secret": "15",
+       "result": "19"
+      },
+      "key": "2F9C-71"
+     },
+     "do": [
+      {
+       "at": "math",
+       "act": "secret"
+      },
+      {
+       "at": "secret",
+       "act": "math"
+      }
+     ]
+    },
+    {
+     "at": "end",
+     "closer": true,
+     "crop": {
+      "part": "both"
+     },
+     "about": "closer"
+    },
+    {
+     "at": "only",
+     "closer": true,
+     "crop": "screen",
+     "about": "only results cross",
+     "do": [
+      {
+       "at": "results",
+       "act": "swap"
+      }
+     ]
+    },
+    {
+     "at": "never",
+     "closer": true,
+     "crop": "screen",
+     "about": "both have the same key",
+     "do": [
+      {
+       "at": "never",
+       "act": "never"
+      },
+      {
+       "at": "same",
+       "act": "key"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pair",
+   "narration": {
+    "en": "{two}Two machines, {same}one key!"
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "desk2",
+     "crop": "wide",
+     "about": "the same key on two machines",
+     "screens": {
+      "black": {
+       "app": "keys",
+       "left": {
+        "name": "Your phone",
+        "secret": "6",
+        "result": "8"
+       },
+       "right": {
+        "name": "Data center",
+        "secret": "15",
+        "result": "19"
+       },
+       "key": "2F9C-71",
+       "side": "left"
+      },
+      "silver": {
+       "app": "keys",
+       "left": {
+        "name": "Your phone",
+        "secret": "6",
+        "result": "8"
+       },
+       "right": {
+        "name": "Data center",
+        "secret": "15",
+        "result": "19"
+       },
+       "key": "2F9C-71",
+       "side": "right"
+      }
+     },
+     "do": [
+      {
+       "at": "two",
+       "act": "secret"
+      },
+      {
+       "at": "same",
+       "act": "key"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "topicId": "fencing-tokens",
+  "title": "Fencing Tokens",
+  "kicker": "Distributed Locks",
+  "hook": "A lock is not enough.",
+  "scenes": [
+    {
+      "id": "grab",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {"id": "w", "kind": "worker", "label": "Worker"},
+          {"id": "lock", "kind": "lock", "label": "Lock"}
+        ],
+        "messages": [
+          {"at": "@start", "from": "w", "to": "lock", "label": "lock?"},
+          {"at": "granted", "from": "lock", "to": "w", "label": "ok", "kind": "reply"}
+        ]
+      },
+      "narration": {
+        "en": "Only one worker may write the nightly report, so each worker first asks a lock service for the lock. The service says {granted}yes, and for the next ten seconds that worker believes it is alone."
+      }
+    },
+    {
+      "id": "stale",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {"id": "a", "kind": "worker", "label": "Worker A"},
+          {"id": "lock", "kind": "lock", "label": "Lock Manager"},
+          {"id": "store", "kind": "storage", "label": "Object Store"},
+          {"id": "b", "kind": "worker", "label": "Worker B", "color": "pink"}
+        ],
+        "messages": [
+          {"at": "acq", "from": "a", "to": "lock", "label": "acquire lease, t=10s"},
+          {"at": "tok", "from": "lock", "to": "a", "label": "granted, token = #33", "kind": "reply"},
+          {"at": "gc", "from": "a", "to": "a", "label": "stop-the-world pause", "kind": "fail"},
+          {"at": "expire", "from": "lock", "to": "lock", "label": "lease #33 is expired"},
+          {"at": "tok2", "from": "lock", "to": "b", "label": "granted, token = #34", "kind": "reply"},
+          {"at": "race", "from": "a", "to": "store", "label": "PUT /report token=33", "kind": "fail"},
+          {"at": "race", "from": "b", "to": "store", "label": "PUT /report token=34"},
+          {"at": "notify", "from": "b", "to": "a", "label": "event: lease lost 33", "kind": "async"},
+          {"at": "@end", "from": "a", "to": "a", "label": "abort job, exit(137)", "kind": "reply"}
+        ]
+      },
+      "narration": {
+        "en": "Worker A {acq}takes a ten second lease and gets {tok}token thirty three. Then its runtime {gc}freezes for fifteen seconds. The lease {expire}expires, and worker B is {tok2}granted token thirty four. A wakes up, still sure it holds the lock, and both {race}write at once. The store rejects the older token and keeps the newer one. B {notify}tells A it lost the lease, and A gives up."
+      }
+    },
+    {
+      "id": "fence",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {"id": "lock", "kind": "lock", "label": "Lock"},
+          {"id": "db", "kind": "database", "label": "Storage"},
+          {"id": "w", "kind": "worker", "label": "Worker"}
+        ],
+        "messages": [
+          {"at": "@start", "from": "w", "to": "lock", "label": "lock?"},
+          {"at": "num", "from": "lock", "to": "w", "label": "#35", "kind": "reply"},
+          {"at": "write", "from": "w", "to": "db", "label": "write #35"},
+          {"at": "check", "from": "db", "to": "db", "label": "is 35 > 34 ? accept!"},
+          {"at": "done", "from": "db", "to": "w", "label": "ok", "kind": "reply"},
+          {"at": "done", "from": "db", "to": "lock", "label": "seen #35", "kind": "async"}
+        ]
+      },
+      "narration": {
+        "en": "That number is a fencing token. The lock service hands out a {num}bigger one every time, the worker {write}attaches it to every write, and storage {check}refuses anything older than the newest token it has seen. So a paused worker can wake up {done}late, but it can never overwrite newer data."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Why a distributed lock needs fencing tokens",
+      "description": "A lock with a timeout can be held by two workers at once. A fencing token, a number that only goes up, lets storage reject the stale one.",
+      "tags": ["distributed locks", "fencing token", "system design", "leases"],
+      "hashtags": ["#systemdesign", "#distributedsystems", "#backend"]
+    }
+  }
+}

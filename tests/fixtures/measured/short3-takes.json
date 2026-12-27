@@ -1,0 +1,334 @@
+{
+  "about": "Every take of a 3-minute Short voiced from the template on (days 1 to 5), as its run's out/<topic>/<language>/short3/report.json had it (days 1 to 4 on 21 December 2026, day 5 when it was recorded and handed over, for 23 December): the narration the take says (spokenSha256), its spoken characters and scenes, the length the estimate gives it before a take exists (src/core/timing.ts, lead-in and tail included) at the voice's pace and tempos below, and the frames the video was held to (30 a second), which is the length it plays. The first 24, twelve English and twelve Telugu, are the first takes of the twelve videos of days 1 to 4, each of a narration written before the budget was calibrated. 23 of them were measured first, and the budget was calibrated from them; the Telugu take of mcp-resources-hardware (Day 4's video 3) was recorded before that measurement but left out of it, and added on review later that day: it played 1.018 of its estimate, inside the spread of the other eleven Telugu takes, so it moved neither end of the spread, nor the budget. The rows whose \"budget\" is \"calibrated\" are takes of narrations written to the calibrated budget. The first four of them were recorded later on 21 December: the second takes of the four English narrations of days 3 and 4 that had played under 2:45 (Day 3's videos 2 and 3, Day 4's videos 1 and 2), each lengthened into the calibrated budget and recorded again in the same voice at the same pace and tempos. The first takes of those four stay, as measurements of the narrations they were recorded from, which content/shorts3 no longer says. The last six are the takes of Day 5 (mcp-tool-errors, mcp-errors-network and mcp-errors-hardware, in English and in Telugu), the first takes of their narrations; the Telugu take of mcp-errors-network played 178.93 s, 1.0440 of its estimate, longer against it than any Telugu take before (1.035), so it raised the Telugu spread's top, and lowered the Telugu budget's. SHORT3_RULES.takes in src/core/validate.ts is the spread of frames / 30 / estimatedSeconds over all of them, per language: 19 English takes and 15 Telugu. A video of those days recorded again and handed over gets its row here too: tests/core/short3-takes.test.ts holds the rows to the narration content/manual-posts.json says each was last handed over with.",
+  "voices": {
+    "en": {
+      "pace": 0.98,
+      "tempo": 1.05,
+      "endingTempo": 1
+    },
+    "te": {
+      "pace": 1.11,
+      "tempo": 0.94,
+      "endingTempo": 0.94
+    }
+  },
+  "fps": 30,
+  "takes": [
+    {
+      "topic": "mcp-call-hardware",
+      "language": "en",
+      "spokenSha256": "02cf87ecc956c5b345b0f335cf9e0b628495be6562f18bc3a326c0e7e40e0fdb",
+      "spokenCharacters": 2546,
+      "scenes": 21,
+      "estimatedSeconds": 168.02,
+      "frames": 5004
+    },
+    {
+      "topic": "mcp-call-hardware",
+      "language": "te",
+      "spokenSha256": "ac3bb64e0a808e32b0dcc950d63162232ae704e8684ad43d1b12c37de5e99d83",
+      "spokenCharacters": 2427,
+      "scenes": 21,
+      "estimatedSeconds": 171.32,
+      "frames": 5087
+    },
+    {
+      "topic": "mcp-call-network",
+      "language": "en",
+      "spokenSha256": "80d330b38dbad1d4e4ffa055653c150431477fb518da41cc5d790f2ad5f6e4d4",
+      "spokenCharacters": 2545,
+      "scenes": 20,
+      "estimatedSeconds": 167.62,
+      "frames": 4847
+    },
+    {
+      "topic": "mcp-call-network",
+      "language": "te",
+      "spokenSha256": "d0670fcc9553824784ddfde321899450cca49d149b81c7e9228dd6e8b3a4107a",
+      "spokenCharacters": 2428,
+      "scenes": 20,
+      "estimatedSeconds": 171.03,
+      "frames": 5033
+    },
+    {
+      "topic": "mcp-json-rpc",
+      "language": "en",
+      "spokenSha256": "2803bdbc45181a412730e435cfa22fb98421b279c9e0932da50d7c93506bd20d",
+      "spokenCharacters": 2545,
+      "scenes": 21,
+      "estimatedSeconds": 168.95,
+      "frames": 4938
+    },
+    {
+      "topic": "mcp-json-rpc",
+      "language": "te",
+      "spokenSha256": "aeda5390d0321e484153b05ca1f68f0b9af222391658af1d995ce813d4b61110",
+      "spokenCharacters": 2347,
+      "scenes": 21,
+      "estimatedSeconds": 167.03,
+      "frames": 5184
+    },
+    {
+      "topic": "mcp-message-hardware",
+      "language": "en",
+      "spokenSha256": "994f8c5e0e0e2f8002d9a080b96b492296437a2e211b4fb6c54a506eccdc668a",
+      "spokenCharacters": 2475,
+      "scenes": 21,
+      "estimatedSeconds": 164.15,
+      "frames": 4835
+    },
+    {
+      "topic": "mcp-message-hardware",
+      "language": "te",
+      "spokenSha256": "8334d2c153253d7f18fb5c852dfbda423ac344b896992ad5e03b3292b61e5a12",
+      "spokenCharacters": 2519,
+      "scenes": 21,
+      "estimatedSeconds": 177.9,
+      "frames": 5366
+    },
+    {
+      "topic": "mcp-resources-hardware",
+      "language": "en",
+      "spokenSha256": "7431dbbda1f87bcf81954064b4a215dc7af6457313fcb64f73f2da6c0c6c133d",
+      "spokenCharacters": 2548,
+      "scenes": 21,
+      "estimatedSeconds": 168.67,
+      "frames": 4999
+    },
+    {
+      "topic": "mcp-resources-hardware",
+      "language": "te",
+      "spokenSha256": "9144ef6b81064c05e92435cff830cd6c97029783dea799e5667df13b5f194ce5",
+      "spokenCharacters": 2445,
+      "scenes": 21,
+      "estimatedSeconds": 173.01,
+      "frames": 5283
+    },
+    {
+      "topic": "mcp-resources-network",
+      "language": "en",
+      "spokenSha256": "1c45226b186eb6d5aa6b8898c5b678c44da9ff7718e8f20d50b56893384b9dff",
+      "spokenCharacters": 2550,
+      "scenes": 21,
+      "estimatedSeconds": 168.77,
+      "frames": 4913
+    },
+    {
+      "topic": "mcp-resources-network",
+      "language": "te",
+      "spokenSha256": "419124b6f518c3eeb3fdd6706ca188f157d7f83ee7e9943f173abe1d823e1fd4",
+      "spokenCharacters": 2413,
+      "scenes": 21,
+      "estimatedSeconds": 170.89,
+      "frames": 5120
+    },
+    {
+      "topic": "mcp-tools-hardware",
+      "language": "en",
+      "spokenSha256": "ceab5deb8839b941f1fa4b47ea3bcaa8df4325159b1e1975ece5b222b460431b",
+      "spokenCharacters": 2548,
+      "scenes": 21,
+      "estimatedSeconds": 168.65,
+      "frames": 4880
+    },
+    {
+      "topic": "mcp-tools-hardware",
+      "language": "te",
+      "spokenSha256": "87cf5916873778e05763eb2887a58ac104b633579caeed733a0afd26eefc2062",
+      "spokenCharacters": 2434,
+      "scenes": 21,
+      "estimatedSeconds": 172.28,
+      "frames": 5309
+    },
+    {
+      "topic": "mcp-tools-list",
+      "language": "en",
+      "spokenSha256": "d4a2385133b9365434832f2d9bd28c346378acbac74313de34b13a310d7c4565",
+      "spokenCharacters": 2539,
+      "scenes": 21,
+      "estimatedSeconds": 169.1,
+      "frames": 5033
+    },
+    {
+      "topic": "mcp-tools-list",
+      "language": "te",
+      "spokenSha256": "8b9237cbcb971d2f907da053aadd8fee9ed8af17b59364cbdfdcc2866eea50fd",
+      "spokenCharacters": 2366,
+      "scenes": 21,
+      "estimatedSeconds": 168.79,
+      "frames": 5115
+    },
+    {
+      "topic": "mcp-tools-network",
+      "language": "en",
+      "spokenSha256": "1f8d1951ea5e028ca940800b293790d3bb10ec5cdb2e4b4ab907a9a2173b2375",
+      "spokenCharacters": 2543,
+      "scenes": 20,
+      "estimatedSeconds": 167.99,
+      "frames": 4764
+    },
+    {
+      "topic": "mcp-tools-network",
+      "language": "te",
+      "spokenSha256": "0e24dc38635f7efda0379c12e480187afb9a0eae725487892a17ea90f843b6fb",
+      "spokenCharacters": 2400,
+      "scenes": 20,
+      "estimatedSeconds": 169.68,
+      "frames": 5166
+    },
+    {
+      "topic": "mcp-tools-resources-prompts",
+      "language": "en",
+      "spokenSha256": "7fc0775d7246459ff33de6862a2d189bdc3590d030edc855f0c9dce3a0a2413b",
+      "spokenCharacters": 2548,
+      "scenes": 21,
+      "estimatedSeconds": 169.15,
+      "frames": 4770
+    },
+    {
+      "topic": "mcp-tools-resources-prompts",
+      "language": "te",
+      "spokenSha256": "50da628bb77e66cc1699154695950846646d049f8055b782cb5e3b5328b17a20",
+      "spokenCharacters": 2394,
+      "scenes": 21,
+      "estimatedSeconds": 170.14,
+      "frames": 5263
+    },
+    {
+      "topic": "mcp-transports",
+      "language": "en",
+      "spokenSha256": "3747036574453e5968230e8f106973cff816158d2b6636883928c9373d2c1449",
+      "spokenCharacters": 2541,
+      "scenes": 20,
+      "estimatedSeconds": 167.86,
+      "frames": 4924
+    },
+    {
+      "topic": "mcp-transports",
+      "language": "te",
+      "spokenSha256": "b76fd482cc4452ca48c62de6528c2d48cdfb003be1eebad48c88bd7d2306b13a",
+      "spokenCharacters": 2472,
+      "scenes": 20,
+      "estimatedSeconds": 174.44,
+      "frames": 5367
+    },
+    {
+      "topic": "what-is-mcp",
+      "language": "en",
+      "spokenSha256": "46a646bc69d3d0468639e2e5393985610dffd5c4b8bc36df2c6e68cea7530143",
+      "spokenCharacters": 2538,
+      "scenes": 21,
+      "estimatedSeconds": 168.54,
+      "frames": 4823
+    },
+    {
+      "topic": "what-is-mcp",
+      "language": "te",
+      "spokenSha256": "41fa2cd7a19594e642a6b2cb20b09c04a53e7e13a93068ff00906ed2b21b2038",
+      "spokenCharacters": 2423,
+      "scenes": 21,
+      "estimatedSeconds": 172.05,
+      "frames": 4929
+    },
+    {
+      "topic": "mcp-tools-network",
+      "language": "en",
+      "spokenSha256": "fa96eddce453e6a5b03ec2762b3af7c674c752010230c9ead6fc533971c873a2",
+      "spokenCharacters": 2714,
+      "scenes": 20,
+      "estimatedSeconds": 178.5,
+      "frames": 5022,
+      "budget": "calibrated"
+    },
+    {
+      "topic": "mcp-tools-hardware",
+      "language": "en",
+      "spokenSha256": "d932639d9aefac6a9e8c930a507fe1717f656726cb1042d225000fa69a8b3e13",
+      "spokenCharacters": 2705,
+      "scenes": 21,
+      "estimatedSeconds": 178.31,
+      "frames": 5183,
+      "budget": "calibrated"
+    },
+    {
+      "topic": "mcp-tools-resources-prompts",
+      "language": "en",
+      "spokenSha256": "ec08492586d21768abd21b24b605e3354e41216901b0111626bc5892a928104d",
+      "spokenCharacters": 2709,
+      "scenes": 21,
+      "estimatedSeconds": 179.05,
+      "frames": 5116,
+      "budget": "calibrated"
+    },
+    {
+      "topic": "mcp-resources-network",
+      "language": "en",
+      "spokenSha256": "d9519016c226119d14f5a8569cc1e392d746a1bf3b315c74345bfc51fb142ae3",
+      "spokenCharacters": 2707,
+      "scenes": 21,
+      "estimatedSeconds": 178.42,
+      "frames": 5167,
+      "budget": "calibrated"
+    },
+    {
+      "topic": "mcp-tool-errors",
+      "language": "en",
+      "spokenSha256": "c3b375d4ba18d9c7c7479eee410e09cea3c537bc855ff05013a53d7ff906da1a",
+      "spokenCharacters": 2708,
+      "scenes": 21,
+      "estimatedSeconds": 178.47,
+      "frames": 5101,
+      "budget": "calibrated"
+    },
+    {
+      "topic": "mcp-tool-errors",
+      "language": "te",
+      "spokenSha256": "12ef5a52b29a9e75362418de91a674dd4766c0a665d1e80b40565d6fdf1eec29",
+      "spokenCharacters": 2415,
+      "scenes": 21,
+      "estimatedSeconds": 171.02,
+      "frames": 4982,
+      "budget": "calibrated"
+    },
+    {
+      "topic": "mcp-errors-network",
+      "language": "en",
+      "spokenSha256": "5c8b098bc858eb92fdc54f7f9fa3e316a72f5918d118048379d819b1194d6c48",
+      "spokenCharacters": 2709,
+      "scenes": 21,
+      "estimatedSeconds": 179.04,
+      "frames": 5332,
+      "budget": "calibrated"
+    },
+    {
+      "topic": "mcp-errors-network",
+      "language": "te",
+      "spokenSha256": "3634394afe60fe32249a5b90d9d8169753ee4114427ac1bedeaad7b2cf13af72",
+      "spokenCharacters": 2413,
+      "scenes": 21,
+      "estimatedSeconds": 171.39,
+      "frames": 5368,
+      "budget": "calibrated"
+    },
+    {
+      "topic": "mcp-errors-hardware",
+      "language": "en",
+      "spokenSha256": "3c715d7f10e2f482c3ece1e8fa9e5ab58a62b0c7c5e4388a93730feb3f2796f3",
+      "spokenCharacters": 2705,
+      "scenes": 21,
+      "estimatedSeconds": 178.28,
+      "frames": 5146,
+      "budget": "calibrated"
+    },
+    {
+      "topic": "mcp-errors-hardware",
+      "language": "te",
+      "spokenSha256": "46228d05f0169b0d7a969cccd559ff567241f8db9399d2d5c681ab1e364a84c1",
+      "spokenCharacters": 2418,
+      "scenes": 21,
+      "estimatedSeconds": 171.22,
+      "frames": 4997,
+      "budget": "calibrated"
+    }
+  ]
+}

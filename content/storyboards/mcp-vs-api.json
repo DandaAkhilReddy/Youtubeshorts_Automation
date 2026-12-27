@@ -1,0 +1,601 @@
+{
+  "schemaVersion": 1,
+  "topicId": "mcp-vs-api",
+  "title": "MCP vs API",
+  "kicker": "MCP",
+  "hook": "Same API. Who picks the call?",
+  "scenes": [
+    {
+      "id": "fixed",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "dev"
+          ],
+          [
+            "code"
+          ],
+          [
+            "api"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "dev",
+            "kind": "user",
+            "label": "Developer"
+          },
+          {
+            "id": "code",
+            "kind": "server",
+            "label": "Your App"
+          },
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "Orders API"
+          }
+        ],
+        "edges": [
+          {
+            "from": "dev",
+            "to": "code"
+          },
+          {
+            "from": "code",
+            "to": "api"
+          }
+        ],
+        "steps": [
+          {
+            "at": "api",
+            "do": "pulse",
+            "ids": [
+              "api"
+            ]
+          },
+          {
+            "at": "who",
+            "do": "highlight",
+            "ids": [
+              "code>api"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "you",
+            "do": "clear"
+          },
+          {
+            "at": "you",
+            "do": "pulse",
+            "ids": [
+              "dev"
+            ]
+          },
+          {
+            "at": "write",
+            "do": "highlight",
+            "ids": [
+              "dev>code"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "get",
+            "do": "send",
+            "path": [
+              "dev",
+              "code"
+            ],
+            "label": "get order",
+            "wait": false
+          },
+          {
+            "at": "refund",
+            "do": "send",
+            "path": [
+              "dev",
+              "code"
+            ],
+            "label": "refund order",
+            "wait": false
+          },
+          {
+            "at": "runs",
+            "do": "set",
+            "id": "code",
+            "sub": "2 fixed calls"
+          },
+          {
+            "at": "runs",
+            "do": "send",
+            "path": [
+              "code",
+              "api"
+            ],
+            "count": 2,
+            "outcome": "ok",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "MCP won't replace your {api}API. It changes who {who}picks the call. With a plain API, {you}you do. You read the docs and {write}write each call into your code, {get}get order, {refund}refund order, before the app ever {runs}runs.",
+        "hi": "MCP आपके {api}API को replace नहीं करता। बदलता ये है कि call {who}कौन चुनता है। Plain API में {you}आप चुनते हैं। Docs पढ़कर हर call {write}code में लिखते हैं: {get}get order, {refund}refund order। App {runs}चलने से पहले ही।",
+        "te": "MCP మీ {api}API ని replace చేయదు. మారేది call ని {who}ఎవరు ఎంచుకుంటారు అన్నదే. Plain API లో ఎంచుకునేది {you}మీరే. Docs చదివి ప్రతి call ని {write}code లో రాస్తారు: {get}get order, {refund}refund order. App {runs}run అవ్వకముందే."
+      }
+    },
+    {
+      "id": "live",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm"
+          ],
+          [
+            "aiapp"
+          ],
+          [
+            "server"
+          ],
+          [
+            "api"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "aiapp",
+            "kind": "agent",
+            "label": "AI App"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          },
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "Orders API"
+          }
+        ],
+        "edges": [
+          {
+            "from": "aiapp",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "aiapp",
+            "to": "server",
+            "both": true
+          },
+          {
+            "from": "server",
+            "to": "api",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "live",
+            "do": "pulse",
+            "ids": [
+              "aiapp"
+            ]
+          },
+          {
+            "at": "ask",
+            "do": "set",
+            "id": "aiapp",
+            "sub": "task: refund"
+          },
+          {
+            "at": "list",
+            "do": "send",
+            "path": [
+              "aiapp",
+              "server"
+            ],
+            "label": "tools/list",
+            "color": "cyan"
+          },
+          {
+            "at": "tools",
+            "do": "send",
+            "path": [
+              "server",
+              "aiapp"
+            ],
+            "label": "2 tools",
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "model",
+            "do": "send",
+            "path": [
+              "aiapp",
+              "llm"
+            ],
+            "label": "2 tools",
+            "color": "cyan"
+          },
+          {
+            "at": "pick",
+            "do": "send",
+            "path": [
+              "llm",
+              "aiapp"
+            ],
+            "label": "refund order",
+            "color": "violet",
+            "wait": false
+          },
+          {
+            "at": "call",
+            "do": "send",
+            "path": [
+              "aiapp",
+              "server"
+            ],
+            "label": "tools/call",
+            "color": "cyan"
+          },
+          {
+            "at": "same",
+            "do": "send",
+            "path": [
+              "server",
+              "api"
+            ],
+            "label": "refund order",
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "same",
+            "do": "highlight",
+            "ids": [
+              "api"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "An AI app decides {live}while it runs. Say a customer {ask}wants a refund. The app {list}asks the MCP server which {tools}tools it has, and hands that list to the {model}model. The model {pick}picks refund order, the app {call}sends the call, and the server {same}hits the very same API.",
+        "hi": "AI app ये {live}चलते-चलते तय करता है। मान लीजिए customer को {ask}refund चाहिए। App MCP server से {list}पूछता है, कौन से {tools}tools हैं, और list {model}model को देता है। Model refund order {pick}चुनता है, app {call}call भेजता है, और server {same}उसी API को call करता है।",
+        "te": "AI app మాత్రం {live}run అవుతూనే తేల్చుకుంటుంది. Customer కి {ask}refund కావాలి. App MCP server ని {list}అడుగుతుంది, ఏ {tools}tools ఉన్నాయని. ఆ list {model}model కి ఇస్తుంది. Model refund order {pick}ఎంచుకుంటుంది, app {call}call పంపుతుంది, server {same}అదే API ని call చేస్తుంది."
+      }
+    },
+    {
+      "id": "change",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "code",
+            "aiapp"
+          ],
+          [
+            "api",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "code",
+            "kind": "server",
+            "label": "Your App"
+          },
+          {
+            "id": "aiapp",
+            "kind": "agent",
+            "label": "AI App"
+          },
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "Orders API"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "code",
+            "to": "api"
+          },
+          {
+            "from": "aiapp",
+            "to": "server"
+          },
+          {
+            "from": "server",
+            "to": "api"
+          }
+        ],
+        "steps": [
+          {
+            "at": "cancel",
+            "do": "badge",
+            "id": "api",
+            "text": "cancel",
+            "color": "green"
+          },
+          {
+            "at": "stuck",
+            "do": "highlight",
+            "ids": [
+              "code"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "write",
+            "do": "badge",
+            "id": "code",
+            "text": "new code",
+            "color": "amber"
+          },
+          {
+            "at": "tool",
+            "do": "badge",
+            "id": "server",
+            "text": "cancel",
+            "color": "green"
+          },
+          {
+            "at": "finds",
+            "do": "send",
+            "path": [
+              "aiapp",
+              "server",
+              "aiapp"
+            ],
+            "label": "tools/list",
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "none",
+            "do": "set",
+            "id": "aiapp",
+            "sub": "same code"
+          },
+          {
+            "at": "none",
+            "do": "highlight",
+            "ids": [
+              "aiapp"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Now the API adds a {cancel}cancel call. Your app {stuck}can't use it until you {write}write new code. Add a cancel {tool}tool to the MCP server, and the AI app {finds}finds it the next time it lists tools. No {none}new code in the app.",
+        "hi": "अब API में {cancel}cancel call आई। आपका app उसे {stuck}use नहीं कर सकता, जब तक आप {write}नया code न लिखें। MCP server में cancel {tool}tool जोड़िए, AI app अगली tools list में ही उसे {finds}ढूँढ लेता है। App में {none}कोई नया code नहीं।",
+        "te": "ఇప్పుడు API లో {cancel}cancel call వచ్చింది. మీ app కి అది {stuck}తెలియదు, మీరు {write}కొత్త code రాయాలి. MCP server లో cancel {tool}tool add చేయండి, AI app తర్వాతి tools list లోనే దాన్ని {finds}కనుక్కుంటుంది. App లో {none}కొత్త code అక్కర్లేదు."
+      }
+    },
+    {
+      "id": "rule",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "code",
+            "aiapp"
+          ],
+          [
+            "api",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "code",
+            "kind": "server",
+            "label": "Your App"
+          },
+          {
+            "id": "aiapp",
+            "kind": "agent",
+            "label": "AI App"
+          },
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "Orders API"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "code",
+            "to": "api"
+          },
+          {
+            "from": "aiapp",
+            "to": "server"
+          },
+          {
+            "from": "server",
+            "to": "api"
+          }
+        ],
+        "steps": [
+          {
+            "at": "free",
+            "do": "send",
+            "path": [
+              "aiapp",
+              "server",
+              "api"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "hop",
+            "do": "badge",
+            "id": "server",
+            "text": "+1 hop",
+            "color": "amber"
+          },
+          {
+            "at": "tokens",
+            "do": "badge",
+            "id": "aiapp",
+            "text": "tokens",
+            "color": "amber"
+          },
+          {
+            "at": "knows",
+            "do": "highlight",
+            "ids": [
+              "code",
+              "code>api"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "direct",
+            "do": "send",
+            "path": [
+              "code",
+              "api"
+            ],
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "choose",
+            "do": "clear"
+          },
+          {
+            "at": "choose",
+            "do": "highlight",
+            "ids": [
+              "aiapp",
+              "aiapp>server",
+              "server",
+              "server>api"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "mcp",
+            "do": "send",
+            "path": [
+              "aiapp",
+              "server",
+              "api"
+            ],
+            "color": "cyan",
+            "outcome": "ok"
+          },
+          {
+            "at": "both",
+            "do": "send",
+            "path": [
+              "code",
+              "api"
+            ],
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "both",
+            "do": "highlight",
+            "ids": [
+              "api"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "MCP isn't {free}free: it adds a {hop}hop, and every tool description {tokens}costs tokens. So if your code already {knows}knows the call, {direct}use the API. If the model has to {choose}choose, {mcp}use MCP. You can run {both}both: it's the same API.",
+        "hi": "MCP {free}free नहीं है: एक {hop}hop बढ़ता है, और हर tool description {tokens}tokens खाता है। Code को call पहले से {knows}पता है? {direct}API use कीजिए। Model को {choose}चुनना है? {mcp}MCP use कीजिए। {both}दोनों साथ भी चल सकते हैं, API वही है।",
+        "te": "MCP {free}free కాదు: ఒక {hop}hop పెరుగుతుంది, ప్రతి tool description {tokens}tokens తింటుంది. ఏ call చేయాలో మీ code కి ముందే {knows}తెలిస్తే, {direct}API వాడండి. Model {choose}ఎంచుకోవాలంటే, {mcp}MCP వాడండి. {both}రెండూ కలిపి వాడొచ్చు, API అదే."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "MCP won't replace your API. Here is what it changes | MCP vs API",
+      "description": "With a plain API, you write every call into your code before it runs. With MCP, an AI app asks a server which tools it has, the model picks one, and the server calls the same API underneath. See both side by side, what happens when a new call is added, and when to use which.\n\nOne concept a day, explained with animated diagrams.",
+      "tags": [
+        "mcp vs api",
+        "mcp",
+        "model context protocol",
+        "mcp server",
+        "rest api",
+        "ai agents",
+        "tool calling",
+        "llm tools",
+        "system design"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#aiagents"
+      ]
+    },
+    "hi": {
+      "title": "MCP aa gaya, to kya API khatam? Nahi | MCP vs API in Hindi",
+      "description": "Plain API में हर call आप खुद code में लिखते हैं, app चलने से पहले। MCP में AI app चलते-चलते server से tools पूछता है, model एक चुनता है, और server उसी API को call करता है। नई call आने पर दोनों में क्या बदलता है, और कब क्या use करना है, यह भी देखिए।\n\nरोज़ एक concept, animated diagrams के साथ।",
+      "tags": [
+        "mcp vs api",
+        "mcp vs api in hindi",
+        "mcp in hindi",
+        "model context protocol",
+        "mcp server",
+        "api in hindi",
+        "ai agents hindi",
+        "system design hindi"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#hindi"
+      ]
+    },
+    "te": {
+      "title": "MCP vachindi, mari API avasaram leda? | MCP vs API in Telugu",
+      "description": "Plain API లో ప్రతి call ని app run అవ్వకముందే మీరే code లో రాస్తారు. MCP లో AI app run అవుతూనే server ని tools అడుగుతుంది, model ఒకటి ఎంచుకుంటుంది, server అదే API ని call చేస్తుంది. కొత్త call వస్తే రెండింటిలో ఏం మారుతుందో, ఎప్పుడు ఏది వాడాలో కూడా చూడండి.\n\nరోజుకో concept, animated diagrams తో.",
+      "tags": [
+        "mcp vs api",
+        "mcp vs api in telugu",
+        "mcp in telugu",
+        "model context protocol",
+        "mcp server",
+        "api in telugu",
+        "ai agents telugu",
+        "system design telugu"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#telugu"
+      ]
+    }
+  }
+}

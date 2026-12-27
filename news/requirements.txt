@@ -1,0 +1,8 @@
+# The Python packages of the film kit and of the finishing tools: "npm run news -- setup" puts them into news/work/venv.
+# (The presenter, the cloud and the reading of pictures need more; their own folders say so.)
+numpy>=1.26,<3
+scipy>=1.11
+# older ones have critical faults in reading pictures of others; 13 needs Python 3.11
+pillow>=13.0.0
+# without its windows: it needs no screen. Pictures and videos of others, maps, blur, light
+opencv-python-headless>=4.8.1.78

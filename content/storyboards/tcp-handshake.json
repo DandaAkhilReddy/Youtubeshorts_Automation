@@ -1,0 +1,308 @@
+{
+  "schemaVersion": 1,
+  "topicId": "tcp-handshake",
+  "title": "TCP Three-Way Handshake",
+  "kicker": "Networking",
+  "hook": "Packets get lost. Now what?",
+  "scenes": [
+    {
+      "id": "mess",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "client"
+          ],
+          [
+            "net"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "label": "Client"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "net"
+          },
+          {
+            "from": "net",
+            "to": "server"
+          }
+        ],
+        "steps": [
+          {
+            "at": "lose",
+            "do": "send",
+            "path": [
+              "client",
+              "net"
+            ],
+            "label": "packet 1",
+            "outcome": "fail"
+          },
+          {
+            "at": "late",
+            "do": "send",
+            "path": [
+              "client",
+              "net",
+              "server"
+            ],
+            "label": "packets 2, 3",
+            "count": 2
+          },
+          {
+            "at": "land",
+            "do": "store",
+            "id": "server",
+            "text": "packet 3"
+          },
+          {
+            "at": "land",
+            "do": "store",
+            "id": "server",
+            "text": "packet 2"
+          },
+          {
+            "at": "dup",
+            "do": "send",
+            "path": [
+              "net",
+              "server"
+            ],
+            "label": "packet 2",
+            "color": "amber"
+          },
+          {
+            "at": "twice",
+            "do": "store",
+            "id": "server",
+            "text": "packet 2"
+          },
+          {
+            "at": "tcp",
+            "do": "badge",
+            "id": "client",
+            "text": "TCP",
+            "color": "green"
+          },
+          {
+            "at": "tcp",
+            "do": "badge",
+            "id": "server",
+            "text": "TCP",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "The internet can {lose}lose a packet, {late}deliver two out of order, {land}or {dup}deliver one {twice}twice. {tcp}TCP turns that into a reliable, ordered stream of bytes."
+      }
+    },
+    {
+      "id": "shake",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "client",
+            "kind": "client",
+            "label": "Client"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Server"
+          }
+        ],
+        "messages": [
+          {
+            "at": "syn",
+            "from": "client",
+            "to": "server",
+            "label": "SYN 100"
+          },
+          {
+            "at": "synack",
+            "from": "server",
+            "to": "client",
+            "label": "SYN 300 + ACK 101",
+            "kind": "reply"
+          },
+          {
+            "at": "copen",
+            "from": "client",
+            "to": "client",
+            "label": "my SYN arrived"
+          },
+          {
+            "at": "ack",
+            "from": "client",
+            "to": "server",
+            "label": "ACK 301"
+          },
+          {
+            "at": "sopen",
+            "from": "server",
+            "to": "server",
+            "label": "my SYN arrived"
+          }
+        ]
+      },
+      "narration": {
+        "en": "TCP numbers every byte, and the client's {syn}SYN uses up its starting sequence number, say one hundred. The {synack}server replies SYN-ACK: SYN three hundred, ACK one hundred one. {copen}Now the client knows its SYN arrived. It {ack}ACKs three hundred one, the next number it expects, and {sopen}the server knows too."
+      }
+    },
+    {
+      "id": "loss",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "client",
+            "kind": "client",
+            "label": "Client"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Server"
+          }
+        ],
+        "messages": [
+          {
+            "at": "req",
+            "from": "client",
+            "to": "server",
+            "label": "bytes 101-200",
+            "kind": "fail"
+          },
+          {
+            "at": "timer",
+            "from": "client",
+            "to": "client",
+            "label": "timer runs out"
+          },
+          {
+            "at": "again",
+            "from": "client",
+            "to": "server",
+            "label": "bytes 101-200"
+          },
+          {
+            "at": "got",
+            "from": "server",
+            "to": "client",
+            "label": "ACK 201",
+            "kind": "reply"
+          },
+          {
+            "at": "res",
+            "from": "server",
+            "to": "client",
+            "label": "response",
+            "kind": "reply"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Say your {req}request, bytes one hundred one to two hundred, is lost. {timer}The client's timer runs out without an ACK, so it {again}resends them. The server {got}ACKs two hundred one, and {res}sends its response."
+      }
+    },
+    {
+      "id": "cost",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "client",
+            "kind": "client",
+            "label": "Client"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Server"
+          }
+        ],
+        "messages": [
+          {
+            "at": "syn",
+            "from": "client",
+            "to": "server",
+            "label": "SYN"
+          },
+          {
+            "at": "rt",
+            "from": "server",
+            "to": "client",
+            "label": "SYN-ACK",
+            "kind": "reply"
+          },
+          {
+            "at": "req",
+            "from": "client",
+            "to": "server",
+            "label": "ACK"
+          },
+          {
+            "at": "req",
+            "from": "client",
+            "to": "server",
+            "label": "request"
+          },
+          {
+            "at": "again",
+            "from": "client",
+            "to": "server",
+            "label": "new SYN"
+          }
+        ]
+      },
+      "narration": {
+        "en": "So the three-way {syn}handshake normally costs one {rt}round trip {req}before your request can go. Open a {again}new connection per request, and you pay that every time."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Packets get lost, reordered, duplicated | TCP Three-Way Handshake",
+      "description": "The internet can lose, reorder or duplicate packets, and TCP turns that into a reliable, ordered stream of bytes. It numbers every byte, and in the handshake the client's SYN uses up its starting sequence number, the server replies SYN-ACK with its own SYN and an ACK, and the client ACKs the next number it expects; if your request is then lost, the client's timer runs out without an ACK, so it resends the request. The three-way handshake normally costs one round trip before your request can go, so a new connection per request pays that every time.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "tcp",
+        "tcp handshake",
+        "three-way handshake",
+        "tcp three way handshake",
+        "syn ack",
+        "tcp sequence numbers",
+        "tcp retransmission",
+        "round trip time",
+        "networking",
+        "system design"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#tcp",
+        "#backend"
+      ]
+    }
+  }
+}

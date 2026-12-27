@@ -1,0 +1,118 @@
+{
+ "film": "ex-hardware",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "dc",
+   "narration": {
+    "en": "A {building}building full of {computers}computers. A {cpu}CPU, which {unlocks}unlocks it at once. {gpus}GPUs do {billions}billions of sums. {radio}And a radio chip {sends}sends {end}it."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "hardware",
+     "plate": "dc_aisle_blue",
+     "about": "a building full of computers",
+     "keep": "none",
+     "do": [
+      {
+       "at": "computers",
+       "act": "work"
+      },
+      {
+       "at": "building",
+       "act": "run",
+       "path": "racks"
+      }
+     ]
+    },
+    {
+     "at": "cpu",
+     "use": "hardware",
+     "plate": "chip_macro",
+     "crop": "chip",
+     "about": "the processor unlocks the question",
+     "print": {
+      "lid": "x7#qK?9"
+     },
+     "do": [
+      {
+       "at": "unlocks",
+       "act": "work"
+      },
+      {
+       "at": "unlocks",
+       "act": "turn",
+       "to": "order 42"
+      }
+     ]
+    },
+    {
+     "at": "gpus",
+     "use": "hardware",
+     "plate": "gpu_tray",
+     "about": "graphics chips multiply numbers",
+     "keep": "none",
+     "do": [
+      {
+       "at": "gpus",
+       "act": "core",
+       "n": 1
+      },
+      {
+       "at": "gpus",
+       "act": "core",
+       "n": 2,
+       "after": 4
+      },
+      {
+       "at": "billions",
+       "act": "work",
+       "color": "violet"
+      }
+     ]
+    },
+    {
+     "at": "radio",
+     "use": "hardware",
+     "plate": "phone_board",
+     "about": "the radio chip inside the phone",
+     "keep": "none",
+     "do": [
+      {
+       "at": "radio",
+       "act": "core",
+       "n": 1
+      },
+      {
+       "at": "sends",
+       "act": "work",
+       "color": "amber"
+      }
+     ]
+    },
+    {
+     "at": "end",
+     "closer": true,
+     "crop": {
+      "focus": [
+       985,
+       1058
+      ],
+      "zoom": 1.1
+     },
+     "about": "closer",
+     "keep": "none"
+    }
+   ]
+  }
+ ]
+}

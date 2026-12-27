@@ -1,0 +1,611 @@
+{
+  "schemaVersion": 1,
+  "topicId": "tls-handshake",
+  "title": "TLS Handshake",
+  "kicker": "Security",
+  "hook": "Cafe Wi-Fi. Password in the clear.",
+  "scenes": [
+    {
+      "id": "plain",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "browser"
+          ],
+          [
+            "wifi"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "browser",
+            "kind": "client",
+            "label": "Browser"
+          },
+          {
+            "id": "wifi",
+            "kind": "gateway",
+            "label": "Cafe Wi-Fi",
+            "color": "slate"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Web Server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "browser",
+            "to": "wifi",
+            "both": true
+          },
+          {
+            "from": "wifi",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "cafe",
+            "do": "pulse",
+            "ids": [
+              "wifi"
+            ]
+          },
+          {
+            "at": "login",
+            "do": "send",
+            "path": [
+              "browser",
+              "wifi",
+              "server"
+            ],
+            "label": "password",
+            "color": "amber"
+          },
+          {
+            "at": "read",
+            "do": "set",
+            "id": "wifi",
+            "sub": "can read it",
+            "color": "amber"
+          },
+          {
+            "at": "edit",
+            "do": "send",
+            "path": [
+              "server",
+              "wifi"
+            ],
+            "label": "page",
+            "color": "cyan"
+          },
+          {
+            "at": "page",
+            "do": "set",
+            "id": "wifi",
+            "sub": "can edit it",
+            "color": "red"
+          },
+          {
+            "at": "back",
+            "do": "send",
+            "path": [
+              "wifi",
+              "browser"
+            ],
+            "label": "edited page",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "On {cafe}cafe Wi-Fi, plain HTTP {login}sends your password in the clear: {read}anyone on the path can read it, and {edit}change the {page}page you {back}get back."
+      }
+    },
+    {
+      "id": "keys",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "browser"
+          ],
+          [
+            "wifi"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "browser",
+            "kind": "client",
+            "label": "Browser"
+          },
+          {
+            "id": "wifi",
+            "kind": "gateway",
+            "label": "Cafe Wi-Fi",
+            "color": "slate"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Web Server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "browser",
+            "to": "wifi",
+            "both": true
+          },
+          {
+            "from": "wifi",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "tls",
+            "do": "pulse",
+            "ids": [
+              "browser",
+              "server"
+            ]
+          },
+          {
+            "at": "hello",
+            "do": "send",
+            "path": [
+              "browser",
+              "wifi",
+              "server"
+            ],
+            "label": "key share",
+            "color": "blue"
+          },
+          {
+            "at": "reply",
+            "do": "send",
+            "path": [
+              "server",
+              "wifi",
+              "browser"
+            ],
+            "label": "key share",
+            "color": "cyan"
+          },
+          {
+            "at": "priv",
+            "do": "pulse",
+            "ids": [
+              "browser",
+              "server"
+            ]
+          },
+          {
+            "at": "same",
+            "do": "badge",
+            "id": "browser",
+            "text": "secret",
+            "color": "violet"
+          },
+          {
+            "at": "same",
+            "do": "badge",
+            "id": "server",
+            "text": "secret",
+            "color": "violet"
+          },
+          {
+            "at": "same",
+            "do": "highlight",
+            "ids": [
+              "browser",
+              "server"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "never",
+            "do": "set",
+            "id": "wifi",
+            "sub": "no secret"
+          }
+        ]
+      },
+      "narration": {
+        "en": "With {tls}TLS one point three, your browser {hello}sends a key share, the server {reply}sends its own, and each mixes the other's with a {priv}private value. {same}Both get the same secret, and it's {never}never sent."
+      }
+    },
+    {
+      "id": "cert",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "browser"
+          ],
+          [
+            "wifi"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "browser",
+            "kind": "client",
+            "label": "Browser"
+          },
+          {
+            "id": "wifi",
+            "kind": "gateway",
+            "label": "Cafe Wi-Fi",
+            "color": "slate"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Web Server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "browser",
+            "to": "wifi",
+            "both": true
+          },
+          {
+            "from": "wifi",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "browser",
+              "server"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "wifi",
+            "sub": "no secret"
+          },
+          {
+            "at": "enc",
+            "do": "highlight",
+            "ids": [
+              "browser>wifi",
+              "wifi>server"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "cert",
+            "do": "send",
+            "path": [
+              "server",
+              "wifi",
+              "browser"
+            ],
+            "label": "certificate",
+            "color": "violet"
+          },
+          {
+            "at": "sig",
+            "do": "send",
+            "path": [
+              "server",
+              "wifi",
+              "browser"
+            ],
+            "label": "signature",
+            "color": "violet"
+          },
+          {
+            "at": "key",
+            "do": "set",
+            "id": "server",
+            "sub": "private key"
+          },
+          {
+            "at": "chain",
+            "do": "set",
+            "id": "browser",
+            "sub": "chain ok"
+          },
+          {
+            "at": "name",
+            "do": "set",
+            "id": "browser",
+            "sub": "name, dates ok"
+          },
+          {
+            "at": "sigok",
+            "do": "set",
+            "id": "browser",
+            "sub": "signature ok",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Already {enc}encrypted, the server sends its {cert}certificate and {sig}signs the handshake with its {key}private key. Your browser checks the {chain}chain up to a trusted root, the {name}name and dates, and the {sigok}signature."
+      }
+    },
+    {
+      "id": "fake",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "browser"
+          ],
+          [
+            "wifi"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "browser",
+            "kind": "client",
+            "label": "Browser"
+          },
+          {
+            "id": "wifi",
+            "kind": "gateway",
+            "label": "Cafe Wi-Fi",
+            "color": "slate"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Web Server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "browser",
+            "to": "wifi",
+            "both": true
+          },
+          {
+            "from": "wifi",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "server",
+            "sub": "private key"
+          },
+          {
+            "at": "fake",
+            "do": "set",
+            "id": "wifi",
+            "sub": "impostor",
+            "color": "red"
+          },
+          {
+            "at": "fake",
+            "do": "dim",
+            "ids": [
+              "server",
+              "wifi>server"
+            ]
+          },
+          {
+            "at": "copy",
+            "do": "send",
+            "path": [
+              "wifi",
+              "browser"
+            ],
+            "label": "copied cert",
+            "color": "amber"
+          },
+          {
+            "at": "cant",
+            "do": "send",
+            "path": [
+              "wifi",
+              "browser"
+            ],
+            "label": "fake signature",
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
+            "at": "key",
+            "do": "pulse",
+            "ids": [
+              "server"
+            ]
+          },
+          {
+            "at": "stop",
+            "do": "badge",
+            "id": "browser",
+            "text": "refused",
+            "color": "red"
+          },
+          {
+            "at": "stop",
+            "do": "dim",
+            "ids": [
+              "browser>wifi"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "An impostor on the {fake}Wi-Fi can {copy}copy the public certificate, but {cant}can't sign without the server's {key}private key, so your browser {stop}refuses to connect."
+      }
+    },
+    {
+      "id": "done",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "browser"
+          ],
+          [
+            "wifi"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "browser",
+            "kind": "client",
+            "label": "Browser"
+          },
+          {
+            "id": "wifi",
+            "kind": "gateway",
+            "label": "Cafe Wi-Fi",
+            "color": "slate"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Web Server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "browser",
+            "to": "wifi",
+            "both": true
+          },
+          {
+            "from": "wifi",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "browser",
+              "server"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "wifi",
+            "sub": "no secret"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "server",
+            "sub": "private key"
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "browser>wifi",
+              "wifi>server"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "req",
+            "do": "send",
+            "path": [
+              "browser",
+              "wifi",
+              "server"
+            ],
+            "label": "request",
+            "color": "violet",
+            "outcome": "ok"
+          },
+          {
+            "at": "edit",
+            "do": "send",
+            "path": [
+              "wifi",
+              "browser"
+            ],
+            "label": "changed bytes",
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
+            "at": "rtt",
+            "do": "send",
+            "path": [
+              "browser",
+              "wifi",
+              "server",
+              "wifi",
+              "browser"
+            ],
+            "label": "1 round trip",
+            "color": "blue"
+          }
+        ]
+      },
+      "narration": {
+        "en": "With the real server, your {req}request goes out encrypted, and {edit}changes are detected. The handshake usually adds {rtt}one round trip on top of TCP's."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Plain HTTP sends your password in the clear | TLS Handshake",
+      "description": "On cafe Wi-Fi, plain HTTP sends your password in the clear: anyone on the path can read it and change the page you get back. With TLS 1.3, your browser and the server each send a key share and mix the other's with a private value, so both get the same secret without ever sending it; already encrypted, the server then sends its certificate and signs the handshake with its private key, and your browser checks the chain up to a trusted root, the name and dates, and the signature. An impostor on the Wi-Fi can copy the public certificate but can't sign without the server's private key, so your browser refuses to connect, while with the real server your request goes out encrypted, changes are detected, and the handshake usually adds one round trip on top of TCP's.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "tls handshake",
+        "tls 1.3",
+        "https",
+        "tls",
+        "key share",
+        "tls certificate",
+        "certificate verification",
+        "man in the middle",
+        "network security",
+        "system design"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#tls",
+        "#backend"
+      ]
+    }
+  }
+}

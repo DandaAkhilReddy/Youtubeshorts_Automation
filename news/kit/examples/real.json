@@ -1,0 +1,71 @@
+{
+ "film": "ex-real", "title": "Real videos, photographs and pages: every case", "gold": "",
+ "captions": {"en": {}, "te": {}},
+ "scenes": [
+  {"id": "wide", "narration": {
+    "en": "This is a real {rover}robot of NASA. Its {eyes}eyes are up here. {walk}This person only {hose}holds the cable. The robot {finds}finds its way alone.",
+    "te": "ఇది NASA వాళ్ళ నిజమైన {rover}robot. దీని {eyes}కళ్ళు ఇక్కడ పైన ఉన్నాయి. {walk}ఈ మనిషి cable మాత్రమే {hose}పట్టుకున్నారు. Robot తన దారి {finds}తానే వెతుక్కుంటుంది."},
+   "shots": [
+    {"at": "@start", "use": "clip", "plate": "robots.rover", "about": "the test rover drives", "title": {"en": "It drives by itself", "te": "ఇది తానే నడుస్తుంది"}, "when": "April 2022", "speed": 0.6,
+     "do": [{"at": "eyes", "act": "ring", "box": [540, 150, 150, 190]}]},
+    {"at": "walk", "closer": true, "crop": {"box": [1300, 230, 560, 640]}, "about": "a person walks behind it", "do": [{"at": "walk", "act": "off"}, {"at": "hose", "act": "arrow", "box": [1690, 300, 160, 480], "from": "left"}]},
+    {"at": "finds", "closer": true, "crop": "screen", "about": "the robot, bright", "do": [{"at": "finds", "act": "off"}, {"at": "finds", "act": "light", "after": 4, "box": [280, 130, 1010, 750]}, {"at": "finds", "act": "freeze", "after": 12}]}
+   ]},
+  {"id": "tall", "narration": {
+    "en": "And here a machine {dome}builds a rocket. {tool}Look at this tool, {slow}slowly.",
+    "te": "ఇక్కడ ఒక machine {dome}rocket తయారు చేస్తుంది. {tool}ఈ tool చూడండి, {slow}నెమ్మదిగా."},
+   "shots": [
+    {"at": "@start", "use": "clip", "plate": "robots.dome", "about": "an upright video fills the picture", "speed": 0.8, "stay": true, "when": "2025", "label": {"en": "Real video", "te": "నిజమైన video"},
+     "do": [{"at": "dome", "act": "name", "text": {"en": "Rocket part", "te": "Rocket ముక్క"}, "to": [820, 1560], "side": "bottom"}]},
+    {"at": "tool", "use": "clip", "plate": "robots.weld", "about": "the tool, slowly", "when": "2025",
+     "do": [{"at": "tool", "act": "ring", "after": 6, "follow": [[0, 770, 540, 400, 400], [1.5, 770, 540, 400, 400], [2.9, 790, 540, 400, 400]]}, {"at": "slow", "act": "slow", "speed": 0.4}]}
+   ]},
+  {"id": "above", "narration": {
+    "en": "Would you {ride}ride with a robot like that?",
+    "te": "ఇలాంటి robot తో మీరు {ride}ప్రయాణిస్తారా?"},
+   "shots": [{"at": "@start", "use": "clip", "plate": "robots.rover", "from": 1.2, "speed": 0.8, "stay": true, "about": "the video above, the presenter below", "do": [{"at": "ride", "act": "ring", "box": [280, 130, 1010, 750]}]}],
+   "moments": [{"id": "S1", "from": "@start", "to": "@end", "style": "split", "room": "desk"}]},
+  {"id": "photo", "narration": {
+    "en": "This was {delhi}Delhi, in February. {hand}A robot hand on every {wall}wall, and {globe}a hall full of new machines.",
+    "te": "ఇది ఫిబ్రవరిలో {delhi}Delhi. ప్రతి {wall}గోడ మీద {hand}ఒక robot చెయ్యి, {globe}hall నిండా కొత్త machines."},
+   "shots": [
+    {"at": "@start", "use": "picture", "plate": "robots.summit", "about": "the summit in Delhi", "title": "Bharat Mandapam, New Delhi", "when": "16 Feb 2026"},
+    {"at": "hand", "closer": true, "crop": {"box": [40, 880, 940, 680]}, "about": "the hand on the wall", "do": [{"at": "hand", "act": "name", "after": 6, "text": "Robot hand", "to": [600, 1290], "side": "top"}]},
+    {"at": "globe", "use": "picture", "plate": "robots.globe", "fill": true, "move": "truck", "about": "a hall from edge to edge", "when": "17 Feb 2026"}
+   ]},
+  {"id": "change", "narration": {
+    "en": "This is {then}Delhi in 1989, from space. And {now}this is 2018. {city}The dark part is the city.",
+    "te": "ఇది space నుంచి 1989 లో {then}Delhi. {now}ఇది 2018. {city}ఈ ముదురు రంగు అంతా city."},
+   "shots": [
+    {"at": "@start", "use": "picture", "plate": "robots.delhi", "about": "before and after with a line", "names": ["1989", "2018"], "title": {"en": "Delhi from space", "te": "Space నుంచి Delhi"}},
+    {"at": "now", "closer": true, "crop": {"box": [100, 500, 2000, 1700]}, "about": "2018 comes over it", "do": [{"at": "now", "act": "wipe"}]},
+    {"at": "city", "closer": true, "crop": {"box": [400, 900, 1150, 900]}, "about": "the city, closer", "do": [{"at": "city", "act": "wipe", "after": 6, "to": 0.5}]}
+   ]},
+  {"id": "both", "narration": {
+    "en": "Side by {side}side you {see}see it at once.",
+    "te": "రెండూ {side}పక్కపక్కన {see}చూడండి."},
+   "shots": [{"at": "@start", "use": "picture", "plate": "robots.delhi", "show": "both", "names": ["1989", "2018"], "about": "both together", "do": [{"at": "see", "act": "next"}]}]},
+  {"id": "page", "narration": {
+    "en": "The government {wrote}wrote it down. {six}6 lakh attendees in person. And {gpus}20,000 GPUs {more}more are coming.",
+    "te": "ప్రభుత్వమే {wrote}రాసింది. {six}6 lakh మంది నేరుగా వచ్చారు. ఇంకా {gpus}20,000 GPUs {more}వస్తున్నాయి."},
+   "shots": [
+    {"at": "@start", "use": "post", "plate": "robots.headline", "about": "the page of the government", "when": "2 Mar 2026", "do": [{"at": "@start", "act": "land"}, {"at": "wrote", "act": "mark", "words": "India AI Impact Summit 2026:"}]},
+    {"at": "six", "closer": true, "crop": "line", "about": "6 lakh people", "do": [{"at": "six", "act": "mark", "words": "6 lakh attendees in person"}]},
+    {"at": "gpus", "closer": true, "crop": {"part": "point"}, "about": "20,000 more", "do": [{"at": "gpus", "act": "mark", "words": "20,000 GPUs"}, {"at": "more", "act": "ring", "words": "20,000 GPUs"}]}
+   ]},
+  {"id": "pile", "narration": {
+    "en": "A new {one}computer in January, {two}a show in February, {three}and in March the report. {count}Six lakh people came.",
+    "te": "జనవరిలో కొత్త {one}computer, {two}ఫిబ్రవరిలో ఒక show, {three}మార్చిలో report. {count}ఆరు లక్షల మంది వచ్చారు."},
+   "shots": [
+    {"at": "@start", "use": "post", "plate": "robots.pages", "about": "three pages, one on the other", "do": [{"at": "@start", "act": "land"}, {"at": "two", "act": "next"}]},
+    {"at": "three", "closer": true, "crop": {"box": [200, 420, 1600, 420]}, "about": "the third page", "do": [{"at": "three", "act": "next"}]},
+    {"at": "count", "use": "post", "plate": "robots.headline", "crop": "screen", "about": "the number of people", "when": "2 Mar 2026", "count": {"to": 600000, "lakh": true, "what": {"en": "people came", "te": "మంది వచ్చారు"}, "when": "16-21 Feb 2026"}, "do": [{"at": "count", "act": "count", "until": "@end"}]}
+   ]},
+  {"id": "layer", "narration": {
+    "en": "So the {next}next robot may {soon}live in your {street}street.",
+    "te": "అంటే {next}తర్వాతి robot మీ {soon}వీధిలోనే {street}ఉండొచ్చు."},
+   "shots": [{"at": "@start", "use": "picture", "plate": "robots.globe", "about": "a photograph above the presenter", "when": "17 Feb 2026", "do": []},
+    {"at": "soon", "closer": true, "crop": {"box": [900, 200, 900, 840]}, "about": "the globe, bright", "do": [{"at": "soon", "act": "light", "after": 4, "box": [980, 220, 700, 700]}, {"at": "street", "act": "ring", "box": [1080, 330, 500, 460]}]}],
+   "moments": [{"id": "M1", "from": "@start", "to": "@end"}]}
+ ]
+}

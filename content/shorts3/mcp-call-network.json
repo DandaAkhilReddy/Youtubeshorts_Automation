@@ -1,0 +1,3304 @@
+{
+  "schemaVersion": 2,
+  "format": "short3",
+  "topicId": "mcp-call-network",
+  "title": "Where the Seconds Go",
+  "kicker": "MCP",
+  "hook": "Who stole 2 seconds?",
+  "parts": [
+    {
+      "id": "hunt",
+      "title": "Hunt the time thief"
+    },
+    {
+      "id": "shop",
+      "title": "To your shop"
+    },
+    {
+      "id": "fail",
+      "title": "When it goes wrong"
+    }
+  ],
+  "terms": [
+    "data center",
+    "millisecond",
+    "model",
+    "MCP server",
+    "HTTP POST",
+    "HTTPS",
+    "timeout",
+    "load balancer"
+  ],
+  "style": 2,
+  "hookWritten": "whole",
+  "hookKey": "2 seconds",
+  "youtube": {
+    "en": {
+      "title": "Who stole your 2 seconds? | Where the seconds go",
+      "description": "Priya asks where order forty two is. You ask your AI. Two seconds later: shipped. So who stole most of those two seconds? Hunt the time thief: the radio, the cables, your database, or the AI model. Then: what happens when an answer never comes back, how one refund can turn into two, and how one server becomes many on sale day.\n\nOne concept per video, explained with an animated diagram. Next: inside the hardware.",
+      "tags": [
+        "MCP",
+        "Model Context Protocol",
+        "MCP server",
+        "MCP latency",
+        "network latency",
+        "latency explained",
+        "HTTP POST",
+        "HTTPS",
+        "timeouts and retries",
+        "idempotency",
+        "load balancer",
+        "AI agents",
+        "system design",
+        "Akhilreddydanda"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#systemdesign"
+      ]
+    },
+    "te": {
+      "title": "Mee 2 seconds kottesina donga evaru? | Where the Seconds Go in Telugu",
+      "description": "Priya అడిగింది: నా order 42 ఎక్కడ? మీరు AI ని అడిగారు. ఒకటి... రెండు... answer వచ్చేసింది: ship అయింది! కానీ ఆ రెండు seconds లో చాలా time ఎవరో కొట్టేశారు. దొంగ ఎవరు: radio ఆ, cables ఆ, database ఆ, AI model ఆ? మీ suspect ని lock చేసి, ఈ కథలో దొంగని పట్టుకోండి. ఆ తర్వాత: answer అసలు రాకపోతే ఏమవుతుంది, ఒక్క refund రెండుసార్లు ఎలా వెళ్తుంది, sale day నాడు queue ని ఎలా ఓడించాలి.\n\nఒక్కో video లో ఒక concept, animated diagram తో. తర్వాతి video: hardware లోపలి కథ.",
+      "tags": [
+        "MCP",
+        "MCP in Telugu",
+        "MCP Telugu",
+        "Model Context Protocol",
+        "MCP server",
+        "MCP latency",
+        "network latency",
+        "latency Telugu",
+        "load balancer",
+        "idempotency",
+        "AI agents",
+        "system design Telugu",
+        "Akhilreddydanda"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#systemdesign",
+        "#telugu"
+      ]
+    }
+  },
+  "scenes": [
+    {
+      "id": "hook",
+      "role": "hook",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "priya",
+            "watch"
+          ],
+          [
+            "phone",
+            "thief"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "priya",
+            "kind": "user",
+            "label": "Priya",
+            "sub": "customer",
+            "color": "pink"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "2.00 s"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "your phone"
+          },
+          {
+            "id": "thief",
+            "kind": "user",
+            "label": "Thief?",
+            "color": "red"
+          }
+        ],
+        "edges": [
+          {
+            "from": "priya",
+            "to": "phone",
+            "dashed": true
+          },
+          {
+            "from": "watch",
+            "to": "thief",
+            "dashed": true,
+            "hidden": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "to": 2,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 2,
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "priya",
+            "text": "order 42?",
+            "color": "amber"
+          },
+          {
+            "at": "catch",
+            "do": "pulse",
+            "ids": [
+              "thief"
+            ]
+          },
+          {
+            "at": "stole",
+            "do": "show",
+            "ids": [
+              "watch>thief"
+            ]
+          },
+          {
+            "at": "stole",
+            "do": "send",
+            "path": [
+              "watch",
+              "thief"
+            ],
+            "color": "red",
+            "label": "2 s",
+            "wait": false
+          },
+          {
+            "at": "stole",
+            "do": "set",
+            "id": "watch",
+            "sub": "0.00 s"
+          },
+          {
+            "at": "stole",
+            "do": "badge",
+            "id": "thief",
+            "text": "2 s",
+            "color": "red"
+          },
+          {
+            "at": "two",
+            "do": "pulse",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "day",
+            "do": "note",
+            "text": "DAY 1: zero to hero",
+            "color": "cyan"
+          },
+          {
+            "at": "hero",
+            "do": "pulse",
+            "ids": [
+              "priya"
+            ]
+          },
+          {
+            "at": "want",
+            "do": "pulse",
+            "ids": [
+              "thief"
+            ]
+          },
+          {
+            "at": "here",
+            "do": "dim",
+            "ids": [
+              "watch",
+              "thief",
+              "watch>thief"
+            ]
+          },
+          {
+            "at": "here",
+            "do": "highlight",
+            "ids": [
+              "priya",
+              "phone"
+            ],
+            "color": "cyan"
+          }
+        ],
+        "build": false
+      },
+      "narration": {
+        "en": "[curious] Can you {catch}catch who {stole}stole Priya's {two}two seconds? {day}Day one of learning AI, from zero to {hero}hero. {want}Want to know how? {here}Here's how.",
+        "te": "[curious] {catch}పట్టుకోగలరా, {stole}Priya దగ్గర రెండు {two}seconds కొట్టేసిన దొంగని? {day}Day one, AI ని zero to {hero}hero నేర్చుకుందాం. {want}ఎలాగో తెలుసుకోవాలా? {here}ఇదిగో ఇలా."
+      }
+    },
+    {
+      "id": "crime",
+      "role": "teach",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "priya",
+            "you"
+          ],
+          [
+            "watch",
+            "phone"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "priya",
+            "kind": "user",
+            "label": "Priya",
+            "sub": "customer",
+            "color": "pink"
+          },
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You",
+            "sub": "shop owner"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "your phone"
+          }
+        ],
+        "edges": [
+          {
+            "from": "priya",
+            "to": "you",
+            "both": true
+          },
+          {
+            "from": "you",
+            "to": "phone",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "pic",
+            "do": "show",
+            "ids": [
+              "you",
+              "phone"
+            ]
+          },
+          {
+            "at": "priya",
+            "do": "highlight",
+            "ids": [
+              "priya"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "order",
+            "do": "note",
+            "text": "Where is order 42?",
+            "near": "priya",
+            "color": "amber",
+            "bubble": "speech"
+          },
+          {
+            "at": "order",
+            "do": "show",
+            "ids": [
+              "priya>you"
+            ]
+          },
+          {
+            "at": "ask",
+            "do": "send",
+            "path": [
+              "you",
+              "phone"
+            ],
+            "cargo": "question",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "count",
+            "do": "count",
+            "id": "watch",
+            "to": 0,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 0
+          },
+          {
+            "at": "one",
+            "do": "count",
+            "id": "watch",
+            "to": 1,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 0,
+            "color": "amber"
+          },
+          {
+            "at": "two",
+            "do": "count",
+            "id": "watch",
+            "to": 2,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 1,
+            "color": "amber"
+          },
+          {
+            "at": "shipped",
+            "do": "send",
+            "path": [
+              "phone",
+              "you"
+            ],
+            "cargo": "envelope",
+            "color": "green",
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "shipped",
+            "do": "note",
+            "text": "AI: shipped!",
+            "color": "green"
+          },
+          {
+            "at": "someone",
+            "do": "clear"
+          },
+          {
+            "at": "someone",
+            "do": "stamp",
+            "id": "watch",
+            "stamp": "fail",
+            "shake": true
+          },
+          {
+            "at": "someone",
+            "do": "badge",
+            "id": "watch",
+            "text": "stolen?",
+            "color": "red"
+          },
+          {
+            "at": "someone",
+            "do": "zoom",
+            "ids": [
+              "watch"
+            ],
+            "scale": 1.5
+          }
+        ]
+      },
+      "narration": {
+        "en": "{pic}Picture this. Your customer {priya}Priya asks where {order}order forty two is, and you {ask}ask your AI. {count}Count with me: {one}one... {two}two... {shipped}shipped! [serious] {someone}Someone stole most of that time.",
+        "te": "{pic}ఊహించుకోండి. Customer {priya}Priya అడిగింది: నా {order}order forty two ఎక్కడ? మీరు {ask}AI ని అడిగారు. {count}లెక్కపెట్టండి: {one}ఒకటి... {two}రెండు... {shipped}ship అయింది! [serious] {someone}చాలా time ఎవరో కొట్టేశారు!"
+      },
+      "part": "hunt"
+    },
+    {
+      "id": "lineup",
+      "role": "teach",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "radio",
+            "cables"
+          ],
+          [
+            "watch"
+          ],
+          [
+            "dbs",
+            "ai"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "radio",
+            "kind": "tower",
+            "label": "1 Radio"
+          },
+          {
+            "id": "cables",
+            "kind": "box",
+            "label": "2 Cables",
+            "color": "amber",
+            "art": "usbc"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Stolen",
+            "sub": "2.00 s"
+          },
+          {
+            "id": "dbs",
+            "kind": "database",
+            "label": "3 Database"
+          },
+          {
+            "id": "ai",
+            "kind": "gpu",
+            "label": "4 AI Model"
+          }
+        ],
+        "edges": [],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "to": 2,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 2,
+            "color": "red"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "watch",
+            "text": "WHO?",
+            "color": "red"
+          },
+          {
+            "at": "radio",
+            "do": "drop",
+            "ids": [
+              "radio"
+            ]
+          },
+          {
+            "at": "cables",
+            "do": "drop",
+            "ids": [
+              "cables"
+            ]
+          },
+          {
+            "at": "db",
+            "do": "drop",
+            "ids": [
+              "dbs"
+            ]
+          },
+          {
+            "at": "ai",
+            "do": "drop",
+            "ids": [
+              "ai"
+            ]
+          },
+          {
+            "at": "pick",
+            "do": "note",
+            "text": "Pick one: 1, 2, 3 or 4",
+            "color": "amber",
+            "stay": true
+          },
+          {
+            "at": "pick",
+            "do": "highlight",
+            "ids": [
+              "radio",
+              "cables",
+              "dbs",
+              "ai"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "lock",
+            "do": "pulse",
+            "ids": [
+              "radio",
+              "cables",
+              "dbs",
+              "ai"
+            ]
+          },
+          {
+            "at": "keep",
+            "do": "pulse",
+            "ids": [
+              "radio",
+              "cables",
+              "dbs",
+              "ai"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] So who's the time thief? The {radio}radio waves, the {cables}cables, your {db}database, or the {ai}AI model? {pick}Pick one, and {lock}lock it in. [pause] {keep}Remember your suspect.",
+        "te": "[curious] Time దొంగ ఎవరు? {radio}Radio ఆ, {cables}cables ఆ, {db}database ఆ, {ai}AI model ఆ? {pick}ఒకటి pick చేసి {lock}lock చేయండి. [pause] {keep}మీ suspect ని మర్చిపోకండి."
+      },
+      "part": "hunt"
+    },
+    {
+      "id": "clue",
+      "role": "teach",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "watch"
+          ],
+          [
+            "tower"
+          ],
+          [
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "your phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower",
+            "sub": "or Wi-Fi"
+          },
+          {
+            "id": "dc",
+            "kind": "llm",
+            "label": "AI"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone",
+              "watch"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "to": 0,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 0
+          },
+          {
+            "at": "@start",
+            "do": "note",
+            "text": "Clue: where is the AI?",
+            "color": "amber"
+          },
+          {
+            "at": "clue",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "chat",
+            "do": "highlight",
+            "ids": [
+              "phone"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "isnt",
+            "do": "show",
+            "ids": [
+              "dc"
+            ],
+            "from": "phone"
+          },
+          {
+            "at": "isnt",
+            "do": "note",
+            "text": "Not in your phone",
+            "color": "red"
+          },
+          {
+            "at": "data",
+            "do": "set",
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "at": "building",
+            "do": "zoom",
+            "ids": [
+              "dc"
+            ],
+            "scale": 1.6
+          },
+          {
+            "at": "building",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "violet"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Here's a {clue}clue. The AI you're {chat}chatting with {isnt}isn't in your phone. It's in a {data}data center: a {building}building full of computers.",
+        "te": "{clue}Clue: మీరు {chat}chat చేసే AI, {isnt}phone లోనే లేదు! {data}Data center లో ఉంది: {building}computers నిండిన building."
+      },
+      "part": "hunt"
+    },
+    {
+      "id": "radio",
+      "role": "teach",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "stranger",
+            "watch"
+          ],
+          [
+            "phone",
+            "tower"
+          ],
+          [
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "your phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "stranger",
+            "kind": "user",
+            "label": "Stranger",
+            "color": "red",
+            "hidden": true
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower",
+            "sub": "or Wi-Fi"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "phone",
+            "to": "stranger",
+            "medium": "radio",
+            "hidden": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone",
+              "watch",
+              "dc"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "to": 0,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 0
+          },
+          {
+            "at": "start",
+            "do": "set",
+            "id": "watch",
+            "sub": "running..."
+          },
+          {
+            "at": "start",
+            "do": "note",
+            "text": "Start the clock"
+          },
+          {
+            "at": "flies",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "cargo": "question",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "cell",
+            "do": "highlight",
+            "ids": [
+              "tower"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "else",
+            "do": "drop",
+            "ids": [
+              "stranger"
+            ]
+          },
+          {
+            "at": "else",
+            "do": "show",
+            "ids": [
+              "phone>stranger"
+            ]
+          },
+          {
+            "at": "else",
+            "do": "send",
+            "path": [
+              "phone",
+              "stranger"
+            ],
+            "cargo": "question",
+            "color": "red",
+            "wait": false
+          },
+          {
+            "at": "rem",
+            "do": "highlight",
+            "ids": [
+              "stranger"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "races",
+            "do": "send",
+            "path": [
+              "tower",
+              "dc"
+            ],
+            "cargo": "question",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "glass",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "whole",
+            "do": "note",
+            "text": "1 sec? Blink?",
+            "big": true
+          },
+          {
+            "at": "blink",
+            "do": "pulse",
+            "ids": [
+              "watch"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{start}Start the clock. Your question {flies}flies by radio to Wi-Fi or a {cell}cell tower. [serious] {else}Someone else is listening. {rem}Remember him. Then it {races}races as light through {glass}glass fiber. {whole}One whole second, or less than a {blink}blink? [pause]",
+        "te": "{start}Clock start! Question, {flies}radio waves గా ఎగురుతుంది, Wi-Fi కో, {cell}cell tower కో. [serious] {else}ఇంకెవడో వింటున్నాడు! {rem}వాణ్ణి మర్చిపోకండి. {races}Light waves గా దూసుకెళ్తుంది, {glass}glass fiber లో. {whole}ఒక second ఆ, {blink}రెప్పపాటా? [pause]"
+      },
+      "part": "hunt"
+    },
+    {
+      "id": "cleared",
+      "role": "teach",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "radio",
+            "cables"
+          ],
+          [
+            "watch"
+          ],
+          [
+            "dbs",
+            "ai"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "radio",
+            "kind": "tower",
+            "label": "1 Radio"
+          },
+          {
+            "id": "cables",
+            "kind": "box",
+            "label": "2 Cables",
+            "color": "amber",
+            "art": "usbc"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Nearby trip",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "dbs",
+            "kind": "database",
+            "label": "3 Database"
+          },
+          {
+            "id": "ai",
+            "kind": "gpu",
+            "label": "4 AI Model"
+          }
+        ],
+        "edges": [],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "radio",
+              "cables",
+              "dbs",
+              "ai",
+              "watch"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "to": 0,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 0
+          },
+          {
+            "at": "@start",
+            "do": "dim",
+            "ids": [
+              "dbs",
+              "ai"
+            ]
+          },
+          {
+            "at": "near",
+            "do": "count",
+            "id": "watch",
+            "to": 0.02,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 0,
+            "color": "cyan"
+          },
+          {
+            "at": "near",
+            "do": "highlight",
+            "ids": [
+              "radio"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "near",
+            "do": "note",
+            "text": "Nearby trip (example)"
+          },
+          {
+            "at": "ms",
+            "do": "note",
+            "text": "ms = 1/1000 of a second"
+          },
+          {
+            "at": "blink",
+            "do": "note",
+            "text": "Faster than a blink!",
+            "color": "green"
+          },
+          {
+            "at": "across",
+            "do": "highlight",
+            "ids": [
+              "cables"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "across",
+            "do": "set",
+            "id": "watch",
+            "label": "World trip"
+          },
+          {
+            "at": "across",
+            "do": "count",
+            "id": "watch",
+            "to": 0.1,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 0.02,
+            "color": "cyan"
+          },
+          {
+            "at": "tenth",
+            "do": "pulse",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "ng",
+            "do": "badge",
+            "id": "radio",
+            "text": "NOT GUILTY",
+            "color": "green"
+          },
+          {
+            "at": "ng",
+            "do": "badge",
+            "id": "cables",
+            "text": "NOT GUILTY",
+            "color": "green"
+          },
+          {
+            "at": "ng",
+            "do": "highlight",
+            "ids": [
+              "radio",
+              "cables"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{near}Nearby? Just tens of {ms}milliseconds, thousandths of a second. [excited] {blink}Faster than a blink! {across}Across the world: about a {tenth}tenth of a second. Radio and cables? Both {ng}not guilty!",
+        "te": "{near}దగ్గరైతే? పదుల {ms}milliseconds, second లో వెయ్యో వంతులు. [excited] {blink}రెప్పపాటుకన్నా fast! {across}ఖండాలు దాటినా దాదాపు {tenth}పదో వంతు second. Radio, cables? {ng}నిర్దోషులే!"
+      },
+      "part": "hunt"
+    },
+    {
+      "id": "ask",
+      "role": "subscribe",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "radio",
+            "cables"
+          ],
+          [
+            "watch"
+          ],
+          [
+            "dbs",
+            "ai"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "radio",
+            "kind": "tower",
+            "label": "1 Radio"
+          },
+          {
+            "id": "cables",
+            "kind": "box",
+            "label": "2 Cables",
+            "color": "amber",
+            "art": "usbc"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "World trip",
+            "sub": "0.10 s"
+          },
+          {
+            "id": "dbs",
+            "kind": "database",
+            "label": "3 Database"
+          },
+          {
+            "id": "ai",
+            "kind": "gpu",
+            "label": "4 AI Model"
+          }
+        ],
+        "edges": [],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "radio",
+              "cables",
+              "dbs",
+              "ai",
+              "watch"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "to": 0.1,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 0.1,
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "radio",
+            "text": "NOT GUILTY",
+            "color": "green"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "cables",
+            "text": "NOT GUILTY",
+            "color": "green"
+          },
+          {
+            "at": "tap",
+            "do": "highlight",
+            "ids": [
+              "ai"
+            ],
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "If this is helping, {tap}tap subscribe.",
+        "te": "ఇది help అవుతుంటే, {tap}subscribe నొక్కండి."
+      },
+      "part": "hunt"
+    },
+    {
+      "id": "model",
+      "role": "teach",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "ai",
+            "watch"
+          ],
+          [
+            "chat"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "ai",
+            "kind": "gpu",
+            "label": "AI Model"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "chat",
+            "kind": "file",
+            "label": "Your Chat"
+          }
+        ],
+        "edges": [
+          {
+            "from": "chat",
+            "to": "ai"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "ai",
+              "watch"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "to": 0.1,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 0.1,
+            "color": "cyan"
+          },
+          {
+            "at": "next",
+            "do": "badge",
+            "id": "ai",
+            "text": "suspect 4",
+            "color": "amber"
+          },
+          {
+            "at": "next",
+            "do": "highlight",
+            "ids": [
+              "ai"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "writes",
+            "do": "pulse",
+            "ids": [
+              "ai"
+            ]
+          },
+          {
+            "at": "did",
+            "do": "note",
+            "text": "Did you pick it?",
+            "color": "amber"
+          },
+          {
+            "at": "reads",
+            "do": "send",
+            "path": [
+              "chat",
+              "ai"
+            ],
+            "cargo": "envelope",
+            "color": "cyan",
+            "count": 3,
+            "wait": false
+          },
+          {
+            "at": "find",
+            "do": "note",
+            "text": "find order 42",
+            "near": "ai",
+            "color": "violet",
+            "bubble": "speech"
+          },
+          {
+            "at": "hund",
+            "do": "count",
+            "id": "watch",
+            "to": 0.8,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 0.1,
+            "color": "violet"
+          },
+          {
+            "at": "hund",
+            "do": "note",
+            "text": "hundreds of ms (example)"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {next}Next suspect: the model, the AI that {writes}writes answers. {did}Did you pick it? It {reads}reads your chat, then writes: {find}find order, forty two. That takes {hund}hundreds of milliseconds. Guilty?",
+        "te": "[curious] {next}తర్వాతి suspect: model, answers {writes}రాసే AI. {did}మీ pick ఇదేనా? {reads}Chat చదివి రాస్తుంది: {find}find order, forty two. {hund}వందల milliseconds! దోషేనా?"
+      },
+      "part": "shop"
+    },
+    {
+      "id": "toshop",
+      "role": "teach",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "dc",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "shop"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "sub": "app + AI"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "shop",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "your shop"
+          }
+        ],
+        "edges": [
+          {
+            "from": "dc",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "shop",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "dc",
+              "watch"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "to": 0.8,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 0.8
+          },
+          {
+            "at": "that",
+            "do": "badge",
+            "id": "dc",
+            "text": "find order",
+            "color": "violet"
+          },
+          {
+            "at": "again",
+            "do": "send",
+            "path": [
+              "dc",
+              "net",
+              "shop"
+            ],
+            "cargo": "slip",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "server",
+            "do": "highlight",
+            "ids": [
+              "shop"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "finds",
+            "do": "pulse",
+            "ids": [
+              "shop"
+            ]
+          },
+          {
+            "at": "post",
+            "do": "set",
+            "id": "shop",
+            "sub": "HTTP POST"
+          },
+          {
+            "at": "locked",
+            "do": "send",
+            "path": [
+              "dc",
+              "net",
+              "shop"
+            ],
+            "color": "green",
+            "lock": true,
+            "wait": false
+          },
+          {
+            "at": "locked",
+            "do": "set",
+            "id": "net",
+            "sub": "HTTPS"
+          },
+          {
+            "at": "tens",
+            "do": "count",
+            "id": "watch",
+            "to": 0.85,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 0.8,
+            "color": "cyan"
+          },
+          {
+            "at": "tens",
+            "do": "note",
+            "text": "tens of ms (example)"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{that}Your app sends that request {again}over the internet to your shop's {server}MCP server, which {finds}finds orders. It's one web request, an {post}HTTP POST, {locked}locked with HTTPS. {tens}Tens of milliseconds.",
+        "te": "{that}App ఆ request {again}internet లో పంపుతుంది, మీ shop {server}MCP server కి. Orders {finds}వెతికేది అదే. Web request: {post}HTTP POST, {locked}HTTPS lock తో. {tens}పదుల milliseconds."
+      },
+      "part": "shop"
+    },
+    {
+      "id": "db",
+      "role": "teach",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "shop",
+            "watch"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "shop",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "your shop"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
+          }
+        ],
+        "edges": [
+          {
+            "from": "shop",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "shop",
+              "db",
+              "watch"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "to": 0.85,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 0.85
+          },
+          {
+            "at": "looks",
+            "do": "send",
+            "path": [
+              "shop",
+              "db"
+            ],
+            "cargo": "question",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "guilty",
+            "do": "note",
+            "text": "GUILTY?",
+            "big": true
+          },
+          {
+            "at": "guilty",
+            "do": "highlight",
+            "ids": [
+              "db"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "few",
+            "do": "count",
+            "id": "watch",
+            "to": 0.86,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 0.85
+          },
+          {
+            "at": "few",
+            "do": "badge",
+            "id": "db",
+            "text": "few ms",
+            "color": "cyan"
+          },
+          {
+            "at": "ng",
+            "do": "highlight",
+            "ids": [
+              "db"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "ng",
+            "do": "stamp",
+            "id": "db",
+            "stamp": "ok",
+            "shake": true
+          },
+          {
+            "at": "ng",
+            "do": "badge",
+            "id": "db",
+            "text": "cleared",
+            "color": "green"
+          },
+          {
+            "at": "ng",
+            "do": "note",
+            "text": "NOT GUILTY",
+            "color": "green"
+          },
+          {
+            "at": "ng",
+            "do": "send",
+            "path": [
+              "db",
+              "shop"
+            ],
+            "cargo": "envelope",
+            "color": "green",
+            "wait": false
+          }
+        ]
+      },
+      "narration": {
+        "en": "Your server {looks}looks up order forty two. Database: {guilty}guilty, or not guilty? [pause] It takes a {few}few milliseconds. {ng}Not guilty!",
+        "te": "Server {looks}order forty two వెతుకుతుంది. Database {guilty}దోషా, నిర్దోషా? [pause] {few}కొన్ని milliseconds ఏ. {ng}నిర్దోషే!"
+      },
+      "part": "shop"
+    },
+    {
+      "id": "again",
+      "role": "teach",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "watch"
+          ],
+          [
+            "ai"
+          ],
+          [
+            "shop"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "your phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "ai",
+            "kind": "gpu",
+            "label": "AI Model",
+            "sub": "app + AI"
+          },
+          {
+            "id": "shop",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "your shop"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "ai",
+            "medium": "fiber"
+          },
+          {
+            "from": "ai",
+            "to": "shop",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "shop",
+              "ai",
+              "watch"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "to": 0.86,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 0.86
+          },
+          {
+            "at": "rides",
+            "do": "send",
+            "path": [
+              "shop",
+              "ai"
+            ],
+            "cargo": "envelope",
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "rides",
+            "do": "count",
+            "id": "watch",
+            "to": 0.9,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 0.86,
+            "color": "cyan"
+          },
+          {
+            "at": "isnt",
+            "do": "note",
+            "text": "DONE YET?",
+            "big": true
+          },
+          {
+            "at": "no",
+            "do": "badge",
+            "id": "ai",
+            "text": "not yet!",
+            "color": "red"
+          },
+          {
+            "at": "again",
+            "do": "highlight",
+            "ids": [
+              "ai"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "again",
+            "do": "badge",
+            "id": "ai",
+            "text": "round 2",
+            "color": "amber"
+          },
+          {
+            "at": "reply",
+            "do": "send",
+            "path": [
+              "ai",
+              "phone"
+            ],
+            "cargo": "envelope",
+            "color": "cyan",
+            "wait": false
+          },
+          {
+            "at": "hund",
+            "do": "count",
+            "id": "watch",
+            "to": 1.96,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 0.9,
+            "color": "violet"
+          },
+          {
+            "at": "hund",
+            "do": "note",
+            "text": "about 1 s (example)"
+          }
+        ]
+      },
+      "narration": {
+        "en": "The result {rides}rides back. {isnt}Is the model done yet? {no}No! It works {again}again, to write your {reply}reply. {hund}This time, about one second.",
+        "te": "Result {rides}తిరిగొస్తుంది. {isnt}Model పని అయిందా? {no}లేదు! మళ్ళీ {again}పనిలోకి: {reply}reply రాయాలి! {hund}ఈసారి దాదాపు ఒక second."
+      },
+      "part": "shop"
+    },
+    {
+      "id": "verdict",
+      "role": "teach",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "radio",
+            "cables"
+          ],
+          [
+            "watch"
+          ],
+          [
+            "dbs",
+            "ai"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "radio",
+            "kind": "tower",
+            "label": "1 Radio"
+          },
+          {
+            "id": "cables",
+            "kind": "box",
+            "label": "2 Cables",
+            "color": "amber",
+            "art": "usbc"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Model's time",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "dbs",
+            "kind": "database",
+            "label": "3 Database"
+          },
+          {
+            "id": "ai",
+            "kind": "gpu",
+            "label": "4 AI Model"
+          }
+        ],
+        "edges": [],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "radio",
+              "cables",
+              "dbs",
+              "ai",
+              "watch"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "to": 0,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 0
+          },
+          {
+            "at": "@start",
+            "do": "dim",
+            "ids": [
+              "radio",
+              "cables",
+              "dbs"
+            ]
+          },
+          {
+            "at": "there",
+            "do": "badge",
+            "id": "ai",
+            "text": "GUILTY x2",
+            "color": "red"
+          },
+          {
+            "at": "there",
+            "do": "highlight",
+            "ids": [
+              "ai"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "there",
+            "do": "stamp",
+            "id": "ai",
+            "stamp": "fail",
+            "shake": true
+          },
+          {
+            "at": "twice",
+            "do": "note",
+            "text": "TWICE!",
+            "big": true
+          },
+          {
+            "at": "req",
+            "do": "count",
+            "id": "watch",
+            "to": 0.7,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 0,
+            "color": "violet"
+          },
+          {
+            "at": "rep",
+            "do": "count",
+            "id": "watch",
+            "to": 1.76,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 0.7,
+            "color": "violet"
+          },
+          {
+            "at": "half",
+            "do": "highlight",
+            "ids": [
+              "radio",
+              "cables",
+              "dbs"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "half",
+            "do": "note",
+            "text": "All the trips: under 0.5 s",
+            "color": "green"
+          },
+          {
+            "at": "guess",
+            "do": "pulse",
+            "ids": [
+              "ai"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "[excited] {there}There's your thief: the model, and it struck {twice}twice! Once to {req}ask your shop, once to {rep}reply to you. All the trips took under {half}half a second. Did you {guess}guess right?",
+        "te": "[excited] {there}దొరికాడు దొంగ: model! {twice}రెండుసార్లు! Shop ని {req}అడగడానికి, మీకు {rep}చెప్పడానికి. Trips అన్నీ {half}half second లోపే! మీ {guess}guess నిజమైందా?"
+      },
+      "part": "shop"
+    },
+    {
+      "id": "fail",
+      "role": "teach",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "timer"
+          ],
+          [
+            "shop",
+            "pay"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "your phone"
+          },
+          {
+            "id": "timer",
+            "kind": "stopwatch",
+            "label": "Waiting",
+            "sub": "0 s"
+          },
+          {
+            "id": "shop",
+            "kind": "mcp",
+            "label": "MCP Server"
+          },
+          {
+            "id": "pay",
+            "kind": "box",
+            "label": "PAY",
+            "color": "red",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "shop",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone",
+              "shop",
+              "timer"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "timer",
+            "to": 0,
+            "unit": " s",
+            "decimals": 0,
+            "where": "sub",
+            "turn": 10,
+            "from": 0
+          },
+          {
+            "at": "closed",
+            "do": "note",
+            "text": "NOT CLOSED",
+            "big": true
+          },
+          {
+            "at": "sometimes",
+            "do": "send",
+            "path": [
+              "phone",
+              "shop"
+            ],
+            "cargo": "question",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "answer",
+            "do": "send",
+            "path": [
+              "shop",
+              "phone"
+            ],
+            "color": "red",
+            "blocked": true,
+            "wait": false
+          },
+          {
+            "at": "answer",
+            "do": "count",
+            "id": "timer",
+            "to": 9,
+            "unit": " s",
+            "decimals": 0,
+            "where": "sub",
+            "turn": 10,
+            "from": 0,
+            "color": "red"
+          },
+          {
+            "at": "timeout",
+            "do": "badge",
+            "id": "timer",
+            "text": "TIMEOUT",
+            "color": "red"
+          },
+          {
+            "at": "limit",
+            "do": "note",
+            "text": "Timeout: stop waiting",
+            "color": "red"
+          },
+          {
+            "at": "again",
+            "do": "send",
+            "path": [
+              "phone",
+              "shop"
+            ],
+            "cargo": "question",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "looking",
+            "do": "send",
+            "path": [
+              "shop",
+              "phone"
+            ],
+            "cargo": "envelope",
+            "color": "green",
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "looking",
+            "do": "note",
+            "text": "Looking again: safe",
+            "color": "green"
+          },
+          {
+            "at": "paying",
+            "do": "drop",
+            "ids": [
+              "pay"
+            ]
+          },
+          {
+            "at": "paying",
+            "do": "stamp",
+            "id": "pay",
+            "stamp": "fail",
+            "shake": true
+          },
+          {
+            "at": "paying",
+            "do": "note",
+            "text": "Paying again: not safe",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[serious] But the case isn't {closed}closed. {sometimes}Sometimes an {answer}answer never comes back. Your app hits a {timeout}timeout, a {limit}limit on waiting, and tries {again}again. {looking}Looking again is safe. {paying}Paying again isn't.",
+        "te": "[serious] Case {closed}close కాలేదు. {sometimes}ఒక్కోసారి {answer}answer రాదు. App కి {timeout}timeout ఉంది: waiting కి {limit}limit. దాటితే {again}మళ్ళీ try. {looking}మళ్ళీ చూడటం safe. {paying}మళ్ళీ pay చేయడం కాదు!"
+      },
+      "part": "fail"
+    },
+    {
+      "id": "refund",
+      "role": "teach",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "priya"
+          ],
+          [
+            "shop",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "your phone"
+          },
+          {
+            "id": "priya",
+            "kind": "user",
+            "label": "Priya",
+            "color": "pink"
+          },
+          {
+            "id": "shop",
+            "kind": "mcp",
+            "label": "MCP Server"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Refunds DB"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "shop",
+            "both": true
+          },
+          {
+            "from": "shop",
+            "to": "priya"
+          },
+          {
+            "from": "shop",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone",
+              "shop",
+              "db",
+              "priya"
+            ]
+          },
+          {
+            "at": "now",
+            "do": "highlight",
+            "ids": [
+              "priya"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "scarf",
+            "do": "note",
+            "text": "My scarf is torn!",
+            "near": "priya",
+            "color": "amber",
+            "bubble": "speech"
+          },
+          {
+            "at": "yes",
+            "do": "badge",
+            "id": "phone",
+            "text": "yes",
+            "color": "green"
+          },
+          {
+            "at": "yes",
+            "do": "send",
+            "path": [
+              "phone",
+              "shop"
+            ],
+            "cargo": "slip",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "money",
+            "do": "send",
+            "path": [
+              "shop",
+              "priya"
+            ],
+            "cargo": "envelope",
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "money",
+            "do": "store",
+            "id": "db",
+            "text": "refund paid"
+          },
+          {
+            "at": "lost",
+            "do": "snap",
+            "ids": [
+              "phone>shop"
+            ],
+            "shake": true
+          },
+          {
+            "at": "lost",
+            "do": "note",
+            "text": "The reply is lost",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{now}Later, Priya's {scarf}scarf is torn. You {yes}tap yes: refund. The {money}money goes out, but the reply is {lost}lost.",
+        "te": "{now}తర్వాత Priya {scarf}scarf చిరిగింది. Refund కి {yes}yes నొక్కారు. {money}డబ్బు వెళ్ళింది, {lost}reply మాయం!"
+      },
+      "part": "fail"
+    },
+    {
+      "id": "quiz",
+      "role": "teach",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "priya"
+          ],
+          [
+            "shop",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "your phone"
+          },
+          {
+            "id": "priya",
+            "kind": "user",
+            "label": "Priya",
+            "color": "pink"
+          },
+          {
+            "id": "shop",
+            "kind": "mcp",
+            "label": "MCP Server"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Refunds DB"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "shop",
+            "both": true
+          },
+          {
+            "from": "shop",
+            "to": "priya"
+          },
+          {
+            "from": "shop",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone",
+              "shop",
+              "db",
+              "priya"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "db",
+            "text": "refund paid"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "priya",
+            "text": "1 refund",
+            "color": "green"
+          },
+          {
+            "at": "again",
+            "do": "send",
+            "path": [
+              "phone",
+              "shop"
+            ],
+            "cargo": "slip",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "priya",
+            "do": "highlight",
+            "ids": [
+              "priya"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "one",
+            "do": "note",
+            "text": "1 OR 2?",
+            "big": true
+          },
+          {
+            "at": "two",
+            "do": "send",
+            "path": [
+              "shop",
+              "priya"
+            ],
+            "cargo": "envelope",
+            "color": "red",
+            "wait": false
+          },
+          {
+            "at": "two",
+            "do": "badge",
+            "id": "priya",
+            "text": "2 refunds!",
+            "color": "red"
+          },
+          {
+            "at": "two",
+            "do": "store",
+            "id": "db",
+            "text": "refund paid"
+          },
+          {
+            "at": "noid",
+            "do": "note",
+            "text": "No ID: it looks brand new",
+            "color": "red"
+          },
+          {
+            "at": "same",
+            "do": "highlight",
+            "ids": [
+              "db"
+            ],
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] Say your app sends it {again}again. How many refunds does {priya}Priya get, {one}one or two? [long pause] [serious] {two}Two! With {noid}no ID, your shop can't tell it's the {same}same refund.",
+        "te": "[curious] App {again}మళ్ళీ పంపిందనుకోండి. {priya}Priya కి refunds {one}ఒకటా, రెండా? [long pause] [serious] {two}రెండు! {noid}ID లేదుగా: {same}అదే refund అని shop కి తెలియదు."
+      },
+      "part": "fail"
+    },
+    {
+      "id": "fix",
+      "role": "teach",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "priya"
+          ],
+          [
+            "shop",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "your phone"
+          },
+          {
+            "id": "priya",
+            "kind": "user",
+            "label": "Priya",
+            "color": "pink"
+          },
+          {
+            "id": "shop",
+            "kind": "mcp",
+            "label": "MCP Server"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Refunds DB"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "shop",
+            "both": true
+          },
+          {
+            "from": "shop",
+            "to": "priya"
+          },
+          {
+            "from": "shop",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone",
+              "shop",
+              "db",
+              "priya"
+            ]
+          },
+          {
+            "at": "refund",
+            "do": "send",
+            "path": [
+              "phone",
+              "shop"
+            ],
+            "cargo": "slip",
+            "color": "cyan",
+            "label": "ID r7",
+            "wait": false
+          },
+          {
+            "at": "id",
+            "do": "store",
+            "id": "db",
+            "text": "ID r7: paid"
+          },
+          {
+            "at": "twice",
+            "do": "send",
+            "path": [
+              "phone",
+              "shop"
+            ],
+            "cargo": "slip",
+            "color": "cyan",
+            "label": "ID r7",
+            "wait": false
+          },
+          {
+            "at": "once",
+            "do": "send",
+            "path": [
+              "shop",
+              "db"
+            ],
+            "cargo": "question",
+            "color": "cyan",
+            "wait": false
+          },
+          {
+            "at": "once",
+            "do": "stamp",
+            "id": "db",
+            "stamp": "ok"
+          },
+          {
+            "at": "once",
+            "do": "badge",
+            "id": "priya",
+            "text": "1 refund",
+            "color": "green"
+          },
+          {
+            "at": "ever",
+            "do": "pulse",
+            "ids": [
+              "priya"
+            ]
+          },
+          {
+            "at": "ever",
+            "do": "note",
+            "text": "Ever tapped Pay twice?",
+            "color": "amber"
+          },
+          {
+            "at": "tell",
+            "do": "note",
+            "text": "Tell me in the comments",
+            "color": "cyan"
+          }
+        ]
+      },
+      "narration": {
+        "en": "So give each {refund}refund an {id}ID your database remembers. Same ID {twice}twice? It pays {once}once. [warmly] {ever}Ever tapped Pay twice? {tell}Tell me in the comments.",
+        "te": "అందుకే ప్రతి {refund}refund కి database గుర్తుంచుకునే {id}ID ఇవ్వండి. అదే ID {twice}మళ్ళీ వస్తే? డబ్బు {once}ఒక్కసారే. [warmly] {ever}ఎప్పుడైనా Pay రెండుసార్లు నొక్కారా? {tell}Comments లో చెప్పండి."
+      },
+      "part": "fail"
+    },
+    {
+      "id": "queue",
+      "role": "teach",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "crowd",
+            "queue"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "crowd",
+            "kind": "user",
+            "label": "Shoppers"
+          },
+          {
+            "id": "queue",
+            "kind": "queue",
+            "label": "Queue"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer",
+            "color": "green",
+            "hidden": true
+          },
+          {
+            "id": "s1",
+            "kind": "mcp",
+            "label": "Copy",
+            "hidden": true
+          },
+          {
+            "id": "s2",
+            "kind": "mcp",
+            "label": "MCP Server"
+          },
+          {
+            "id": "s3",
+            "kind": "mcp",
+            "label": "Copy",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "crowd",
+            "to": "queue"
+          },
+          {
+            "from": "queue",
+            "to": "s2"
+          },
+          {
+            "from": "queue",
+            "to": "lb",
+            "hidden": true
+          },
+          {
+            "from": "lb",
+            "to": "s1",
+            "hidden": true
+          },
+          {
+            "from": "lb",
+            "to": "s2",
+            "hidden": true
+          },
+          {
+            "from": "lb",
+            "to": "s3",
+            "hidden": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "crowd",
+              "queue",
+              "s2"
+            ]
+          },
+          {
+            "at": "sale",
+            "do": "note",
+            "text": "SALE DAY",
+            "big": true
+          },
+          {
+            "at": "sale",
+            "do": "send",
+            "path": [
+              "crowd",
+              "queue"
+            ],
+            "color": "amber",
+            "count": 8,
+            "wait": false
+          },
+          {
+            "at": "thousand",
+            "do": "count",
+            "id": "queue",
+            "to": 999,
+            "from": 1,
+            "color": "red"
+          },
+          {
+            "at": "thief",
+            "do": "note",
+            "text": "Who's the thief now?",
+            "color": "amber"
+          },
+          {
+            "at": "queue",
+            "do": "highlight",
+            "ids": [
+              "queue"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "queue",
+            "do": "stamp",
+            "id": "queue",
+            "stamp": "fail",
+            "shake": true
+          },
+          {
+            "at": "queue",
+            "do": "note",
+            "text": "Thief: the queue!",
+            "color": "red"
+          },
+          {
+            "at": "beat",
+            "do": "send",
+            "path": [
+              "queue",
+              "s2"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "copies",
+            "do": "hide",
+            "ids": [
+              "crowd"
+            ]
+          },
+          {
+            "at": "copies",
+            "do": "drop",
+            "ids": [
+              "s1",
+              "s3"
+            ]
+          },
+          {
+            "at": "lb",
+            "do": "hide",
+            "ids": [
+              "queue>s2"
+            ]
+          },
+          {
+            "at": "lb",
+            "do": "show",
+            "ids": [
+              "lb",
+              "queue>lb",
+              "lb>s1",
+              "lb>s2",
+              "lb>s3"
+            ]
+          },
+          {
+            "at": "share",
+            "do": "broadcast",
+            "from": "lb",
+            "to": [
+              "s1",
+              "s2",
+              "s3"
+            ],
+            "color": "green",
+            "wait": false
+          }
+        ]
+      },
+      "narration": {
+        "en": "Then {sale}sale day: a {thousand}thousand customers ask at once. Who's the {thief}thief now? The {queue}queue! How do you {beat}beat it? Run {copies}copies of your server. A {lb}load balancer {share}shares the work.",
+        "te": "{sale}Sale day: ఒకేసారి {thousand}వెయ్యి మంది అడుగుతారు. {thief}ఇప్పుడెవరు దొంగ? {queue}Queue! ఎలా {beat}ఓడించాలి? Server {copies}copies పెంచండి. {lb}Load balancer {share}పని పంచుతుంది."
+      },
+      "part": "fail"
+    },
+    {
+      "id": "why",
+      "role": "why",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "priya",
+            "watch"
+          ],
+          [
+            "phone",
+            "thief"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "priya",
+            "kind": "user",
+            "label": "Priya",
+            "sub": "customer",
+            "color": "pink"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "2.00 s"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "your phone"
+          },
+          {
+            "id": "thief",
+            "kind": "user",
+            "label": "Thief?",
+            "color": "red"
+          }
+        ],
+        "edges": [
+          {
+            "from": "priya",
+            "to": "phone",
+            "dashed": true
+          },
+          {
+            "from": "watch",
+            "to": "thief",
+            "dashed": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "to": 2,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 2,
+            "color": "red"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "thief",
+            "text": "??",
+            "color": "red"
+          },
+          {
+            "at": "@start",
+            "do": "dim",
+            "ids": [
+              "phone",
+              "priya"
+            ]
+          },
+          {
+            "at": "stole",
+            "do": "highlight",
+            "ids": [
+              "thief"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "stole",
+            "do": "pulse",
+            "ids": [
+              "thief"
+            ]
+          },
+          {
+            "at": "two",
+            "do": "highlight",
+            "ids": [
+              "watch"
+            ],
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] So who {stole}stole most of Priya's {two}two seconds?",
+        "te": "[curious] {stole}Priya రెండు {two}seconds కొట్టేసిన దొంగ ఎవరు?"
+      }
+    },
+    {
+      "id": "recap",
+      "role": "recap",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "watch",
+            "phone"
+          ],
+          [
+            "net"
+          ],
+          [
+            "dc",
+            "shop"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "2.00 s"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "your phone"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "shop",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "your shop"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "net",
+            "dashed": true
+          },
+          {
+            "from": "net",
+            "to": "dc",
+            "dashed": true
+          },
+          {
+            "from": "net",
+            "to": "shop",
+            "dashed": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "to": 2,
+            "unit": " s",
+            "decimals": 2,
+            "where": "sub",
+            "turn": 2,
+            "from": 2,
+            "color": "violet"
+          },
+          {
+            "at": "model",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "model",
+            "do": "set",
+            "id": "dc",
+            "sub": "the model"
+          },
+          {
+            "at": "model",
+            "do": "note",
+            "text": "The model took most",
+            "color": "violet"
+          },
+          {
+            "at": "ask",
+            "do": "send",
+            "path": [
+              "dc",
+              "net",
+              "shop"
+            ],
+            "cargo": "slip",
+            "color": "violet",
+            "wait": false
+          },
+          {
+            "at": "ask",
+            "do": "note",
+            "text": "It worked twice",
+            "color": "violet"
+          },
+          {
+            "at": "answer",
+            "do": "send",
+            "path": [
+              "dc",
+              "net",
+              "phone"
+            ],
+            "cargo": "envelope",
+            "color": "violet",
+            "wait": false
+          },
+          {
+            "at": "took",
+            "do": "highlight",
+            "ids": [
+              "phone>net",
+              "net>dc",
+              "net>shop"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "took",
+            "do": "note",
+            "text": "Trips: under 0.5 s",
+            "color": "green"
+          },
+          {
+            "at": "refund",
+            "do": "pulse",
+            "ids": [
+              "shop"
+            ]
+          },
+          {
+            "at": "id",
+            "do": "note",
+            "text": "Every refund needs an ID",
+            "color": "cyan"
+          },
+          {
+            "at": "safe",
+            "do": "stamp",
+            "id": "shop",
+            "stamp": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[calm] {model}The model did! It worked twice: once to {ask}ask, once to {answer}answer. All the trips {took}took under half a second. And every {refund}refund needs an {id}ID, so retries stay {safe}safe.",
+        "te": "[calm] {model}Model ఏ! రెండుసార్లు పనిచేసింది: {ask}అడగడానికి, {answer}చెప్పడానికి. Trips అన్నీ {took}half second లోపే. ప్రతి {refund}refund కి {id}ID ఉంటేనే retry {safe}safe."
+      }
+    },
+    {
+      "id": "next",
+      "role": "next",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone"
+          ],
+          [
+            "stranger",
+            "tower"
+          ],
+          [
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "your words"
+          },
+          {
+            "id": "stranger",
+            "kind": "user",
+            "label": "Stranger",
+            "color": "red",
+            "hidden": true
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "phone",
+            "to": "stranger",
+            "medium": "radio",
+            "hidden": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "words",
+            "do": "show",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "words",
+            "do": "badge",
+            "id": "phone",
+            "text": "order 42?",
+            "color": "amber"
+          },
+          {
+            "at": "radio",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "light",
+            "do": "send",
+            "path": [
+              "tower",
+              "dc"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "light",
+            "do": "highlight",
+            "ids": [
+              "tower"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "who",
+            "do": "drop",
+            "ids": [
+              "stranger"
+            ]
+          },
+          {
+            "at": "who",
+            "do": "show",
+            "ids": [
+              "phone>stranger"
+            ]
+          },
+          {
+            "at": "who",
+            "do": "send",
+            "path": [
+              "phone",
+              "stranger"
+            ],
+            "color": "red",
+            "wait": false
+          },
+          {
+            "at": "who",
+            "do": "note",
+            "text": "Who else heard them?",
+            "color": "red"
+          },
+          {
+            "at": "heard",
+            "do": "highlight",
+            "ids": [
+              "stranger"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "heard",
+            "do": "zoom",
+            "ids": [
+              "phone",
+              "stranger"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "[thoughtful] {words}Your words flew as {radio}radio waves and {light}light. [pause] But {who}who else {heard}heard them? [long pause]",
+        "te": "[thoughtful] {words}మీ మాటలు ఎగిరాయి: {radio}radio waves గా, {light}light గా. [pause] కానీ {who}ఇంకెవరు {heard}విన్నారు? [long pause]"
+      }
+    },
+    {
+      "id": "outro",
+      "role": "outro",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone"
+          ],
+          [
+            "stranger",
+            "tower"
+          ],
+          [
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "your words"
+          },
+          {
+            "id": "stranger",
+            "kind": "user",
+            "label": "Stranger",
+            "color": "red"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "phone",
+            "to": "stranger",
+            "medium": "radio"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "pulse",
+            "ids": [
+              "stranger"
+            ]
+          },
+          {
+            "at": "next",
+            "do": "clear"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: inside the hardware. [warmly] Subscribe to Akhil Reddy Danda so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: hardware లోపలి కథ. [warmly] Miss అవ్వకుండా Akhil Reddy Danda channel subscribe చేయండి."
+      }
+    }
+  ]
+}

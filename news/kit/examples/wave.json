@@ -1,0 +1,94 @@
+{
+ "film": "ex-wave",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "wave",
+   "narration": {
+    "en": "A chip makes {run}waves. {taller}Taller, a bit {later}later, and each change {bits}spells bits. {ph}On a phone it looks the {b2}same, {until}until the {noise}noise comes."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "screen",
+     "about": "height and timing carry bits",
+     "screen": {
+      "app": "wave",
+      "title": "Radio wave",
+      "bits": "10 01 11 00",
+      "note": "taller = first bit, later = second bit"
+     },
+     "do": [
+      {
+       "at": "run",
+       "act": "run"
+      },
+      {
+       "at": "taller",
+       "act": "taller"
+      }
+     ]
+    },
+    {
+     "at": "later",
+     "closer": true,
+     "about": "timing carries bits too",
+     "crop": "line",
+     "do": [
+      {
+       "at": "later",
+       "act": "later"
+      },
+      {
+       "at": "bits",
+       "act": "bits"
+      }
+     ]
+    },
+    {
+     "at": "ph",
+     "use": "phone",
+     "plate": "phone_raw",
+     "about": "the wave in noise",
+     "crop": {
+      "part": "all"
+     },
+     "screen": {
+      "app": "wave",
+      "title": "Your message",
+      "bits": "11 01 10"
+     },
+     "do": [
+      {
+       "at": "b2",
+       "act": "bits"
+      }
+     ]
+    },
+    {
+     "at": "until",
+     "closer": true,
+     "about": "noise",
+     "crop": {
+      "part": "all"
+     },
+     "do": [
+      {
+       "at": "noise",
+       "act": "noise"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

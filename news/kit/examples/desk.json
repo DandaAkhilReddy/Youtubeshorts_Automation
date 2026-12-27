@@ -1,0 +1,131 @@
+{
+ "film": "ex-desk",
+ "title": "photographs of the desk that need no type of their own",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  },
+  "te": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "drawer",
+   "narration": {
+    "en": "Old phones had a {drawer}drawer of chargers: {round}round ones, {flat}flat ones.",
+    "te": "పాత phones కి {drawer}drawer నిండా chargers: {round}గుండ్రనివి, {flat}flat వి."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "photo",
+     "plate": "chargers",
+     "crop": "mid",
+     "about": "a drawer full of chargers",
+     "keep": "none",
+     "do": [
+      {
+       "at": "drawer",
+       "act": "piece",
+       "piece": "bunch",
+       "by": [
+        0,
+        -30
+       ],
+       "rot": -0.8
+      }
+     ]
+    },
+    {
+     "at": "round",
+     "closer": true,
+     "about": "a round plug",
+     "crop": "round",
+     "keep": "none"
+    },
+    {
+     "at": "flat",
+     "closer": true,
+     "about": "a flat plug",
+     "crop": "flat",
+     "keep": "none"
+    }
+   ]
+  },
+  {
+   "id": "seal",
+   "narration": {
+    "en": "Only the {addr}address can be read.",
+    "te": "{addr}Address మాత్రమే కనిపిస్తుంది."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "photo",
+     "plate": "sealed_envelope",
+     "crop": "screen",
+     "about": "sealed",
+     "print": {
+      "address": "TO 203.0.113.8"
+     },
+     "do": [
+      {
+       "at": "addr",
+       "act": "lean",
+       "to": {
+        "zoom": 2.0,
+        "focus": [
+         880,
+         1190
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dev2",
+   "narration": {
+    "en": "A developer {log}reads.",
+    "te": "Log {log}చదువుతాడు."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "photo",
+     "plate": "developer_monitors_2",
+     "crop": "screen",
+     "about": "a developer reads the log",
+     "screen": {
+      "app": "terminal",
+      "tab": "SERVER",
+      "lines": [
+       {
+        "text": "find_order 42",
+        "size": "big"
+       },
+       {
+        "text": "[ok:shipped]",
+        "size": "big"
+       }
+      ]
+     },
+     "do": [
+      {
+       "at": "log",
+       "act": "print"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

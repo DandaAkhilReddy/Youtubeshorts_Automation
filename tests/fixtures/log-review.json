@@ -1,0 +1,528 @@
+{
+  "schemaVersion": 1,
+  "topicId": "log-event-sourcing",
+  "title": "Event Sourcing",
+  "kicker": "Data",
+  "hook": "Never update. Only append.",
+  "scenes": [
+    {
+      "id": "store",
+      "visual": {
+        "type": "log",
+        "capacity": 8,
+        "lanes": [
+          {
+            "id": "store",
+            "kind": "database",
+            "label": "Orders store"
+          },
+          {
+            "id": "proj",
+            "kind": "service",
+            "label": "projection-a",
+            "color": "pink"
+          },
+          {
+            "id": "search",
+            "kind": "cache",
+            "label": "Search index"
+          },
+          {
+            "id": "audit",
+            "label": "audit-log-eu",
+            "color": "blue"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "store",
+            "text": "new01"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "store",
+            "text": "pay02",
+            "color": "amber"
+          },
+          {
+            "at": "a3",
+            "do": "append",
+            "lane": "store",
+            "text": "shp03"
+          },
+          {
+            "at": "a4",
+            "do": "append",
+            "lane": "store",
+            "text": "ret04",
+            "color": "red"
+          },
+          {
+            "at": "a5",
+            "do": "append",
+            "lane": "store",
+            "text": "ref05",
+            "color": "green"
+          },
+          {
+            "at": "a6",
+            "do": "append",
+            "lane": "store",
+            "text": "new06"
+          },
+          {
+            "at": "a7",
+            "do": "append",
+            "lane": "store",
+            "text": "pay07",
+            "color": "amber"
+          },
+          {
+            "at": "a8",
+            "do": "append",
+            "lane": "store",
+            "text": "WWW08"
+          },
+          {
+            "at": "fan",
+            "do": "replicate",
+            "from": "store",
+            "to": [
+              "proj",
+              "search",
+              "audit"
+            ]
+          },
+          {
+            "at": "safe",
+            "do": "commit",
+            "index": 8
+          },
+          {
+            "at": "tail",
+            "do": "read",
+            "lane": "audit",
+            "index": 8
+          },
+          {
+            "at": "head",
+            "do": "read",
+            "lane": "store",
+            "index": 1
+          },
+          {
+            "at": "down",
+            "do": "fail",
+            "lane": "search"
+          },
+          {
+            "at": "down",
+            "do": "truncate",
+            "lane": "audit",
+            "count": 8
+          },
+          {
+            "at": "pair",
+            "do": "highlight",
+            "lanes": [
+              "store",
+              "proj",
+              "search",
+              "audit"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "pair",
+            "do": "note",
+            "text": "Replay from offset 0 rebuilds state!"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Event sourcing keeps every change, not just the result. {a3}Ordered, {a4}paid, {a5}shipped, {a6}returned, {a7}refunded, {a8}closed. Read models {fan}copy the log; the store marks it {safe}durable. One reader is at the {tail}tail, a new one at the {head}head. If a projection {down}breaks, just {pair}replay."
+      }
+    },
+    {
+      "id": "segment",
+      "visual": {
+        "type": "log",
+        "capacity": 8,
+        "lanes": [
+          {
+            "id": "seg",
+            "label": "segment-0042"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "seg",
+            "text": "a"
+          },
+          {
+            "at": "b2",
+            "do": "append",
+            "lane": "seg",
+            "text": "bb"
+          },
+          {
+            "at": "b3",
+            "do": "append",
+            "lane": "seg",
+            "text": "ccc"
+          },
+          {
+            "at": "b4",
+            "do": "append",
+            "lane": "seg",
+            "text": "dddd"
+          },
+          {
+            "at": "b5",
+            "do": "append",
+            "lane": "seg",
+            "text": "eeeee"
+          },
+          {
+            "at": "b6",
+            "do": "append",
+            "lane": "seg",
+            "text": "f",
+            "color": "violet"
+          },
+          {
+            "at": "b7",
+            "do": "append",
+            "lane": "seg",
+            "text": "g7",
+            "color": "violet"
+          },
+          {
+            "at": "b8",
+            "do": "append",
+            "lane": "seg",
+            "text": "MMMMM",
+            "color": "slate"
+          },
+          {
+            "at": "over",
+            "do": "append",
+            "lane": "seg",
+            "text": "nope"
+          },
+          {
+            "at": "torn",
+            "do": "truncate",
+            "lane": "seg",
+            "count": 3
+          },
+          {
+            "at": "torn",
+            "do": "append",
+            "lane": "seg",
+            "text": "f2",
+            "color": "pink"
+          },
+          {
+            "at": "sync",
+            "do": "commit",
+            "index": 6
+          },
+          {
+            "at": "sync",
+            "do": "note",
+            "text": "fsync = durable",
+            "color": "green"
+          },
+          {
+            "at": "scan",
+            "do": "read",
+            "lane": "seg",
+            "index": 8
+          },
+          {
+            "at": "first",
+            "do": "read",
+            "lane": "seg",
+            "index": 1
+          },
+          {
+            "at": "@end",
+            "do": "clear"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Inside, it is one append-only file. {b2}Write, {b3}write, {b4}write, {b5}and {b6}keep {b7}on {b8}writing. A full segment {over}refuses more. A torn {torn}tail is cut and rewritten, then {sync}synced. Recovery {scan}scans back to the {first}start."
+      }
+    },
+    {
+      "id": "replica",
+      "visual": {
+        "type": "log",
+        "capacity": 5,
+        "lanes": [
+          {
+            "id": "r",
+            "kind": "cache",
+            "label": "Read replica"
+          },
+          {
+            "id": "p",
+            "kind": "database",
+            "label": "DB"
+          }
+        ],
+        "steps": [
+          {
+            "at": "w1",
+            "do": "append",
+            "lane": "p",
+            "text": "INS"
+          },
+          {
+            "at": "w2",
+            "do": "append",
+            "lane": "p",
+            "text": "UPD"
+          },
+          {
+            "at": "up",
+            "do": "replicate",
+            "from": "p",
+            "to": [
+              "r"
+            ]
+          },
+          {
+            "at": "ok",
+            "do": "commit",
+            "index": 2
+          },
+          {
+            "at": "rd",
+            "do": "read",
+            "lane": "r",
+            "index": 2
+          },
+          {
+            "at": "rd",
+            "do": "read",
+            "lane": "p",
+            "index": 5
+          },
+          {
+            "at": "crash",
+            "do": "fail",
+            "lane": "r"
+          },
+          {
+            "at": "w3",
+            "do": "append",
+            "lane": "p",
+            "text": "DEL",
+            "color": "red"
+          },
+          {
+            "at": "w3",
+            "do": "replicate",
+            "from": "p",
+            "to": [
+              "r"
+            ]
+          },
+          {
+            "at": "back",
+            "do": "recover",
+            "lane": "r"
+          },
+          {
+            "at": "back",
+            "do": "replicate",
+            "from": "p",
+            "to": [
+              "r"
+            ]
+          },
+          {
+            "at": "glow",
+            "do": "highlight",
+            "lanes": [
+              "r"
+            ]
+          },
+          {
+            "at": "glow",
+            "do": "note",
+            "text": "Caught up",
+            "color": "cyan"
+          },
+          {
+            "at": "done",
+            "do": "clear"
+          },
+          {
+            "at": "done",
+            "do": "commit",
+            "index": 3
+          }
+        ]
+      },
+      "narration": {
+        "en": "A replica is one more reader. {w1}Insert, {w2}update, {up}ship both up, then {ok}commit. Queries {rd}read from it. If it {crash}crashes, the next {w3}delete is lost. Once {back}back, it asks for what it {glow}missed and {done}catches up."
+      }
+    },
+    {
+      "id": "quorum",
+      "visual": {
+        "type": "log",
+        "capacity": 7,
+        "lanes": [
+          {
+            "id": "f1",
+            "kind": "server",
+            "label": "Follower one"
+          },
+          {
+            "id": "lead",
+            "kind": "server",
+            "label": "Leader",
+            "color": "green"
+          },
+          {
+            "id": "f2",
+            "kind": "worker",
+            "label": "follower-two",
+            "color": "violet"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "lead",
+            "text": "x=1"
+          },
+          {
+            "at": "t2",
+            "do": "append",
+            "lane": "lead",
+            "text": "y=2"
+          },
+          {
+            "at": "t3",
+            "do": "append",
+            "lane": "lead",
+            "text": "z=3"
+          },
+          {
+            "at": "both",
+            "do": "replicate",
+            "from": "lead",
+            "to": [
+              "f1",
+              "f2"
+            ]
+          },
+          {
+            "at": "maj",
+            "do": "commit",
+            "index": 3
+          },
+          {
+            "at": "maj",
+            "do": "note",
+            "text": "Majority wins"
+          },
+          {
+            "at": "stale",
+            "do": "append",
+            "lane": "f2",
+            "text": "q=9",
+            "color": "red"
+          },
+          {
+            "at": "stale",
+            "do": "note",
+            "text": "Divergent entry",
+            "color": "red"
+          },
+          {
+            "at": "lead",
+            "do": "append",
+            "lane": "lead",
+            "text": "w=4"
+          },
+          {
+            "at": "lead",
+            "do": "highlight",
+            "lanes": [
+              "lead"
+            ]
+          },
+          {
+            "at": "fix",
+            "do": "truncate",
+            "lane": "f2",
+            "count": 1
+          },
+          {
+            "at": "fix",
+            "do": "replicate",
+            "from": "lead",
+            "to": [
+              "f1",
+              "f2"
+            ]
+          },
+          {
+            "at": "cut",
+            "do": "fail",
+            "lane": "f1"
+          },
+          {
+            "at": "heal",
+            "do": "recover",
+            "lane": "f1"
+          },
+          {
+            "at": "heal",
+            "do": "replicate",
+            "from": "lead",
+            "to": [
+              "f1"
+            ]
+          },
+          {
+            "at": "@end",
+            "do": "commit",
+            "index": 4
+          }
+        ]
+      },
+      "narration": {
+        "en": "Replication is the same trick. The leader appends {t2}two more {t3}entries and {both}sends them out. A majority makes them {maj}committed. A follower with a {stale}stale entry is behind the {lead}leader. It must {fix}drop it {cut}first, then {heal}catch up."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Event sourcing in 59 seconds",
+      "description": "Review fixture for the log scene: every step type at the limits the schema allows.",
+      "tags": [
+        "event sourcing",
+        "append-only log",
+        "distributed systems"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#eventsourcing"
+      ]
+    }
+  }
+}

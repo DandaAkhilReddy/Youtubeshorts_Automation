@@ -1,0 +1,741 @@
+{
+  "schemaVersion": 1,
+  "topicId": "tool-call-tracing",
+  "title": "Tracing Tool Calls",
+  "kicker": "Tool Calls",
+  "hook": "Asked for Friday. Got Saturday.",
+  "scenes": [
+    {
+      "id": "hook",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "user"
+          ],
+          [
+            "host"
+          ],
+          [
+            "llm",
+            "trace",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "trace",
+            "kind": "file",
+            "label": "Trace",
+            "hidden": true
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Flights"
+          }
+        ],
+        "edges": [
+          {
+            "from": "user",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "trace",
+            "dashed": true
+          },
+          {
+            "from": "host",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "trace",
+            "text": "Friday flight"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "trace",
+            "text": "LLM call"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "trace",
+            "text": "find_flights"
+          },
+          {
+            "at": "ask",
+            "do": "send",
+            "path": [
+              "user",
+              "host"
+            ],
+            "label": "Friday flight",
+            "color": "blue"
+          },
+          {
+            "at": "go",
+            "do": "send",
+            "path": [
+              "host",
+              "llm",
+              "host",
+              "server"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "sat",
+            "do": "send",
+            "path": [
+              "host",
+              "user"
+            ],
+            "label": "Booked: Sat",
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
+            "at": "step",
+            "do": "highlight",
+            "ids": [
+              "host>llm",
+              "host>server"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "model",
+            "do": "pulse",
+            "ids": [
+              "llm"
+            ]
+          },
+          {
+            "at": "tool",
+            "do": "pulse",
+            "ids": [
+              "server"
+            ]
+          },
+          {
+            "at": "args",
+            "do": "send",
+            "path": [
+              "host",
+              "server"
+            ],
+            "label": "arguments",
+            "color": "cyan"
+          }
+        ]
+      },
+      "narration": {
+        "en": "You {ask}ask your agent for a {go}Friday flight, and it books {sat}Saturday. Which {step}step broke: the {model}model, the {tool}tool, or its {args}arguments?"
+      }
+    },
+    {
+      "id": "trace",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "user"
+          ],
+          [
+            "host"
+          ],
+          [
+            "llm",
+            "trace",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "trace",
+            "kind": "file",
+            "label": "Trace",
+            "hidden": true
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Flights"
+          }
+        ],
+        "edges": [
+          {
+            "from": "user",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "trace",
+            "dashed": true
+          },
+          {
+            "from": "host",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "trace",
+            "do": "show",
+            "ids": [
+              "trace"
+            ]
+          },
+          {
+            "at": "one",
+            "do": "send",
+            "path": [
+              "user",
+              "host",
+              "trace"
+            ],
+            "label": "Friday flight",
+            "color": "blue"
+          },
+          {
+            "at": "model",
+            "do": "store",
+            "id": "trace",
+            "text": "Friday flight"
+          },
+          {
+            "at": "model",
+            "do": "send",
+            "path": [
+              "llm",
+              "host",
+              "trace"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "tool",
+            "do": "store",
+            "id": "trace",
+            "text": "LLM call"
+          },
+          {
+            "at": "tool",
+            "do": "send",
+            "path": [
+              "server",
+              "host",
+              "trace"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "span",
+            "do": "store",
+            "id": "trace",
+            "text": "find_flights"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Without a trace, you're guessing. A {trace}trace covers {one}one request, and each {model}model call and {tool}tool call in it is a {span}span."
+      }
+    },
+    {
+      "id": "span",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "user"
+          ],
+          [
+            "host"
+          ],
+          [
+            "llm",
+            "trace",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "trace",
+            "kind": "file",
+            "label": "Trace"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Flights"
+          }
+        ],
+        "edges": [
+          {
+            "from": "user",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "trace",
+            "dashed": true
+          },
+          {
+            "from": "host",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "trace",
+            "text": "Friday flight"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "trace",
+            "text": "LLM call"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "trace",
+            "text": "find_flights"
+          },
+          {
+            "at": "name",
+            "do": "pulse",
+            "ids": [
+              "trace"
+            ]
+          },
+          {
+            "at": "args",
+            "do": "store",
+            "id": "trace",
+            "text": "date: Sat"
+          },
+          {
+            "at": "result",
+            "do": "store",
+            "id": "trace",
+            "text": "6 flights"
+          },
+          {
+            "at": "time",
+            "do": "store",
+            "id": "trace",
+            "text": "0.4 s"
+          },
+          {
+            "at": "tokens",
+            "do": "store",
+            "id": "trace",
+            "text": "LLM: 900 tokens"
+          },
+          {
+            "at": "host",
+            "do": "highlight",
+            "ids": [
+              "host"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "host",
+            "do": "send",
+            "path": [
+              "llm",
+              "host",
+              "server"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "pass",
+            "do": "highlight",
+            "ids": [
+              "host>llm",
+              "host>server",
+              "host>trace"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "A tool span needs its {name}name, {args}arguments, {result}result or error, and how {time}long it took, and a model span, its {tokens}tokens. Record them in the {host}host, which every call {pass}passes through."
+      }
+    },
+    {
+      "id": "debug",
+      "visual": {
+        "type": "log",
+        "capacity": 5,
+        "lanes": [
+          {
+            "id": "good",
+            "kind": "file",
+            "label": "Good run"
+          },
+          {
+            "id": "bad",
+            "kind": "file",
+            "label": "Bad run"
+          }
+        ],
+        "steps": [
+          {
+            "at": "good",
+            "do": "append",
+            "lane": "good",
+            "text": "LLM",
+            "color": "violet"
+          },
+          {
+            "at": "good",
+            "do": "append",
+            "lane": "good",
+            "text": "find",
+            "color": "cyan"
+          },
+          {
+            "at": "good",
+            "do": "append",
+            "lane": "good",
+            "text": "LLM",
+            "color": "violet"
+          },
+          {
+            "at": "good",
+            "do": "append",
+            "lane": "good",
+            "text": "book",
+            "color": "cyan"
+          },
+          {
+            "at": "good",
+            "do": "append",
+            "lane": "good",
+            "text": "LLM",
+            "color": "violet"
+          },
+          {
+            "at": "bad",
+            "do": "append",
+            "lane": "bad",
+            "text": "LLM",
+            "color": "violet"
+          },
+          {
+            "at": "bad",
+            "do": "append",
+            "lane": "bad",
+            "text": "find",
+            "color": "red"
+          },
+          {
+            "at": "bad",
+            "do": "append",
+            "lane": "bad",
+            "text": "LLM",
+            "color": "violet"
+          },
+          {
+            "at": "bad",
+            "do": "append",
+            "lane": "bad",
+            "text": "book",
+            "color": "cyan"
+          },
+          {
+            "at": "bad",
+            "do": "append",
+            "lane": "bad",
+            "text": "LLM",
+            "color": "violet"
+          },
+          {
+            "at": "read",
+            "do": "read",
+            "lane": "good",
+            "index": 1
+          },
+          {
+            "at": "read",
+            "do": "read",
+            "lane": "bad",
+            "index": 1
+          },
+          {
+            "at": "two",
+            "do": "read",
+            "lane": "good",
+            "index": 2
+          },
+          {
+            "at": "two",
+            "do": "read",
+            "lane": "bad",
+            "index": 2
+          },
+          {
+            "at": "sat",
+            "do": "note",
+            "text": "date: Sat, not Fri",
+            "color": "red"
+          },
+          {
+            "at": "same",
+            "do": "note",
+            "text": "wrong tool, tool error, wasted call",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Line up a {good}good run and the {bad}bad one, and {read}read along. Same spans, but span {two}two shows the model chose find flights for {sat}Saturday: a bad argument, not a broken tool. A wrong tool, a {same}tool error or a wasted call shows up the same way."
+      }
+    },
+    {
+      "id": "grade",
+      "visual": {
+        "type": "log",
+        "capacity": 5,
+        "lanes": [
+          {
+            "id": "good",
+            "kind": "file",
+            "label": "Good run"
+          },
+          {
+            "id": "bad",
+            "kind": "file",
+            "label": "Bad run"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "good",
+            "text": "LLM",
+            "color": "violet"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "good",
+            "text": "find",
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "good",
+            "text": "LLM",
+            "color": "violet"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "good",
+            "text": "book",
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "good",
+            "text": "LLM",
+            "color": "violet"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "bad",
+            "text": "LLM",
+            "color": "violet"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "bad",
+            "text": "find",
+            "color": "red"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "bad",
+            "text": "LLM",
+            "color": "violet"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "bad",
+            "text": "book",
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "bad",
+            "text": "LLM",
+            "color": "violet"
+          },
+          {
+            "at": "@start",
+            "do": "read",
+            "lane": "good",
+            "index": 2
+          },
+          {
+            "at": "@start",
+            "do": "read",
+            "lane": "bad",
+            "index": 2
+          },
+          {
+            "at": "trace",
+            "do": "highlight",
+            "lanes": [
+              "good",
+              "bad"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "grade",
+            "do": "highlight",
+            "lanes": [
+              "good"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "grade",
+            "do": "highlight",
+            "lanes": [
+              "bad"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "log",
+            "do": "note",
+            "text": "MCP: log tool usage for audit",
+            "color": "cyan"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{trace}Those same traces are what a tool call eval {grade}grades, and the MCP spec says clients should {log}log tool usage for audit. So trace every run."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Agent booked the wrong day. Which step broke? | Tracing Tool Calls",
+      "description": "Your agent was asked for a Friday flight and booked Saturday, and a trace shows which step broke. The host, which every call passes through, records one request as spans: each tool call with its name, arguments, result or error and duration, and each model call with its tokens. Next to a good run, the bad run's second span shows the model chose find_flights for Saturday: a bad argument, not a broken tool. Traces like these are what a tool call eval grades, and the MCP spec says clients should log tool usage for audit.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "tracing",
+        "agent tracing",
+        "llm tracing",
+        "tool calling",
+        "llm observability",
+        "agent debugging",
+        "mcp",
+        "model context protocol",
+        "ai agents"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#observability",
+        "#aiagents"
+      ]
+    }
+  }
+}

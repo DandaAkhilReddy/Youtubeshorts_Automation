@@ -1,0 +1,14 @@
+{
+ "_": "Rooms out of focus and things that stand free in them, for wide films (render/wide.py says what the words mean).",
+ "desk_evening": {"from": "desk", "box": [-90, 130, 1620, 911], "cover": [[330, 390, 900, 430, 330, 820], [0, 1880, 1440, 420, 0, 860]], "blur": 13, "light": 1.16},
+ "street_evening": {"from": "woman_phone_night", "box": [0, 880, 540, 304], "blur": 26, "light": 0.85},
+ "shelf_evening": {"from": "desk", "box": [285, 550, 690, 388], "cover": [[330, 390, 900, 430, 330, 820], [0, 1880, 1440, 420, 0, 860]], "blur": 20, "light": 1.05},
+ "phone": {
+  "body": "phone", "for": ["phone", "phone_raw"], "glass": [530, 751, 430, 908], "rim": [24.5, 21.5, 28, 25.5], "round": 70,
+  "rooms": {
+   "room": {"room": "desk_evening", "lamp": [1.0, 0.72, 0.42], "ground": true},
+   "street": {"room": "street_evening", "lamp": [1.0, 0.82, 0.55]},
+   "end": {"room": "shelf_evening", "lamp": [1.0, 0.72, 0.42], "ground": true}
+  }
+ }
+}

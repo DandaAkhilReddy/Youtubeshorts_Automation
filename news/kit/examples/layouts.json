@@ -1,0 +1,26 @@
+{
+ "film": "ex-layouts",
+ "title": "The layouts with the presenter: split, alone, layer",
+ "gold": "42",
+ "captions": {"en": {}},
+ "scenes": [
+  {"id": "hook",
+   "narration": {"en": "Your AI can {now}now {ask}ask {order}your shop."},
+   "shots": [
+    {"at": "@start", "use": "laptop", "plate": "hands", "crop": "mid", "about": "you ask your AI", "screen": {"app": "chat", "talk": [{"you": "Where is order 42?"}, {"ai": "It shipped yesterday."}]}, "do": [{"at": "@start", "act": "send"}]},
+    {"at": "ask", "closer": true, "crop": "screen", "about": "the answer comes", "do": [{"at": "order", "act": "reply"}]}],
+   "moments": [{"id": "S1", "from": "@start", "to": "@end", "style": "split", "room": "developer_monitors"}]},
+  {"id": "door",
+   "narration": {"en": "So how can an AI {do}do that?"},
+   "shots": [{"at": "@start", "use": "presenter", "plate": "desk", "about": "the presenter asks how that works"}],
+   "moments": [{"id": "A1", "from": "@start", "to": "@end", "style": "alone", "big": {"en": ["How can an AI", "do that?"], "yellow": "do"}}]},
+  {"id": "question",
+   "narration": {"en": "Can it open your calendar? [pause]"},
+   "shots": [{"at": "@start", "use": "presenter", "plate": "desk", "about": "the presenter asks you"}],
+   "moments": [{"id": "A2", "from": "@start", "to": "@end", "style": "alone", "near": 1.15, "big": {"en": ["Can it open", "your calendar?"], "yellow": "calendar?", "then": "Yes or no?"}}]},
+  {"id": "end",
+   "narration": {"en": "{tell}Write {think}a comment."},
+   "shots": [{"at": "@start", "use": "phone", "plate": "phone", "about": "write a comment", "screen": {"app": "comments", "ask": "Would you let it?", "list": [{"name": "Meera", "text": "Only on Sundays.", "likes": 214}], "mine": "Yes!"}, "do": [{"at": "tell", "act": "comment"}, {"at": "think", "act": "light"}]}],
+   "moments": [{"id": "L1", "from": "@start", "to": "@end"}]}
+ ]
+}

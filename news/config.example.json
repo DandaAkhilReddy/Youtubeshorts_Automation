@@ -1,0 +1,38 @@
+{
+  "_": "Copy this file to news/config.json (git never sees that one) and fill in your own names. Keys and passwords do NOT belong here: they come from the environment (see news/README.md, \"Keys\").",
+  "name": "Your Name",
+  "watermark": "yourname",
+  "languages": ["en", "te"],
+  "channel": {
+    "en": {"title": "Your Channel", "handle": "@yourchannel", "motto": "AI News & Surprises"},
+    "te": {"title": "Your Telugu Channel", "handle": "@yourchannelte", "motto": "AI News & Surprises"}
+  },
+  "accounts": {"linkedin": "yourname", "instagram": "yourname"},
+  "voices": {"en": "ELEVENLABS_VOICE_ID", "te": "ELEVENLABS_VOICE_ID"},
+  "presenter": "me",
+  "outfits": ["blazer"],
+  "rooms": ["desk", "developer_monitors"],
+  "neverInPictures": [],
+  "piece_cents": 9.5,
+  "folders": {
+    "work": "",
+    "fast": ""
+  },
+  "programs": {
+    "python": "",
+    "browser": ""
+  },
+  "cloud": {
+    "limit_a_day": 20,
+    "azure": {
+      "subscription": "",
+      "group": "",
+      "storage": "",
+      "container": "media",
+      "region": "southcentralus",
+      "farms": {"farm": "southcentralus", "farm2": "centralus", "farm3": "westus3"},
+      "gpu_regions": ["southcentralus"]
+    },
+    "databricks": {"host": ""}
+  }
+}

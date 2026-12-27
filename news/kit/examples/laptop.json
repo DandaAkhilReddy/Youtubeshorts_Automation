@@ -1,0 +1,171 @@
+{
+ "film": "ex-laptop",
+ "title": "a laptop: the hand wakes it, two laptops, a terminal under typing hands",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  },
+  "te": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "wake",
+   "narration": {
+    "en": "Morning. {wake}Your laptop wakes up.",
+    "te": "ఉదయం మీ {wake}laptop లేస్తుంది."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "hands",
+     "about": "your hand wakes the laptop",
+     "screen": {
+      "app": "chat"
+     },
+     "do": [
+      {
+       "at": "wake",
+       "act": "touch",
+       "after": 4
+      },
+      {
+       "at": "wake",
+       "act": "wake",
+       "after": 4
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pair",
+   "narration": {
+    "en": "The database {move}moves away. Two connectors {brk}break, one in {both}each app.",
+    "te": "Database {move}మారింది. రెండు connectors {brk}break అయ్యాయి, {both}ఒక్కో app లో ఒకటి."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "desk2",
+     "crop": "wide",
+     "about": "two apps lose their connector",
+     "screens": {
+      "silver": {
+       "app": "chat",
+       "notice": {
+        "title": "Orders connector broke",
+        "line": "cannot reach db.shop.example"
+       }
+      },
+      "black": {
+       "app": "chat",
+       "dark": true,
+       "name": "Code Helper",
+       "hello": "Ask me about your code.",
+       "box": "Ask about your code",
+       "notice": {
+        "title": "Orders connector broke",
+        "line": "cannot reach db.shop.example"
+       }
+      }
+     }
+    },
+    {
+     "at": "brk",
+     "closer": true,
+     "about": "the first one breaks",
+     "do": [
+      {
+       "at": "brk",
+       "act": "notice",
+       "on": "silver",
+       "after": 3
+      }
+     ],
+     "crop": {
+      "part": "silver.notice"
+     }
+    },
+    {
+     "at": "both",
+     "closer": true,
+     "about": "the second one breaks too",
+     "do": [
+      {
+       "at": "both",
+       "act": "notice",
+       "on": "black",
+       "after": 4
+      }
+     ],
+     "crop": {
+      "part": "black.notice"
+     }
+    }
+   ]
+  },
+  {
+   "id": "term",
+   "narration": {
+    "en": "You {run}start your server, and it is {ready}ready.",
+    "te": "మీ {run}server start చేస్తారు, అది {ready}ready."
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "type_a",
+     "about": "you start the server yourself",
+     "screen": {
+      "app": "terminal",
+      "tab": "terminal",
+      "bottom": true,
+      "lines": [
+       {
+        "text": "$ node orders-mcp.js",
+        "size": "wide"
+       },
+       {
+        "text": "[key:orders-mcp] [ok:ready]",
+        "size": "wide"
+       }
+      ]
+     },
+     "do": [
+      {
+       "at": "run",
+       "act": "type",
+       "line": 1,
+       "after": -6
+      }
+     ]
+    },
+    {
+     "at": "ready",
+     "closer": true,
+     "about": "it is ready",
+     "do": [
+      {
+       "at": "ready",
+       "act": "print",
+       "line": 2,
+       "after": 4
+      }
+     ],
+     "crop": "screen",
+     "keep": "line2"
+    }
+   ]
+  }
+ ]
+}

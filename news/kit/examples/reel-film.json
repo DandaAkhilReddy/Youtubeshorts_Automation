@@ -1,0 +1,49 @@
+{
+ "film": "ex-reel", "version": 2, "format": "news", "form": "reel", "share": 40, "title": "A reel film: the presenter below about 40 percent of the time, between that the pictures have the whole screen", "gold": "",
+ "captions": {"en": {"write": {"Six lakh": "6 lakh", "twenty-four": "24"}}, "te": {"write": {"ఆరు లక్షల": "6 lakh", "ఇరవై నాలుగు": "24", "మీ ఛానెల్": "Your Telugu Channel"}}},
+ "map": {"places": {"delhi": {"at": [28.6186, 77.2432], "name": {"en": "New Delhi", "te": "న్యూ ఢిల్లీ"}}}, "areas": {"india": {"is": "India", "name": "INDIA", "label": [22.6, 79.2]}}},
+ "scenes": [
+  {"id": "hook",
+   "narration": {
+    "en": "[excited] {wow}This robot {drives}drives all by itself! {eyes}Its eyes are up here, on a pole. {cable}The person behind it {holds}only holds the cable.",
+    "te": "[excited] {wow}ఈ robot {drives}తానే నడుస్తుంది! {eyes}దీని కళ్ళు ఇక్కడ పైన ఉన్నాయి. {cable}వెనక ఉన్న మనిషి {holds}cable మాత్రమే పట్టుకున్నారు."},
+   "shots": [
+    {"at": "@start", "use": "clip", "plate": "robots.rover", "about": "the test rover drives", "title": {"en": "NO DRIVER", "te": "DRIVER లేరు"}, "when": "2022", "speed": 0.6, "crop": {"box": [280, 60, 1060, 960]}},
+    {"at": "eyes", "closer": true, "crop": {"box": [420, 80, 560, 520]}, "about": "its eyes on the mast", "do": [{"at": "eyes", "act": "ring", "after": 6, "box": [540, 150, 150, 190], "tone": "yellow"}]},
+    {"at": "cable", "closer": true, "crop": {"box": [1300, 0, 608, 1080]}, "title": {"en": "ONLY A CABLE", "te": "CABLE మాత్రమే"}, "about": "the same video goes on, now on the whole screen: an upright part of it, the person stands large with the cable", "do": [{"at": "holds", "act": "arrow", "box": [1680, 420, 130, 200], "from": "left"}]}],
+   "moments": [{"id": "S1", "from": "@start", "to": "cable", "style": "split", "room": "developer_monitors"}]},
+  {"id": "rocket",
+   "narration": {
+    "en": "{weld}This one builds a rocket, {tired}and it never gets tired! {clock}Day and night, twenty-four hours, without a break! {dome}And this is only one piece of it: {big}just look how big it is!",
+    "te": "{weld}ఇది rocket తయారు చేస్తుంది, {tired}అస్సలు అలసిపోదు! {clock}పగలు, రాత్రి, ఇరవై నాలుగు గంటలు పని చేస్తుంది! {dome}ఇది దానిలో ఒక్క ముక్క మాత్రమే: {big}ఎంత పెద్దదో మీరే చూడండి!"},
+   "shots": [
+    {"at": "@start", "use": "clip", "plate": "robots.weld", "about": "the tool on the rocket part, from edge to edge", "title": "ROCKET FACTORY", "when": "2025", "speed": 0.6},
+    {"at": "tired", "closer": true, "crop": {"box": [900, 380, 800, 800]}, "about": "closer: the head of the tool"},
+    {"at": "clock", "use": "clip", "plate": "robots.clock", "about": "our own short moment: day and night go round once, on the whole screen, made upright for it", "title": {"en": "24 HOURS A DAY", "te": "రోజంతా పని"}, "stay": true},
+    {"at": "dome", "use": "clip", "plate": "robots.dome", "about": "the dome, an upright video", "when": "2025", "stay": true},
+    {"at": "big", "closer": true, "crop": {"box": [400, 1100, 820, 1060]}, "about": "closer: the hole in its middle"}]},
+  {"id": "india",
+   "narration": {
+    "en": "{catch}But here's the surprise: {near}the robots are in India already! {come}They came to New Delhi. {before}Look how this city {now}grew in thirty years! {lakh}Six lakh people went to see them. {page}The government itself {wrote}wrote it down, on this page. {gpus}And {more}20,000 more GPUs are coming.",
+    "te": "{catch}కానీ అసలు విషయం ఇది: {near}ఇలాంటి robots ఇండియాకి వచ్చేశాయి! {come}New Delhi దాకా వచ్చాయి. {before}ముప్పై ఏళ్ళలో ఈ city {now}ఎంత పెరిగిందో చూడండి! {lakh}ఆరు లక్షల మంది చూశారు. {page}ప్రభుత్వమే {wrote}తన page లో రాసింది. {gpus}ఇంకా {more}20,000 GPUs వస్తున్నాయి."},
+   "shots": [
+    {"at": "@start", "use": "picture", "plate": "robots.summit", "about": "the hall of the summit", "title": "NEW DELHI", "when": "16 Feb 2026", "crop": {"box": [0, 100, 1500, 1400]}},
+    {"at": "near", "use": "picture", "plate": "robots.globe", "about": "the globe among the people", "when": "17 Feb 2026", "crop": {"box": [600, 100, 1300, 1250]}},
+    {"at": "come", "use": "map", "about": "down to New Delhi", "view": {"to": "india", "across": 4200}, "do": [{"at": "@start", "act": "light", "area": "india", "after": -12}, {"at": "come", "act": "fly", "to": "delhi", "across": 1400, "until": "before"}, {"at": "come", "act": "name", "place": "delhi", "after": 16}]},
+    {"at": "before", "use": "picture", "plate": "robots.delhi", "about": "the city from space, 1989 and 2018; the line runs over the whole screen", "names": ["1989", "2018"], "do": [{"at": "now", "act": "wipe"}]},
+    {"at": "lakh", "use": "picture", "plate": "robots.globe", "about": "how many came", "title": "6 LAKH PEOPLE", "when": "17 Feb 2026", "crop": {"box": [955, 0, 816, 1451]}},
+    {"at": "page", "use": "post", "plate": "robots.headline", "about": "the page of the government", "when": "2 Mar 2026", "do": [{"at": "@start", "act": "land"}, {"at": "wrote", "act": "mark", "words": "India AI Impact Summit 2026:"}]},
+    {"at": "gpus", "closer": true, "crop": "line", "about": "20,000 more", "do": [{"at": "more", "act": "mark", "words": "20,000 GPUs"}]}],
+   "moments": [{"id": "S2", "from": "catch", "to": "come", "style": "split", "room": "developer_monitors"}]},
+  {"id": "end",
+   "narration": {"en": "{ask}So now tell me: would you let {car}a robot drive your own car? [pause] {line}Subscribe to Your Channel {miss}so you don't miss it.", "te": "{ask}ఇప్పుడు మీరే చెప్పండి: మీ car ని {car}ఒక robot నడిపితే, ఎక్కుతారా? [pause] {line}Miss అవ్వకుండా మీ ఛానెల్ channel {miss}subscribe చేయండి."},
+   "shots": [
+    {"at": "@start", "use": "clip", "plate": "robots.rover", "about": "the robot of the first picture again", "from": 1, "speed": 0.6, "when": "2022", "crop": {"box": [280, 60, 1060, 960]}},
+    {"at": "car", "closer": true, "crop": {"box": [420, 80, 560, 520]}, "about": "closer: nobody sits in it"},
+    {"at": "line", "use": "picture", "plate": "robots.globe", "about": "the globe once more, closer", "crop": {"box": [900, 200, 900, 860]}, "title": {"en": "YOUR CHANNEL", "te": "YOUR TELUGU CHANNEL"}, "when": "17 Feb 2026"},
+    {"at": "miss", "use": "clip", "plate": "robots.rover", "about": "back to the first picture", "from": 0.4, "speed": 0.6, "when": "2022", "crop": {"box": [280, 60, 1060, 960]}}],
+   "moments": [
+    {"id": "S3", "from": "ask", "to": "line", "style": "split", "room": "developer_monitors"},
+    {"id": "S4", "from": "line", "to": "@end", "style": "split", "room": "developer_monitors", "line": {"en": "subscribe-en", "te": "subscribe-te"}}]}
+ ]
+}

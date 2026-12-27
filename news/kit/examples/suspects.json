@@ -1,0 +1,162 @@
+{
+ "film": "ex-suspects",
+ "gold": "42",
+ "clock": "Tue 22 Dec 10:14",
+ "captions": {
+  "en": {
+   "write": {
+    "forty two": "42"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "id": "suspects",
+   "narration": {
+    "en": "So who is the {r1}thief? The {r2}radio, the {r3}cables, your {r4}database, or the model? {v}Radio: not {s1}guilty. Cables: not {s2}guilty. {ph}Your {s3}database, not guilty. The {s4}model: guilty!"
+   },
+   "shots": [
+    {
+     "at": "@start",
+     "use": "laptop",
+     "plate": "screen",
+     "about": "four suspects",
+     "crop": {
+      "part": "all"
+     },
+     "screen": {
+      "app": "suspects",
+      "title": "Who took 2 seconds?",
+      "rows": [
+       {
+        "name": "Radio",
+        "note": "phone to tower",
+        "tone": "cyan"
+       },
+       {
+        "name": "Cables",
+        "note": "under the street",
+        "tone": "amber"
+       },
+       {
+        "name": "Database",
+        "note": "your orders",
+        "tone": "green"
+       },
+       {
+        "name": "AI model",
+        "note": "writes answers",
+        "tone": "violet"
+       }
+      ]
+     },
+     "do": [
+      {
+       "at": "r1",
+       "act": "row"
+      },
+      {
+       "at": "r2",
+       "act": "row"
+      }
+     ]
+    },
+    {
+     "at": "r3",
+     "closer": true,
+     "about": "the list is full",
+     "crop": "line",
+     "do": [
+      {
+       "at": "r3",
+       "act": "row"
+      },
+      {
+       "at": "r4",
+       "act": "row"
+      }
+     ]
+    },
+    {
+     "at": "v",
+     "closer": true,
+     "about": "two are cleared",
+     "crop": "line",
+     "do": [
+      {
+       "at": "s1",
+       "act": "stamp",
+       "row": 1,
+       "text": "NOT GUILTY"
+      },
+      {
+       "at": "s2",
+       "act": "stamp",
+       "row": 2,
+       "text": "NOT GUILTY"
+      }
+     ]
+    },
+    {
+     "at": "ph",
+     "use": "phone",
+     "plate": "phone_raw",
+     "about": "the thief is found",
+     "crop": {
+      "part": "rows"
+     },
+     "screen": {
+      "app": "suspects",
+      "title": "Case file",
+      "rows": [
+       {
+        "name": "Radio",
+        "note": "0.03 s",
+        "tone": "cyan",
+        "verdict": "NOT GUILTY"
+       },
+       {
+        "name": "Cables",
+        "note": "0.1 s",
+        "tone": "amber",
+        "verdict": "NOT GUILTY"
+       },
+       {
+        "name": "Database",
+        "note": "3 ms",
+        "tone": "green"
+       },
+       {
+        "name": "AI model",
+        "note": "1.6 s",
+        "tone": "violet"
+       }
+      ]
+     },
+     "do": [
+      {
+       "at": "s3",
+       "act": "stamp",
+       "row": 3,
+       "text": "NOT GUILTY"
+      }
+     ]
+    },
+    {
+     "at": "s4",
+     "closer": true,
+     "about": "the model: guilty",
+     "crop": "line",
+     "do": [
+      {
+       "at": "s4",
+       "act": "stamp",
+       "row": 4,
+       "text": "GUILTY"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
