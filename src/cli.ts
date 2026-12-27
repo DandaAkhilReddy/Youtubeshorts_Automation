@@ -171,8 +171,8 @@ program
       const started = Date.now();
       let lastPercent = -10;
       try {
-        // One recorder at a time (content/recorder.json), asked right before each new recording (src/office/recorder.ts).
-        if (voice === 'tts' && options.format === 'short3') await (await import('./office/recorder')).refuseCloudRecording();
+        // One recorder at a time (content/recorder.json), asked right before each new recording (src/tts/recorder.ts).
+        if (voice === 'tts' && options.format === 'short3') await (await import('./tts/recorder')).refuseCloudRecording();
         const result = await produceShort({
           topicId: topic,
           language,

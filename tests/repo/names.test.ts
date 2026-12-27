@@ -25,7 +25,7 @@ describe("the channel's old names", () => {
       mascot,
       `Dr.${cap(mascot)}`,
       `Doctor ${cap(mascot)}`,
-      `C:\\Dr${cap(mascot)}\\office`,
+      `C:\\Dr${cap(mascot)}\\videos`,
       `@doctor${mascot}`,
       `${mascot}doctor.ai`,
     ]) {

@@ -90,6 +90,9 @@
     "model": "claude-opus-5-5",
     "effort": "high"
   },
+  "recorder": {
+    "branch": "claude/confident-cori-lhocjj"
+  },
   "mode": "review",
   "schedule": {
     "timezone": "Asia/Kolkata",

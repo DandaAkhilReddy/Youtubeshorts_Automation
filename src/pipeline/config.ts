@@ -109,6 +109,13 @@ export const configSchema = z.strictObject({
     model: z.string().min(1),
     effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']),
   }),
+  /**
+   * The branch on origin whose content/recorder.json says who records the 3-minute Shorts (src/tts/recorder.ts). Optional:
+   * without it a cloud session records no new 3-minute take, because it cannot ask.
+   */
+  recorder: z
+    .strictObject({branch: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/, 'a git branch name, without "origin/"')})
+    .optional(),
   // The weekly schedule (src/schedule/settings.ts). Each has defaults, so a config without them still loads.
   /** "review": a week is made on Friday, the owner approves, approved videos go out at their times. "auto": the daily job uploads unreviewed. */
   mode: modeSchema,
