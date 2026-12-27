@@ -36,6 +36,13 @@ const run = (cmd, list) => execFileSync(cmd, list, {encoding: 'utf8', maxBuffer:
 export const largeOf = (plan) => (plan.format === 'wide' ? 4 / 3 : 2);
 /** Bits a second at most. Eight minutes at the rate of a Short would be 1.7 GB; YouTube asks for 8 Mb/s in 1080p and 16 in 1440p. */
 const rate = (opt, wide) => (wide ? (opt.uhd ? '18M' : '10M') : opt.uhd ? '50M' : '15M');
+/**
+ * Remotion's frames are full-range BT.601 (JPEG); phones and YouTube expect limited-range BT.709. setparams writes the
+ * four marks into the pictures: since ffmpeg 8 the options of encode() alone lose two of them.
+ */
+export const COLOURS =
+  'scale=in_color_matrix=bt601:in_range=full:out_color_matrix=bt709:out_range=limited,format=yuv420p,' +
+  'setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709';
 export const encode = (opt, wide) => [
   '-c:v',
   'libx264',
@@ -192,21 +199,8 @@ export async function render(plan, words, opt) {
           scale: opt.half ? 0.5 : opt.uhd ? largeOf(plan) : 1,
           overwrite: true,
         });
-        // Remotion's frames are full-range BT.601 (JPEG); phones and YouTube expect limited-range BT.709
         const part = join(folder, `${p.id}.part.mp4`);
-        run('ffmpeg', [
-          '-y',
-          '-loglevel',
-          'error',
-          '-i',
-          raw,
-          '-map',
-          '0:v:0',
-          '-vf',
-          'scale=in_color_matrix=bt601:in_range=full:out_color_matrix=bt709:out_range=limited,format=yuv420p',
-          ...ENCODE,
-          part,
-        ]);
+        run('ffmpeg', ['-y', '-loglevel', 'error', '-i', raw, '-map', '0:v:0', '-vf', COLOURS, ...ENCODE, part]);
         rmSync(raw);
         const n = Number(
           JSON.parse(

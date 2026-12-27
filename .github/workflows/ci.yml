@@ -91,6 +91,9 @@ jobs:
       - name: Make the example film
         run: npm run news -- example
 
+      - name: Check the example film (size, colours, sound, every picture)
+        run: KIT_CONFIG="$PWD/news/work/example/kit.local.json" node news/kit/kit.mjs verify example en
+
       - name: Keep the example film
         if: always()
         uses: actions/upload-artifact@v7

@@ -121,5 +121,5 @@ for (const lang of langs) {
   step(`finished: ${relative(ROOT, out).startsWith('..') ? out : relative(ROOT, out)}`);
 }
 console.log(`
-There is no voice in it yet: only music and effects. How it is built: news/example/film.json (one line for each picture).
+${fast ? 'Half the size and without sound: that is what --fast is for. Without it: full size, music and effects' : 'There is no voice in it yet: only music and effects'}. How it is built: news/example/film.json (one line for each picture).
 Change a word there and call this again: only what changed is drawn.${langs.length < 2 ? ' The same film in Telugu: npm run news -- example te' : ''}`);

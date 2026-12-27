@@ -24,7 +24,7 @@ import {
   WORK,
 } from './lib.mjs';
 import {drawnFrom} from './print.mjs';
-import {largeOf} from './render.mjs';
+import {COLOURS, encode, largeOf} from './render.mjs';
 
 const {
   planFilm,
@@ -276,6 +276,34 @@ test("the presenter's pictures: two programs at a time, one that was killed, not
     rmSync(dir, {recursive: true, force: true});
   }
 });
+test('render: a drawn picture keeps its colour and carries all four marks, with every version of ffmpeg', () => {
+  const dir = mkdtempSync(join(WORK, 'test-'));
+  try {
+    const run = (cmd, ...a) => {
+      const r = spawnSync(cmd, a);
+      assert.equal(r.status, 0, String(r.stderr));
+      return r.stdout;
+    };
+    const ff = (...a) => run('ffmpeg', '-y', '-loglevel', 'error', ...a);
+    const [raw, out] = [join(dir, 'raw.mp4'), join(dir, 'piece.mp4')];
+    // as Remotion hands a picture over: BT.601, full range
+    const said = 'scale=out_color_matrix=bt601:out_range=full,format=yuv420p';
+    ff(...['-f', 'lavfi', '-i', 'color=0xE03020:s=128x128:r=30:d=0.2,format=rgb24', '-vf', said, '-crf', '4', raw]);
+    ff('-i', raw, '-vf', COLOURS, ...encode({half: true}, false), out);
+    const entries = 'stream=color_range,color_space,color_primaries,color_transfer';
+    const marks = run('ffprobe', '-v', 'error', '-show_entries', entries, '-of', 'csv=p=0', out);
+    assert.equal(String(marks).trim(), 'tv,bt709,bt709,bt709');
+    const yuv = ff('-i', out, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-');
+    const [r, g, b] = [0xe0 / 255, 0x30 / 255, 0x20 / 255];
+    const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const want = [16 + 219 * y, 128 + (224 * (b - y)) / 1.8556, 128 + (224 * (r - y)) / 1.5748];
+    const middle = [yuv[64 * 128 + 64], yuv[128 * 128 + 32 * 64 + 32], yuv[128 * 128 + 64 * 64 + 32 * 64 + 32]];
+    middle.forEach((v, i) => assert.ok(Math.abs(v - want[i]) <= 3, `${middle} instead of ${want.map(Math.round)}`));
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
+});
+
 test('verify: green and dark of a real clip are no fault, a screen that was not filled and a black picture are', () => {
   const dir = mkdtempSync(join(WORK, 'test-'));
   try {
