@@ -32,6 +32,8 @@ from finish_lib import Fault  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CODE = lib.SMALL_CODE[:3] + ["ultrafast"] + lib.SMALL_CODE[4:]  # the same shape, only quicker
+# The marks of the colours, as a drawn piece carries them: since ffmpeg 8 the options in CODE alone lose two of the four.
+MARKS = "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709"
 
 
 def have(package):
@@ -46,7 +48,7 @@ def piece(name, frames, hue=0, size="108x192", source="testsrc2"):
     """A piece as the kit makes it: its own file, beginning with a key picture."""
     out = at(name + ".mp4")
     picture = f"{source}=size={size}:rate=30,hue=h={hue},scale=out_color_matrix=bt709:out_range=limited,format=yuv420p"
-    lib.ffmpeg("-f", "lavfi", "-i", picture, "-frames:v", frames, *CODE, out)
+    lib.ffmpeg("-f", "lavfi", "-i", f"{picture},{MARKS}", "-frames:v", frames, *CODE, out)
     return out
 
 
@@ -160,8 +162,9 @@ class Checking(unittest.TestCase):
     def test_dark_and_still(self):
         # an animated piece, 20 black pictures, 60 pictures that do not move
         dark, still = at("dark.mp4"), at("still.mp4")
-        lib.ffmpeg("-f", "lavfi", "-i", "color=c=black:size=108x192:rate=30", "-frames:v", 20, *CODE, dark)
-        lib.ffmpeg("-f", "lavfi", "-i", "color=c=orange:size=108x192:rate=30", "-frames:v", 60, *CODE, still)
+        for colour, frames, out in (("black", 20, dark), ("orange", 60, still)):
+            picture = f"color=c={colour}:size=108x192:rate=30,{MARKS}"
+            lib.ffmpeg("-f", "lavfi", "-i", picture, "-frames:v", frames, *CODE, out)
         parts, out = [piece("moving", 40), dark, still], at("bad.mp4")
         lib.join(parts, out, tone("bad", 4.2), 4)
         text = " ".join(self.faults(out, 120, (108, 192)))
@@ -205,15 +208,19 @@ class Looking(unittest.TestCase):
         self.assertTrue(os.path.exists(at("watch", "01.jpg")))
 
     def test_grab_gives_the_right_pictures(self):
-        # every picture has its own grey: 2 * n
-        out = at("grey.mp4")
-        picture = "color=black:size=64x64:rate=30,format=yuv420p,geq=lum='16+2*N':cb=128:cr=128"
+        # every picture carries its number in eight stripes, white for 1 and black for 0
+        out = at("numbers.mp4")
+        picture = "color=black:size=64x64:rate=30,format=yuv420p,"
+        picture += "geq=lum='if(bitand(N,pow(2,floor(X/8))),235,16)':cb=128:cr=128"
         lib.ffmpeg("-f", "lavfi", "-i", picture, "-frames:v", 90, *CODE, out)
         want = [0, 7, 8, 9, 50, 89]
-        got = {n: data[0] for n, data in lib.grab(out, want, 64, 64)}
-        self.assertEqual(sorted(got), want)
-        for n, grey in got.items():
-            self.assertAlmostEqual(grey, 2 * n * 255 / 219, delta=3)
+        row = 32 * 64 * 3
+        for n, data in lib.grab(out, want, 64, 64):
+            stripes = [data[row + (8 * i + 4) * 3] for i in range(8)]
+            self.assertTrue(all(v < 40 or v > 215 for v in stripes), stripes)
+            self.assertEqual(sum((v > 127) << i for i, v in enumerate(stripes)), n)
+            want = want[1:]
+        self.assertEqual(want, [])
 
     def test_many_pictures(self):
         video, _ = film("many", (600,))
@@ -236,7 +243,8 @@ class Words(unittest.TestCase):
             page = Image.new("RGB", (540, 960), (30, 60, 120))
             ImageDraw.Draw(page).text((40, 400), text, font=lib.letters("", 70), fill="white")
             page.save(at(f"w{i}.png"))
-            lib.ffmpeg("-loop", 1, "-framerate", 30, "-i", at(f"w{i}.png"), "-frames:v", 40, *CODE, at(f"w{i}.mp4"))
+            source = ("-loop", 1, "-framerate", 30, "-i", at(f"w{i}.png"), "-vf", MARKS)
+            lib.ffmpeg(*source, "-frames:v", 40, *CODE, at(f"w{i}.mp4"))
         lib.join([at("w0.mp4"), at("w1.mp4")], at("words.mp4"))
         hits = finish_read_words.read(at("words.mp4"), [20, 60], ["Old Channel"])
         self.assertEqual([h[0] for h in hits], [60])

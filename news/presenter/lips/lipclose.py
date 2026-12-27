@@ -181,7 +181,9 @@ def save(pictures, out):
     h, w = pictures[0].shape[:2]
     raw = ['-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{w}x{h}', '-r', '25', '-i', '-']
     colour = ['-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv']
-    vf = 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1'
+    # setparams: since ffmpeg 8 the options alone lose two of the four colour marks when the pictures come raw
+    marks = 'setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709'
+    vf = f'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1,{marks}'
     code = ['-c:v', 'libx264', '-preset', 'medium', '-crf', '10', *colour, '-an', '-f', 'mp4', out + '.tmp']
     a = ['ffmpeg', '-y', '-v', 'error', '-threads', '2', *raw, '-vf', vf, *code]
     subprocess.run(a, input=np.stack(pictures).tobytes(), check=True)

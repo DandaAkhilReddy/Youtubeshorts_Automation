@@ -299,7 +299,8 @@ test('verify: green and dark of a real clip are no fault, a screen that was not 
       '-f',
       'lavfi',
       '-i',
-      `${noisy('0x20D040')}[a];${noisy('0x030303')}[b];[a][b]concat=n=2:v=1`,
+      // the marks of the colours stand in the pictures: since ffmpeg 8 the options below alone lose two of them
+      `${noisy('0x20D040')}[a];${noisy('0x030303')}[b];[a][b]concat=n=2:v=1,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709`,
       '-f',
       'lavfi',
       '-i',

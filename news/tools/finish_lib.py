@@ -334,6 +334,15 @@ def link(src, dst):
 # -------------------------------------------------------------------------------------------------- pictures to look at
 
 
+def any_of(tests):
+    """Several tests of an ffmpeg expression, one of which has to be true. Written as a tree: ffmpeg 8 and newer refuse a
+    sum of more than 99 parts in a row."""
+    if len(tests) == 1:
+        return tests[0]
+    half = len(tests) // 2
+    return f"({any_of(tests[:half])}+{any_of(tests[half:])})"
+
+
 def grab(video, frames, w, h, vf=""):
     """These pictures of a film, w x h large, as (number, bytes of RGB), in one walk through the film."""
     need("ffmpeg")
@@ -345,7 +354,7 @@ def grab(video, frames, w, h, vf=""):
             stretches[-1][1] = n
         else:
             stretches.append([n, n])
-    chosen = "+".join(f"between(n\\,{a}\\,{b})" for a, b in stretches)
+    chosen = any_of([f"between(n\\,{a}\\,{b})" for a, b in stretches])
     chain = ",".join(x for x in (f"select='{chosen}'", vf, f"scale={w}:{h}:flags=area") if x)
     reader = subprocess.Popen(
         ["ffmpeg", "-v", "error", "-i", video, "-vf", chain, "-fps_mode", "passthrough"]

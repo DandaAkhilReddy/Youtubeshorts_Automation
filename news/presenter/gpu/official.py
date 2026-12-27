@@ -282,6 +282,8 @@ def encode(frames, path, crf=10):
     """Pictures [T, H, W, 3] (uint8, RGB) as H.264, 25 a second, almost without loss."""
     _, h, w, _ = frames.shape
     raw = ['-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-r', str(FPS), '-i', '-']
+    # setparams: since ffmpeg 8 the options alone lose two of the four colour marks when the pictures come raw
+    marks = 'setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709'
     colour = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv']
     p = subprocess.run(
         [
@@ -291,7 +293,7 @@ def encode(frames, path, crf=10):
             '-y',
             *raw,
             '-vf',
-            'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1',
+            f'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1,{marks}',
         ]
         + ['-c:v', 'libx264', '-preset', 'medium', '-crf', str(crf), *colour, '-an', path],
         input=frames.tobytes(),
