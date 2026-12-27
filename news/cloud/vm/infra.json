@@ -1,0 +1,426 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "base=true: what stays (network, one identity, roles, a storage for the models in the region). machine=true: one machine that can switch itself off. blobData = the built-in role Storage Blob Data Contributor, offRole = Desktop Virtualization Power On Off Contributor: public ids of Azure, the same for everybody."
+  },
+  "parameters": {
+    "base": {
+      "type": "bool"
+    },
+    "machine": {
+      "type": "bool"
+    },
+    "autoShutdown": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "needs the resource provider Microsoft.DevTestLab to be registered"
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "mainStorage": {
+      "type": "string",
+      "metadata": {
+        "description": "your storage account, which exists already; files are exchanged through a container of its own (gpuwork)"
+      }
+    },
+    "packStorage": {
+      "type": "string",
+      "defaultValue": "[concat('stgpupack', uniqueString(resourceGroup().id, parameters('location')))]"
+    },
+    "vmName": {
+      "type": "string",
+      "defaultValue": "vm-presenter-0"
+    },
+    "vmSize": {
+      "type": "string",
+      "defaultValue": "Standard_NC24ads_A100_v4"
+    },
+    "spot": {
+      "type": "bool",
+      "defaultValue": false
+    },
+    "spotMaxPrice": {
+      "type": "string",
+      "defaultValue": "1.6",
+      "metadata": {
+        "description": "dollars an hour; above it Azure takes the spot machine away"
+      }
+    },
+    "imageVersion": {
+      "type": "string",
+      "defaultValue": "latest"
+    },
+    "sshPublicKey": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Azure wants one. vm.py makes a random one whose private half never existed; nobody can sign in"
+      }
+    },
+    "customData": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "cloud-init, base64; it holds no secret"
+      }
+    },
+    "shutdownTime": {
+      "type": "string",
+      "defaultValue": "2359",
+      "metadata": {
+        "description": "HHmm UTC"
+      }
+    },
+    "zone": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "1 or 2: ask in this zone; empty: anywhere in the region"
+      }
+    },
+    "identityLocation": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "one identity serves the machines of all regions"
+      }
+    }
+  },
+  "variables": {
+    "suffix": "[concat('-', parameters('location'))]",
+    "tags": {
+      "project": "news-films",
+      "purpose": "rented-computers"
+    },
+    "vnet": "[concat('vnet-presenter-gpu', variables('suffix'))]",
+    "nsg": "[concat('nsg-presenter-gpu', variables('suffix'))]",
+    "identity": "id-presenter-gpu",
+    "identityId": "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identity'))]",
+    "subnetId": "[resourceId('Microsoft.Network/virtualNetworks/subnets', variables('vnet'), 'gpu')]",
+    "blobData": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'ba92f5b4-2d11-453d-a403-e96b0029c9fe')]",
+    "offRole": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '40c5ff49-9181-41f8-ae61-143b0e78555e')]"
+  },
+  "resources": [
+    {
+      "condition": "[parameters('base')]",
+      "type": "Microsoft.Network/networkSecurityGroups",
+      "apiVersion": "2024-01-01",
+      "name": "[variables('nsg')]",
+      "location": "[parameters('location')]",
+      "tags": "[variables('tags')]",
+      "properties": {
+        "securityRules": []
+      }
+    },
+    {
+      "condition": "[parameters('base')]",
+      "type": "Microsoft.Network/virtualNetworks",
+      "apiVersion": "2024-01-01",
+      "name": "[variables('vnet')]",
+      "location": "[parameters('location')]",
+      "tags": "[variables('tags')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/networkSecurityGroups', variables('nsg'))]"
+      ],
+      "properties": {
+        "addressSpace": {
+          "addressPrefixes": [
+            "10.77.0.0/24"
+          ]
+        },
+        "subnets": [
+          {
+            "name": "gpu",
+            "properties": {
+              "addressPrefix": "10.77.0.0/27",
+              "defaultOutboundAccess": false,
+              "networkSecurityGroup": {
+                "id": "[resourceId('Microsoft.Network/networkSecurityGroups', variables('nsg'))]"
+              },
+              "serviceEndpoints": [
+                {
+                  "service": "Microsoft.Storage"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "condition": "[parameters('base')]",
+      "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "apiVersion": "2023-01-31",
+      "name": "[variables('identity')]",
+      "location": "[parameters('identityLocation')]",
+      "tags": "[variables('tags')]"
+    },
+    {
+      "condition": "[parameters('base')]",
+      "type": "Microsoft.Storage/storageAccounts",
+      "apiVersion": "2023-05-01",
+      "name": "[parameters('packStorage')]",
+      "location": "[parameters('location')]",
+      "tags": "[variables('tags')]",
+      "kind": "StorageV2",
+      "sku": {
+        "name": "Standard_LRS"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/virtualNetworks', variables('vnet'))]"
+      ],
+      "properties": {
+        "accessTier": "Hot",
+        "allowBlobPublicAccess": false,
+        "allowSharedKeyAccess": false,
+        "allowCrossTenantReplication": false,
+        "minimumTlsVersion": "TLS1_2",
+        "supportsHttpsTrafficOnly": true,
+        "defaultToOAuthAuthentication": true,
+        "networkAcls": {
+          "defaultAction": "Deny",
+          "bypass": "None",
+          "ipRules": [],
+          "virtualNetworkRules": [
+            {
+              "id": "[variables('subnetId')]",
+              "action": "Allow"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "condition": "[parameters('base')]",
+      "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+      "apiVersion": "2023-05-01",
+      "name": "[concat(parameters('mainStorage'), '/default/gpuwork')]",
+      "properties": {
+        "publicAccess": "None"
+      }
+    },
+    {
+      "condition": "[parameters('base')]",
+      "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+      "apiVersion": "2023-05-01",
+      "name": "[concat(parameters('packStorage'), '/default/pack')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Storage/storageAccounts', parameters('packStorage'))]"
+      ],
+      "properties": {
+        "publicAccess": "None"
+      }
+    },
+    {
+      "condition": "[parameters('base')]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "name": "[guid(variables('identityId'), parameters('mainStorage'), 'gpuwork')]",
+      "scope": "[concat('Microsoft.Storage/storageAccounts/', parameters('mainStorage'), '/blobServices/default/containers/gpuwork')]",
+      "dependsOn": [
+        "[variables('identityId')]",
+        "[resourceId('Microsoft.Storage/storageAccounts/blobServices/containers', parameters('mainStorage'), 'default', 'gpuwork')]"
+      ],
+      "properties": {
+        "roleDefinitionId": "[variables('blobData')]",
+        "principalId": "[reference(variables('identityId'), '2023-01-31').principalId]",
+        "principalType": "ServicePrincipal",
+        "description": "The GPU machine may read and write only this container, not your other files."
+      }
+    },
+    {
+      "condition": "[parameters('base')]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "name": "[guid(variables('identityId'), parameters('packStorage'), 'pack')]",
+      "scope": "[concat('Microsoft.Storage/storageAccounts/', parameters('packStorage'), '/blobServices/default/containers/pack')]",
+      "dependsOn": [
+        "[variables('identityId')]",
+        "[resourceId('Microsoft.Storage/storageAccounts/blobServices/containers', parameters('packStorage'), 'default', 'pack')]"
+      ],
+      "properties": {
+        "roleDefinitionId": "[variables('blobData')]",
+        "principalId": "[reference(variables('identityId'), '2023-01-31').principalId]",
+        "principalType": "ServicePrincipal"
+      }
+    },
+    {
+      "condition": "[parameters('machine')]",
+      "type": "Microsoft.Network/publicIPAddresses",
+      "apiVersion": "2024-01-01",
+      "name": "[concat(parameters('vmName'), '-ip')]",
+      "location": "[parameters('location')]",
+      "tags": "[variables('tags')]",
+      "sku": {
+        "name": "Standard"
+      },
+      "properties": {
+        "publicIPAllocationMethod": "Static",
+        "publicIPAddressVersion": "IPv4",
+        "deleteOption": "Delete"
+      }
+    },
+    {
+      "condition": "[parameters('machine')]",
+      "type": "Microsoft.Network/networkInterfaces",
+      "apiVersion": "2024-01-01",
+      "name": "[concat(parameters('vmName'), '-nic')]",
+      "location": "[parameters('location')]",
+      "tags": "[variables('tags')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/publicIPAddresses', concat(parameters('vmName'), '-ip'))]",
+        "[resourceId('Microsoft.Network/virtualNetworks', variables('vnet'))]"
+      ],
+      "properties": {
+        "enableAcceleratedNetworking": true,
+        "ipConfigurations": [
+          {
+            "name": "main",
+            "properties": {
+              "privateIPAllocationMethod": "Dynamic",
+              "subnet": {
+                "id": "[variables('subnetId')]"
+              },
+              "publicIPAddress": {
+                "id": "[resourceId('Microsoft.Network/publicIPAddresses', concat(parameters('vmName'), '-ip'))]",
+                "properties": {
+                  "deleteOption": "Delete"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "condition": "[parameters('machine')]",
+      "type": "Microsoft.Compute/virtualMachines",
+      "apiVersion": "2024-07-01",
+      "name": "[parameters('vmName')]",
+      "location": "[parameters('location')]",
+      "tags": "[variables('tags')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/networkInterfaces', concat(parameters('vmName'), '-nic'))]",
+        "[variables('identityId')]"
+      ],
+      "identity": {
+        "type": "UserAssigned",
+        "userAssignedIdentities": {
+          "[variables('identityId')]": {}
+        }
+      },
+      "properties": {
+        "hardwareProfile": {
+          "vmSize": "[parameters('vmSize')]"
+        },
+        "priority": "[if(parameters('spot'), 'Spot', 'Regular')]",
+        "evictionPolicy": "[if(parameters('spot'), 'Delete', null())]",
+        "billingProfile": "[if(parameters('spot'), createObject('maxPrice', json(parameters('spotMaxPrice'))), null())]",
+        "storageProfile": {
+          "imageReference": {
+            "publisher": "microsoft-dsvm",
+            "offer": "ubuntu-hpc",
+            "sku": "2204",
+            "version": "[parameters('imageVersion')]"
+          },
+          "osDisk": {
+            "name": "[concat(parameters('vmName'), '-os')]",
+            "createOption": "FromImage",
+            "diskSizeGB": 128,
+            "caching": "ReadOnly",
+            "deleteOption": "Delete",
+            "managedDisk": {
+              "storageAccountType": "Premium_LRS"
+            }
+          }
+        },
+        "osProfile": {
+          "computerName": "presenter",
+          "adminUsername": "gpuadmin",
+          "customData": "[if(empty(parameters('customData')), null(), parameters('customData'))]",
+          "linuxConfiguration": {
+            "disablePasswordAuthentication": true,
+            "provisionVMAgent": true,
+            "patchSettings": {
+              "patchMode": "ImageDefault"
+            },
+            "ssh": {
+              "publicKeys": [
+                {
+                  "path": "/home/gpuadmin/.ssh/authorized_keys",
+                  "keyData": "[parameters('sshPublicKey')]"
+                }
+              ]
+            }
+          }
+        },
+        "networkProfile": {
+          "networkInterfaces": [
+            {
+              "id": "[resourceId('Microsoft.Network/networkInterfaces', concat(parameters('vmName'), '-nic'))]",
+              "properties": {
+                "primary": true,
+                "deleteOption": "Delete"
+              }
+            }
+          ]
+        }
+      },
+      "zones": "[if(empty(parameters('zone')), null(), array(parameters('zone')))]"
+    },
+    {
+      "condition": "[parameters('machine')]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "name": "[guid(parameters('vmName'), variables('identityId'), 'off')]",
+      "scope": "[concat('Microsoft.Compute/virtualMachines/', parameters('vmName'))]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Compute/virtualMachines', parameters('vmName'))]"
+      ],
+      "properties": {
+        "roleDefinitionId": "[variables('offRole')]",
+        "principalId": "[reference(variables('identityId'), '2023-01-31').principalId]",
+        "principalType": "ServicePrincipal",
+        "description": "The GPU machine may switch itself off (built-in role, only for this one machine)."
+      }
+    },
+    {
+      "condition": "[and(parameters('machine'), parameters('autoShutdown'))]",
+      "type": "Microsoft.DevTestLab/schedules",
+      "apiVersion": "2018-09-15",
+      "name": "[concat('shutdown-computevm-', parameters('vmName'))]",
+      "location": "[parameters('location')]",
+      "tags": "[variables('tags')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Compute/virtualMachines', parameters('vmName'))]"
+      ],
+      "properties": {
+        "status": "Enabled",
+        "taskType": "ComputeVmShutdownTask",
+        "dailyRecurrence": {
+          "time": "[parameters('shutdownTime')]"
+        },
+        "timeZoneId": "UTC",
+        "notificationSettings": {
+          "status": "Disabled"
+        },
+        "targetResourceId": "[resourceId('Microsoft.Compute/virtualMachines', parameters('vmName'))]"
+      }
+    }
+  ],
+  "outputs": {
+    "packStorage": {
+      "type": "string",
+      "value": "[parameters('packStorage')]"
+    },
+    "clientId": {
+      "type": "string",
+      "value": "[reference(variables('identityId'), '2023-01-31').clientId]"
+    }
+  }
+}

@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""kitr <workshop> <command and arguments as for kit.mjs>: a drawing command on the bench (rented computers, bench.py).
+
+  kitr w1 check my-film en          kitr w1 stills my-film en all --sheet
+  kitr w1 real <arguments of news/kit/real/import.py>
+Same arguments, same output, every file comes back to its place. When the bench is not up or cannot do it, one line says so
+and the command runs on this computer. KITR_HERE=1: always here.
+"""
+
+import fcntl, json, os, socket, subprocess, sys, time
+
+A = sys.argv[1:]
+HOME = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.dirname(HOME))
+import settings
+
+PY = settings.where.python()
+ROOM = os.environ.get('BENCH_ROOM') or settings.where.FAST + '/bench'
+SOCK, READY = ROOM + '/hub.sock', ROOM + '/READY'
+STATE = os.environ.get('BENCH_STATE') or settings.STATE + '/bench/state.json'
+if len(A) < 2:
+    sys.exit(__doc__)
+# the kit always runs from the repository
+os.environ['KIT_CONFIG'] = f'{settings.where.shop(A.pop(0))}/kit.local.json'
+os.chdir(settings.where.ROOT)
+
+
+def here(why):
+    if why:
+        print(f'kitr: {why}; it runs on this computer', flush=True)
+    if A[:1] == ['real']:
+        os.execvp(PY, [PY, '-I', 'news/kit/real/import.py', *A[1:]])
+    os.execvp('node', ['node', 'news/kit/kit.mjs', *A])
+
+
+if A[0] not in ('check', 'stills', 'host', 'plan', 'captions', 'real') or os.environ.get('KITR_HERE'):
+    here('')
+
+
+def reach():
+    """the hub's socket. While READY is there but nobody answers, the hub is being changed: that takes some seconds,
+    then it goes on"""
+    end = time.time() + 150
+    said = looked = False
+    while True:
+        try:
+            c = socket.socket(socket.AF_UNIX)
+            c.settimeout(5)
+            c.connect(SOCK)
+            return c
+        except OSError:
+            if not os.path.exists(READY) or time.time() > end:
+                here('the bench is not up')
+            # is there a hub at all? The program that has it holds this lock for its whole life
+            if not looked and time.time() > end - 145:
+                looked = True
+                try:
+                    with open(STATE + '.lock', 'a') as f:
+                        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    subprocess.Popen(
+                        [sys.executable, HOME + '/bench.py', 'again'],
+                        stdin=subprocess.DEVNULL,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        start_new_session=True,
+                    )
+                except OSError:
+                    pass
+            if not said and time.time() > end - 142:
+                said = True
+                print('kitr: the bench is being changed, a moment', flush=True)
+            time.sleep(0.5)
+
+
+b = b''
+why = 'the bench is not up'
+try:
+    c = reach()
+    c.sendall(
+        json.dumps(
+            {
+                'do': 'kit',
+                'cwd': os.getcwd(),
+                'argv': A,
+                'env': {k: v for k, v in os.environ.items() if k.startswith('KIT_')},
+                'whole': bool(os.environ.get('BENCH_WHOLE')),
+            }
+        ).encode()
+        + b'\n'
+    )
+    c.settimeout(25)
+    why = 'the bench has stopped answering'
+    while x := c.recv(1 << 16):
+        b += x
+        while b'\n' in b:
+            l, b = b.split(b'\n', 1)
+            d = json.loads(l)
+            if 't' in d:
+                sys.stdout.write(d['t'])
+                sys.stdout.flush()
+            elif 'end' in d:
+                sys.exit(d['end'])
+            elif 'no' in d:
+                here('the bench could not do it (' + d['no'] + ')')
+except (OSError, ValueError) as e:
+    pass
+here(why)
