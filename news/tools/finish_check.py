@@ -135,16 +135,14 @@ def check(video, frames=None, size=(1080, 1920), dark_ok=(), still_ok=(), shots=
     def wanted(a, b, allowed):
         return any(x - 3 <= a and b <= y + 3 for x, y in allowed)
 
-    light, at, low, high = [], 0, 255, 0
+    light, at, ends = [], 0, {"YMIN": 255, "YMAX": 0, "UMIN": 255, "UMAX": 0, "VMIN": 255, "VMAX": 0}
     for line in walk.stdout.split("\n"):
         t = re.search(r"pts_time:([\d.]+)", line)
         if t:
             at = round(float(t[1]) * FPS)
-        end = re.search(r"\.Y(MIN|MAX)=([\d.]+)", line)
-        if end and end[1] == "MIN":
-            low = min(low, float(end[2]))
-        elif end:
-            high = max(high, float(end[2]))
+        end = re.search(r"\.([YUV]M(?:IN|AX))=([\d.]+)", line)
+        if end:
+            ends[end[1]] = (min if end[1][2] == "I" else max)(ends[end[1]], float(end[2]))
         y = re.search(r"\.YAVG=([\d.]+)", line)
         if y:
             # a film's black is 16 and its white 235: back to 0 to 255
@@ -162,8 +160,12 @@ def check(video, frames=None, size=(1080, 1920), dark_ok=(), still_ok=(), shots=
         not bad and bool(light),
         f"dark places: {'; '.join(bad[:8]) or 'none'} (the darkest picture {darkest:.0f} of 255)",
     )
-    # captions are white with a dark edge. Neither a black nor a white: the range was squeezed twice, everything looks flat
-    judge(low < 24 or high > 226, f"black and white: from {low:.0f} to {high:.0f} (black is 16, white 235)")
+    # captions are white with a dark edge. A range squeezed twice turns this white into 218 and black into 30, and no colour
+    # leaves 30 to 226: everything looks flat
+    low, high = ends["YMIN"], ends["YMAX"]
+    pale = min(ends["UMIN"], ends["VMIN"]) >= 26 and max(ends["UMAX"], ends["VMAX"]) <= 230
+    flat = low >= 24 and 208 <= high <= 226 and pale
+    judge(not flat, f"black and white: from {low:.0f} to {high:.0f} (black is 16, white 235)")
     starts = [float(x) for x in re.findall(r"freeze_start: ([\d.]+)", walk.stderr)]
     ends = [float(x) for x in re.findall(r"freeze_end: ([\d.]+)", walk.stderr)]
     still = [(round(a * FPS), round(b * FPS)) for a, b in zip(starts, ends + [n / FPS] * (len(starts) - len(ends)))]

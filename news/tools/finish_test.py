@@ -184,14 +184,19 @@ class Checking(unittest.TestCase):
         )
 
     def test_a_range_squeezed_twice(self):
-        # finished pictures taken for full range: black and white both turn grey
-        picture = "testsrc2=size=108x192:rate=30,scale=out_color_matrix=bt709:out_range=limited,format=yuv420p,"
+        # finished pictures taken for full range: black and white both turn grey. As large as a real film, with a white and a
+        # black bar like a caption
+        picture = "testsrc2=size=1080x1920:rate=30,drawbox=x=100:y=1400:w=800:h=160:color=white:t=fill,"
+        picture += "drawbox=x=100:y=1600:w=800:h=160:color=black:t=fill,"
+        picture += "scale=out_color_matrix=bt709:out_range=limited,format=yuv420p,"
         squeeze = "lutyuv=y=16+val*219/255:u=128+(val-128)*224/255:v=128+(val-128)*224/255,"
         for name, more in (("full", ""), ("flat", squeeze)):
-            lib.ffmpeg("-f", "lavfi", "-i", picture + more + MARKS, "-frames:v", 60, *CODE, at(name + ".mp4"))
-            lib.join([at(name + ".mp4")], at(name + "-film.mp4"), tone(name, 2.2), 2)
-        self.assertEqual(self.faults(at("full-film.mp4"), 60, (108, 192)), [])
-        self.assertIn("black and white", " ".join(self.faults(at("flat-film.mp4"), 60, (108, 192))))
+            lib.ffmpeg("-f", "lavfi", "-i", picture + more + MARKS, "-frames:v", 45, *CODE, at(name + ".mp4"))
+            lib.join([at(name + ".mp4")], at(name + "-film.mp4"), tone(name, 1.7), 1.5)
+        self.assertEqual(self.faults(at("full-film.mp4"), 45, (1080, 1920)), [])
+        said = self.faults(at("flat-film.mp4"), 45, (1080, 1920))
+        self.assertEqual(len(said), 1, said)
+        self.assertRegex(said[0], r"black and white: from (2[5-9]|3\d) to 21\d ")
 
     def test_loudness(self):
         parts, _ = piece("p", 90), 0

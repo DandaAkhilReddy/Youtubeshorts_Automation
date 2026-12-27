@@ -251,22 +251,25 @@ def own_light(i):
 
 
 def ends():
-    """The darkest and the brightest of the film, each on at least a two-thousandth of a picture, at its key pictures (every
-    two seconds and where a piece begins). Black is 16 and white 235."""
+    """The ends of brightness and of colour, each on at least a two-thousandth of a picture, at the key pictures of the film
+    (every two seconds and where a piece begins). Black is 16, white 235, the strongest colours 16 and 240."""
     code = ["ffmpeg", "-loglevel", "error", "-skip_frame", "nokey", "-i", video, "-an", "-fps_mode", "passthrough"]
     pipe = subprocess.Popen([*code, "-f", "rawvideo", "-pix_fmt", "yuv420p", "-"], stdout=subprocess.PIPE)
-    low, high, points = 255, 0, v["width"] * v["height"]
+    found, points = [255, 0, 255, 0], v["width"] * v["height"]
     while len(raw := pipe.stdout.read(points * 3 // 2)) == points * 3 // 2:
-        part = np.frombuffer(raw, np.uint8, points)[:: max(1, points // (1080 * 1920))]
-        dark, light = np.percentile(part, [0.05, 99.95])
-        low, high = min(low, int(dark)), max(high, int(light))
+        step = max(1, points // (1080 * 1920))
+        for k, part in ((0, np.frombuffer(raw, np.uint8, points)), (2, np.frombuffer(raw, np.uint8, offset=points))):
+            low, high = np.percentile(part[::step], [0.05, 99.95])
+            found[k : k + 2] = min(found[k], int(low)), max(found[k + 1], int(high))
     pipe.wait()
-    return low, high
+    return found
 
 
-low, high = ends()
-# captions are white with a dark edge. Neither a black nor a white: the range was squeezed twice, everything looks flat
-say(low < 24 or high > 226, f"black and white: from {low} to {high} (black is 16, white 235)")
+low, high, least, most = ends()
+# captions are white with a dark edge. A range squeezed twice turns this white into 218 and black into 30, and no colour
+# leaves 30 to 226: everything looks flat
+flat = low >= 24 and 208 <= high <= 226 and least >= 26 and most <= 230
+say(not flat, f"black and white: from {low} to {high} (black is 16, white 235)")
 shown = has_screen()
 luma, green, small = [], [], {}
 still, calm_still, run, before, was_quiet = (0, 0), (0, 0), 0, None, False
