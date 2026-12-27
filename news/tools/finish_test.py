@@ -102,6 +102,15 @@ class Joining(unittest.TestCase):
         self.assertEqual([lib.packets(x) for x in again], [40, 25, 70])
         self.assertEqual([seen(x) for x in again], [seen(x) for x in self.parts])
 
+    def test_the_pictures_keep_their_distance(self):
+        # also across the joins, and joined a second time: 512 of the 15360 parts of a second
+        parts = [piece(f"step-{n}", n) for n in (67, 128, 119)]
+        lib.join(parts, at("steps.mp4"))
+        lib.join(lib.split(at("steps.mp4"), [67, 195], at("steps")), at("steps-again.mp4"))
+        for name in ("steps.mp4", "steps-again.mp4"):
+            times = sorted(int(x.strip(",")) for x in lib.probe(at(name), "packet=pts").split())
+            self.assertEqual({b - a for a, b in zip(times, times[1:])}, {512}, name)
+
     def test_no_cut_inside_a_piece(self):
         with self.assertRaisesRegex(Fault, "no piece begins there"):
             lib.split(self.film, [50], at("wrong"))

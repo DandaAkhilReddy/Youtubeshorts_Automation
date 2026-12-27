@@ -24,7 +24,7 @@ import {
   WORK,
 } from './lib.mjs';
 import {drawnFrom} from './print.mjs';
-import {COLOURS, encode, largeOf} from './render.mjs';
+import {COLOURS, encode, largeOf, listOf} from './render.mjs';
 
 const {
   planFilm,
@@ -299,6 +299,35 @@ test('render: a drawn picture keeps its colour and carries all four marks, with 
     const want = [16 + 219 * y, 128 + (224 * (b - y)) / 1.8556, 128 + (224 * (r - y)) / 1.5748];
     const middle = [yuv[64 * 128 + 64], yuv[128 * 128 + 32 * 64 + 32], yuv[128 * 128 + 64 * 64 + 32 * 64 + 32]];
     middle.forEach((v, i) => assert.ok(Math.abs(v - want[i]) <= 3, `${middle} instead of ${want.map(Math.round)}`));
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
+});
+
+test('render: joined pieces keep the distance of their pictures, with every version of ffmpeg', () => {
+  const dir = mkdtempSync(join(WORK, 'test-'));
+  try {
+    const run = (cmd, ...a) => {
+      const r = spawnSync(cmd, a, {encoding: 'utf8'});
+      assert.equal(r.status, 0, r.stderr);
+      return r.stdout;
+    };
+    const ff = (...a) => run('ffmpeg', '-y', '-loglevel', 'error', ...a);
+    let at = 0;
+    const pieces = [67, 128, 119].map((n) => ({from: at, to: (at += n)}));
+    const file = (p) => join(dir, `${p.from}.mp4`);
+    for (const p of pieces) {
+      const picture = ['-f', 'lavfi', '-i', 'testsrc2=size=108x192:rate=30', '-frames:v', String(p.to - p.from)];
+      ff(...picture, ...encode({half: true}, false), '-pix_fmt', 'yuv420p', file(p));
+    }
+    writeFileSync(join(dir, 'list.txt'), listOf(pieces, file));
+    const out = join(dir, 'joined.mp4');
+    ff('-f', 'concat', '-safe', '0', '-i', join(dir, 'list.txt'), '-c', 'copy', '-video_track_timescale', '15360', out);
+    const times = run('ffprobe', '-v', 'error', '-show_entries', 'packet=pts', '-of', 'csv=p=0', out);
+    const pts = times.split('\n').filter(Boolean).map(parseFloat);
+    pts.sort((a, b) => a - b);
+    assert.equal(pts.length, 314);
+    assert.deepEqual([...new Set(pts.slice(1).map((t, i) => t - pts[i]))], [512]);
   } finally {
     rmSync(dir, {recursive: true, force: true});
   }

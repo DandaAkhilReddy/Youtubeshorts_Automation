@@ -88,11 +88,9 @@ jobs:
       - name: Tests of the tools
         run: npm run news:test -- tools
 
+      # it ends with the final check of a film: size, colours, sound, every picture
       - name: Make the example film
         run: npm run news -- example
-
-      - name: Check the example film (size, colours, sound, every picture)
-        run: KIT_CONFIG="$PWD/news/work/example/kit.local.json" node news/kit/kit.mjs verify example en
 
       - name: Keep the example film
         if: always()

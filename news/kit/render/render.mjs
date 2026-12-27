@@ -74,6 +74,13 @@ export const encode = (opt, wide) => [
   '15360',
 ];
 
+/**
+ * The list with which ffmpeg joins pieces, each with its exact length: since ffmpeg 8 a file says it only in whole
+ * milliseconds, and the next piece would begin a hair too early.
+ */
+export const listOf = (pieces, file) =>
+  pieces.map((p) => `file '${file(p)}'\nduration ${((p.to - p.from) / 30).toFixed(6)}`).join('\n');
+
 /** What a piece is drawn from: code, its part of the plan with frames from its own start, photographs, the presenter's pictures. */
 export function printOf(p, plan, hosts, ENCODE, dated = false) {
   const shots = plan.shots.filter((s) => s.from >= p.from && s.to <= p.to);
@@ -241,7 +248,7 @@ export async function render(plan, words, opt) {
     const out = join(dir, 'out', `${plan.film}-${plan.lang}-${words.join('-')}${kind}.mp4`);
     mkdirSync(join(dir, 'out'), {recursive: true});
     const list = join(folder, 'excerpt.txt');
-    writeFileSync(list, part.map((p) => `file '${file(p)}'`).join('\n'));
+    writeFileSync(list, listOf(part, file));
     const {input, filter, what} = sound(plan, dir, opt.half);
     const [a, b] = [part[0].from / 30, part[part.length - 1].to / 30];
     run('ffmpeg', [
@@ -286,7 +293,7 @@ export async function render(plan, words, opt) {
   const out = opt.out ?? join(dir, 'out', `${plan.film}-${plan.lang}${kind}.mp4`);
   mkdirSync(join(dir, 'out'), {recursive: true});
   const list = join(folder, 'list.txt');
-  writeFileSync(list, pieces.map((p) => `file '${file(p)}'`).join('\n'));
+  writeFileSync(list, listOf(pieces, file));
   const {input, filter, what} = sound(plan, dir, opt.half);
   const seconds = (plan.frames / 30).toFixed(6);
   run('ffmpeg', [

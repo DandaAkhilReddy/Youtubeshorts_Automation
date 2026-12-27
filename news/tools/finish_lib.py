@@ -161,10 +161,13 @@ def join(files, out, sound=None, seconds=None, copy_sound=False):
         )
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     listed, part = out + ".list.txt", out + ".part.mp4"
+    counts = [packets(f) for f in files]
     with open(listed, "w", encoding="utf-8") as f:
-        for x in files:
+        for x, n in zip(files, counts):
             path = os.path.abspath(x).replace("'", "'\\''")
-            f.write(f"file '{path}'\n")
+            # with its exact length: since ffmpeg 8 a file says it only in whole milliseconds, and the next piece would
+            # begin a hair too early
+            f.write(f"file '{path}'\nduration {n / FPS:.6f}\n")
     more, code = [], ["-map", "0:v:0"]
     if sound:
         more = ["-i", sound]
@@ -178,7 +181,7 @@ def join(files, out, sound=None, seconds=None, copy_sound=False):
             *("-f", "concat", "-safe", "0", "-i", listed, *more, *code, "-c:v", "copy"),
             *("-video_track_timescale", "15360", "-movflags", "+faststart", part),
         )
-        want, got = sum(packets(f) for f in files), packets(part)
+        want, got = sum(counts), packets(part)
         if want != got:
             raise Fault(f"not joined: {got} pictures instead of {want}")
         os.replace(part, out)
