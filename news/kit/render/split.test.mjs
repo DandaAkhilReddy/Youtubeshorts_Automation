@@ -200,6 +200,16 @@ test('captions on the seam: large, two to five words, one alone only when it is 
   assert.ok(cut.includes('Wait!') && cut.every((t) => t === 'Wait!' || t.includes(' ')), cut.join(' | '));
   setStage();
 });
+test('the box of a Telugu word reaches under its lowest sign: a second consonant, and the hook of the vowel sign ai', () => {
+  const down = (text) => {
+    const film = {film: 't', scenes: [{id: 'a', narration: {te: text}, shots: []}]};
+    const w = estimateWords(film, 'te');
+    return Math.min(...captionCards(w.words, {}, w.frames, 'te').cards.map((c) => c.pill.down));
+  };
+  assert.ok(down('మన మాట') < 0.3);
+  // measured in Anek Telugu 800: the hook of ai goes 0.37 em under the line
+  for (const word of ['పాడైన', 'మీరైతే', 'మొదలైంది', 'కష్టమైన']) assert.ok(down(word) >= 0.4, `${word} ${down(word)}`);
+});
 test('the stage of one film does not stay for the next; the form is in the fingerprint, an older film has none', () => {
   const p = planOf(example);
   const seam = [...kit.CAPTION_SEAM];

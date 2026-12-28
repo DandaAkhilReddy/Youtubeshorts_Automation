@@ -15,7 +15,7 @@ const SMALLEST = 68 / 78;
  * Telugu has signs over and under its letters. How far the ink of Anek Telugu 800 goes from the baseline, in em, by what is
  * joined below: most second consonants, and the few that hang lower. Measured with kit.mjs captions, which also checks it.
  */
-const JOINED = /\u0C4D[\u0C15-\u0C39]/u;
+const JOINED = /\u0C4D[\u0C15-\u0C39]|\u0C48/u; // and the vowel sign ai: its hook goes 0.37 em under the line
 const LOW = /\u0C4D[ఖఘఛఝఠఢథధఫభ]|ప్త|\u0C4D[\u0C15-\u0C39]\u0C4D[\u0C15-\u0C39]|\u0C43|\u0C4D[\u0C15-\u0C39]\u0C43/u;
 export const pillOf = (texts: string[]): {up: number; down: number} => {
   const text = texts.filter((t) => scriptOf(t)).join(' ');
