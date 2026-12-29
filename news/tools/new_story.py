@@ -13,10 +13,10 @@ each marker. The words are never changed. Read the result and move what does not
 at which the picture should change. The other languages stay empty until you write them, with the SAME markers in each
 scene. --again writes over a story.json that is there already.
 
-A good script: 200 to 330 English words (75 to 150 seconds, never over 176), the unbelievable thing in the first
-sentence, one thing at a time, every number written the way it is spoken, one real question at the end. The last scene
-is "outro" with the marker {sub}: the sentence that is the same in every film, so that the presenter's clip for it is
-made only once.
+A good script: 160 to 230 English words (65 to 90 seconds, never over 176), the unbelievable thing in the first
+sentence, one thing at a time, every number written the way it is spoken, at the end the beats of RULES.md section 15
+(the story and the viewer, the comments and the next topic, one friend to send it to). The last scene is "outro" with
+the marker {sub}: the sentence that is the same in every film, so that the presenter's clip for it is made only once.
 """
 
 import datetime

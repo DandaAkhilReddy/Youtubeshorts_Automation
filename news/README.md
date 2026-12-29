@@ -1,6 +1,6 @@
 # News videos with a presenter
 
-Everything we use to make our daily news videos: vertical films of 90 to 150 seconds with real videos, photographs, documents and flights over the map above, a talking presenter below, and captions word by word. The same film in several languages.
+Everything we use to make our daily news videos: vertical films of 65 to 90 seconds with real videos, photographs, documents and flights over the map above, a talking presenter below, and captions word by word. The same film in several languages.
 
 You bring a true story, a voice and, if you like, your own face. The tools do the rest on your computer. Three steps can cost money (the voice, the graphics card, rented computers), and none of them does anything without `--go`.
 
@@ -60,8 +60,8 @@ What makes a good one is in **[RULES.md](RULES.md)**. It is the most valuable fi
 |---|---|---|
 | Example, script, checks, directing, drawing, finishing | your computer | nothing |
 | Trying the whole way without an account | nothing: `record --pretend` makes a trial voice, a murmur with the times of the words | nothing |
-| The voice | an [ElevenLabs](https://elevenlabs.io) account with an API key and a voice | 1 credit a letter, on some plans half: 800 to 1,800 for two minutes in one language |
-| Your own talking face | a computer with an NVIDIA card of 24 GB or more, yours or rented for some minutes | rented 0.08 to 0.32 dollars a piece of 3 seconds: 2 to 3 dollars for a film of two minutes, second tries included |
+| The voice | an [ElevenLabs](https://elevenlabs.io) account with an API key and a voice | 1 credit a letter, on some plans half: 500 to 1,300 for a film of 65 to 90 seconds in one language |
+| Your own talking face | a computer with an NVIDIA card of 24 GB or more, yours or rented for some minutes | rented 0.08 to 0.32 dollars a piece of 3 seconds: 1 to 2 dollars for a film of 65 to 90 seconds, second tries included |
 | No own face | nothing: `figure` draws a presenter | nothing |
 | Drawing 4K faster | your own Azure account, [cloud/README.md](cloud/README.md) | 1 to 1.40 dollars a film, 20 to 30 minutes. On our 4 cores it is 1 to 3 hours and free |
 | Teams of agents | [Claude Code](https://claude.com/claude-code), or any assistant by hand | the tokens of your plan, [team/README.md](team/README.md) |
@@ -80,7 +80,7 @@ cp news/config.example.json news/config.json
 npm run news -- doctor
 ```
 
-**1. The story** (free). A text of 200 to 330 English words that you wrote and that is true. A film has to last at least 40 seconds.
+**1. The story** (free). A text of 160 to 230 English words (65 to 90 seconds) that you wrote and that is true. A film has to last at least 40 seconds. At its end stand the first three beats of the ending ([RULES.md](RULES.md), section 15); the last sentence is the same in every film.
 
 ```bash
 npm run news -- new 2026-01-31 robot-washes-dishes --title "This Robot Washed 400 Plates" --script news/work/my-text.txt

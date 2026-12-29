@@ -7,14 +7,14 @@ The facts are in `proof.md`, the spoken words in `story.json`, the credits in `c
 ```
 ## YouTube Shorts
 Title:            at most 100 signs, the headline of the story
-Description:      two or three sentences, then the sources with links, then the credits of all pictures, videos and maps, then 3 hashtags
+Description:      two or three sentences and the first two beats of the ending, then the sources with links, then the credits of all pictures, videos and maps, then 3 hashtags
 Tags:
 Length:           write "Length 0:00": the delivery tool puts in the real length
 Settings:         Altered or synthetic content: Yes (voice and picture of the presenter are made with AI). Made for kids: No. Category. Language
-Pinned comment:   one real question
+Pinned comment:   the first beat of the ending, word for word
 
 ## Instagram Reel
-Caption:          the first line stops the thumb, then 3 to 5 short lines, a question, 3 to 5 hashtags
+Caption:          the first line stops the thumb, then 3 to 5 short lines, the first two beats of the ending, 3 to 5 hashtags
 Cover text:
 Credits:          one short line
 ```

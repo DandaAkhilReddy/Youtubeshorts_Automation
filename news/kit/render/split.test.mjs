@@ -5,7 +5,7 @@ import {spawnSync} from 'node:child_process';
 import {mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {test} from 'node:test';
-import {core, json, KIT, photos, PYTHON, WORK} from './lib.mjs';
+import {codeOf, core, json, KIT, ownLines, photos, PYTHON, WORK} from './lib.mjs';
 import {drawnFrom} from './print.mjs';
 
 const kit = await core();
@@ -200,6 +200,16 @@ test('captions on the seam: large, two to five words, one alone only when it is 
   assert.ok(cut.includes('Wait!') && cut.every((t) => t === 'Wait!' || t.includes(' ')), cut.join(' | '));
   setStage();
 });
+test('the box of a Telugu word reaches under its lowest sign: a second consonant, and the hook of the vowel sign ai', () => {
+  const down = (text) => {
+    const film = {film: 't', scenes: [{id: 'a', narration: {te: text}, shots: []}]};
+    const w = estimateWords(film, 'te');
+    return Math.min(...captionCards(w.words, {}, w.frames, 'te').cards.map((c) => c.pill.down));
+  };
+  assert.ok(down('మన మాట') < 0.3);
+  // measured in Anek Telugu 800: the hook of ai goes 0.37 em under the line
+  for (const word of ['పాడైన', 'మీరైతే', 'మొదలైంది', 'కష్టమైన']) assert.ok(down(word) >= 0.4, `${word} ${down(word)}`);
+});
 test('the stage of one film does not stay for the next; the form is in the fingerprint, an older film has none', () => {
   const p = planOf(example);
   const seam = [...kit.CAPTION_SEAM];
@@ -302,4 +312,68 @@ test('the light of the room in the browser: warm on the side of the lamp, darker
   }
   assert.ok(!/Math\.random|Date\b|filter:/.test(readFileSync(join(KIT, 'video/Lit.tsx'), 'utf8')));
   assert.ok(SPLIT.longest === 120);
+});
+/** The first picture of the example with the share arrow on it. */
+const arrow = (more = {}) =>
+  with_((s) => {
+    s[0].shots[0].do = [{at: '@start', act: 'share', after: 4, ...more}];
+  });
+test('the share arrow: planned in both languages, one text each, and only films that have it are drawn with its file', () => {
+  const none = planOf(
+    with_((s) => {
+      delete s[0].shots[0].do;
+    }),
+  );
+  for (const lang of ['en', 'te']) {
+    const p = planOf(arrow({text: {en: 'TO ONE FRIEND', te: 'ఒక FRIEND కి'}}), lang);
+    assert.deepEqual(p.problems, [], lang);
+    assert.equal(p.shots[0].acts.find((a) => a.act === 'share').text, lang === 'en' ? 'TO ONE FRIEND' : 'ఒక FRIEND కి');
+    assert.ok(codeOf(p.shots).files.shots.has('sharing'));
+    assert.ok(p.sounds.some((x) => x.sound === 'bubble'));
+  }
+  const {files} = codeOf(none.shots);
+  assert.ok(!files.shots.has('sharing'));
+  assert.ok(!/sharing|withShare|shareBox/.test(ownLines(join(KIT, 'shots/index.ts'), files)));
+  assert.notEqual(JSON.stringify(drawnFrom(planOf(arrow()), 0, 20)), JSON.stringify(drawnFrom(none, 0, 20)));
+});
+test('the share arrow: what an author writes wrong is said in plain words', () => {
+  const said = (more, text) => {
+    const got = planOf(arrow(more)).problems.join('\n');
+    assert.ok(got.includes(text), `wanted "${text}", got:\n${got}`);
+  };
+  said({words: 'x'}, 'unknown field "words"');
+  said({place: 'top'}, '"place" is right, left, high-right, high-left');
+  said({text: 'SEND THIS TO ONE FRIEND'}, 'has 5 words, 4 at most');
+  said({text: 'INTERNATIONALLY CONNECTED FRIENDS'}, 'letters, 24 at most');
+  said({text: 'TO ONE → FRIEND'}, 'neither Latin nor Telugu');
+  said({text: ''}, 'leave it away for the arrow alone');
+  said({until: '@end'}, 'no "until"');
+  bad((s) => {
+    s[0].shots[0].do = [1, 2].map((n) => ({at: '@start', act: 'share', after: 4 * n}));
+  }, 'one in a shot');
+  bad((s) => {
+    const does = [{at: '@start', act: 'share'}];
+    s[0].shots[0] = {at: '@start', use: 'photo', plate: 'racks', about: 'x', do: does};
+  }, 'no action "share" here');
+});
+test('the share arrow keeps clear of the caption, the title rows, the seam and YouTube\'s buttons, in every layout', () => {
+  for (const [form, zone, caption] of [
+    [undefined, 'SUBJECT', 'CAPTION'],
+    [undefined, 'ABOVE', null],
+    [undefined, 'ABOVE_SEAM', 'CAPTION_SEAM'],
+    ['reel', 'SUBJECT', 'CAPTION'],
+    ['reel', 'ABOVE_SEAM', 'CAPTION_SEAM'],
+  ]) {
+    setStage(undefined, form);
+    for (const place of ['right', 'left', 'high-right', 'high-left']) {
+      const b = kit.shareBox(place, kit[zone]);
+      const [x0, y0, x1, y1] = [b.x - b.r, b.y - b.r, b.x + b.r, b.y + b.r];
+      const where = `${form} ${zone} ${place}: ${[x0, y0, x1, y1]}`;
+      assert.ok(x0 >= 56 && x1 <= 1024 && y0 >= 400, where);
+      assert.ok(y1 <= (caption ? kit[caption][1] : kit.ABOVE[3]) - 24, where);
+      for (const [a0, c0, a1, c1] of kit.BLOCKED) assert.ok(x1 <= a0 || x0 >= a1 || y1 <= c0 || y0 >= c1, where);
+      assert.ok(b.room >= 500, where);
+    }
+  }
+  setStage();
 });

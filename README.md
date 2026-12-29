@@ -4,7 +4,7 @@
 
 | | What it makes | Start here |
 |---|---|---|
-| **News videos with a presenter** (`news/`): the way we work now | vertical films of 90 to 150 seconds: real videos, photographs, documents and map flights above, a talking presenter below (from your own portrait, or a drawn one), captions word by word, several languages | **[news/README.md](news/README.md)** |
+| **News videos with a presenter** (`news/`): the way we work now | vertical films of 65 to 90 seconds: real videos, photographs, documents and map flights above, a talking presenter below (from your own portrait, or a drawn one), captions word by word, several languages | **[news/README.md](news/README.md)** |
 | **Animated Shorts** (everything else here) | 59-second and 3-minute diagrams that explain one system-design concept, in English, Hindi and Telugu, made and uploaded by jobs on GitHub (their timers are switched off) | the rest of this page |
 
 Try the news videos, free and without any account: `npm install`, `npm run news -- setup`, `npm run news -- example`.

@@ -74,6 +74,7 @@ void main() {
     vec2 dm = vec2(dlon, -dy) / (2. * PI);
     vec2 ll = vec2((lon0 + dlon) / (2. * PI) + .5, .5 - asin(Z) / PI);
     vec2 gx = dFdx(dm), gy = dFdy(dm);
+    gx.x -= round(gx.x); gy.x -= round(gy.x);   // behind the pole dlon jumps by a whole turn: without this one column of px takes the smallest, grey picture
     vec2 lx = vec2(gx.x, dFdx(ll.y)), ly = vec2(gy.x, dFdy(ll.y));
     vec3 g = vec3(0.); float left = 1.;
     layer(g, left, s0, 0, dm, gx, gy); layer(g, left, s1, 1, dm, gx, gy); layer(g, left, s2, 2, dm, gx, gy); layer(g, left, s3, 3, dm, gx, gy); layer(g, left, s4, 4, dm, gx, gy); layer(g, left, s5, 5, dm, gx, gy); layer(g, left, s6, 6, dm, gx, gy);

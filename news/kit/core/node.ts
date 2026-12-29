@@ -20,5 +20,6 @@ export const REGISTRY = {shots: SHOTS, screens: SCREENS, room: ROOM_ACTS};
 export {chapterList, clockOf, joinDay, LENGTH, newDay, subtitles, tableOf} from './day';
 export {between, eyeOf, flight, glide, kmBetween, onward, project, trail} from '../shots/map-eye';
 export {sheetsFor} from '../shots/map-globe';
+export {shareBox} from '../shots/sharing';
 export {fillsAbove, piecesOfClip, REEL, SPLIT} from './split';
 export {kindOf, plainCards, REAL, realShare, SHARE} from './share';
