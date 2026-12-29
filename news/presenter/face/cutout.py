@@ -12,8 +12,8 @@ that it prints is JSON. No graphics card, about 40 seconds of one core for a cli
 
 WHAT IT DOES, AND WHY A PLAIN MASK IS NOT ENOUGH
   * The clip shows head and shoulders only; the film needs the person down to its lower edge. So the clothes are continued
-    from the portrait: it is laid under the clip (found by its own points), its colour is matched, and it moves with the
-    chest of the clip (optical flow).
+    from the portrait: it is laid under the clip (found by its own points), its colours are matched, every
+    brightness by itself, and it moves with the chest of the clip (optical flow).
   * Where a sleeve leaves the picture it goes on in its own direction and becomes steeper, as an arm does. Without that
     a vertical cut stands at the edge.
   * Single hairs: a mask makes a helmet of them. Dark hair on a light wall is found by its darkness instead. Fair hair is
@@ -183,6 +183,36 @@ def head_and_shoulders(f, a, neck):
     return np.clip(pure - part[..., None] * v, 0, 255), a2
 
 
+def same_colours(low, low_mask, first, first_mask):
+    """The clothes of the portrait in the colours of the clip, measured where the two lie over each other.
+
+    One factor for everything is wrong: what fits a dark blue jacket (red 0.86, blue 0.97) makes the white shirt beside it
+    light blue. So every brightness of every colour gets a small step of its own; what is not seen there takes the nearest."""
+    rows, columns = slice(600, 790), slice(PAD, PAD + w0)
+    was = np.stack([G(low[rows, columns, c].astype(np.float32), 2.5) for c in range(3)], -1)
+    now = np.stack([G(first[rows, :, c].astype(np.float32), 2.5) for c in range(3)], -1)
+    both = (low_mask[rows, columns] > 0.985) & (first_mask[rows] > 250)
+    both = cv2.erode(both.astype(np.uint8), np.ones((9, 9))) > 0
+    levels = np.arange(0, 256, 8, dtype=np.float32)
+    out, said = low.astype(np.float32), []
+    for c in range(3):
+        step = np.full(len(levels), np.nan)
+        for j, level in enumerate(levels):
+            here = both & (np.abs(was[..., c] - level) < 14)
+            if here.sum() > 300:
+                step[j] = np.median((now[..., c] - was[..., c])[here])
+        seen = ~np.isnan(step)
+        if not seen.any():
+            sys.exit('the portrait and the clip do not lie over each other: is it the portrait of these clothes?')
+        step = np.interp(levels, levels[seen], step[seen])
+        step = np.clip(np.convolve(np.pad(step, 1, 'edge'), [0.25, 0.5, 0.25], 'valid'), -30, 30)
+        out[..., c] += np.interp(out[..., c], levels, step)
+        said.append(step)
+    dark, light = ([round(float(s[j]), 1) for s in said] for j in (5, 28))
+    print('colour of the clothes, portrait to clip: dark', dark, 'light', light)
+    return np.clip(out, 0, 255)
+
+
 def main(clip, clip_mask, pictures, late, out, folder, neck):
     n = int(np.ceil(pictures / 30 * 25 + late - 1e-6))
     F, M = read(clip, 'rgb24', 3, n), read(clip_mask, 'gray', 1, n)
@@ -201,11 +231,7 @@ def main(clip, clip_mask, pictures, late, out, folder, neck):
     size = (W + 2 * PAD, H + 60)
     low = cv2.warpAffine(picture, AP, size, flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REFLECT_101).astype(np.float32)
     low_mask = cv2.warpAffine(wide, AP, size, flags=cv2.INTER_AREA, borderMode=cv2.BORDER_CONSTANT)
-    # the colour of the clothes: portrait -> clip, measured on the chest
-    here = np.median(F[0][640:780, 200:330].reshape(-1, 3), 0)
-    gain = here / np.maximum(np.median(low[640:780, 200 + PAD : 330 + PAD].reshape(-1, 3), 0), 1)
-    print('colour of the clothes, clip against portrait', gain.round(3))
-    low = np.clip(low * gain, 0, 255)
+    low = same_colours(low, low_mask, F[0], M[0])
     T = movement(F, body)
     neck = neck * float(np.hypot(A[0, 0], A[1, 0])) + A[1, 2]
 
