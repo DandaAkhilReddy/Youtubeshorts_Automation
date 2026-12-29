@@ -313,13 +313,22 @@ const drawn = (f, files) =>
         .filter((l) => !l.endsWith('// +check'))
         .join('\n')
     : ownLines(f, files);
+/** The shot types with the act "share" (shots/sharing.tsx, SHARED). */
+const SHARES = new Set(['clip', 'picture', 'post', 'art']);
 /** The shot types and screens some shots need (or all there are), and a fingerprint of the code that draws them. */
 export function codeOf(few, all = false) {
   const shots = withOther(few);
   const need = all
     ? {shots: new Set(typesIn('shots')), screens: new Set(typesIn('screens'))}
     : {
-        shots: new Set(shots.flatMap((s) => [s.use, ...(s.extra?.word && s.use !== 'art' ? ['small'] : [])])), // its small word is drawn by a file of its own
+        // its small word and its share arrow are drawn by files of their own
+        shots: new Set(
+          shots.flatMap((s) => [
+            s.use,
+            ...(s.extra?.word && s.use !== 'art' ? ['small'] : []),
+            ...(SHARES.has(s.use) && s.acts?.some((a) => a.act === 'share') ? ['sharing'] : []),
+          ]),
+        ),
         screens: new Set(shots.flatMap((s) => Object.values(s.screens).map((x) => x.app))),
       };
   // a type may lean on another's file (it imports it): follow the imports inside the two folders

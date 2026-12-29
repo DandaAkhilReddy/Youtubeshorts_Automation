@@ -84,7 +84,7 @@ On screens: short English labels, plain Latin letters, made-up apps and names, `
 | `terminal` | `server` (crop `box`: the box below), `servers3`, `server_cage`: see "The machines" | `arrive` `leave` `wave` `boot` `down` `reach` |
 | `monitor` | `racks`, `model_bay`: the AI model, see "The machines" | `arrive` `leave` `work` |
 | `photo` | any: plugs, cables, buildings, people | |
-| `clip` `picture` `post` | real videos, photographs, pages of others, `"film.id"`: see "Real videos, photographs and posts" | `ring` `arrow` `light` `mark` `name` `off` `play` `slow` `freeze` `wipe` `next` `count` |
+| `clip` `picture` `post` | real videos, photographs, pages of others, `"film.id"`: see "Real videos, photographs and posts" | `ring` `arrow` `light` `mark` `name` `off` `play` `slow` `freeze` `wipe` `next` `count` `share` |
 | `dive` | `desk` (into the glass, out at the router), `cable_out` (into the hole in the wall) | `into` `out` |
 | `plugin` | `usbc` (a hand, a phone; screen `battery`), `conn_laptop` (a hand-made adapter; print `tag`) | `plugin` |
 In every shot: `only` {part} (everything but one part of the screen goes dark), `lean` {to: crop}, `shake`, `flash`, `lamp`, `glow` {spot}, `run` {path}, `dark`, `piece` {piece, by}, `swap` {piece}. Spots, paths, pieces and papers: `K photos <name>`.
@@ -409,8 +409,10 @@ Somebody else's pieces, always with their source. Whole example, both languages:
 | closer on the marked line | `{"at": "gpus", "closer": true, "crop": "line", "do": [{"at": "gpus", "act": "mark", "words": "20,000 GPUs"}]}`; `{"part": "point"}`: closer still |
 | several pages as a pile | `{"use": "post", "plate": "robots.pages", "do": [{"at": "two", "act": "next"}, {"at": "three", "act": "next"}]}`; `"pile": false`: the one before slides away |
 | a number beside it | `"count": {"to": 600000, "lakh": true, "what": {"en": "people came", "te": "మంది వచ్చారు"}, "when": "16-21 Feb 2026"}`, act `count` {until}. `"short": true`: "2.4M" (with `lakh`: "6 lakh") |
+| "send this to one friend": the share arrow | `{"use": "clip", "plate": "robots.rover", "about": "...", "do": [{"at": "send", "act": "share", "text": {"en": "TO ONE FRIEND", "te": "ఒక FRIEND కి"}}]}` |
 
 - In all three: `ring`, `arrow` {from}, `light` (the rest goes dark; a second one moves the light), `mark`, `name` {text, side}, `off`; where: `box` [x, y, w, h] in the px of the imported picture (`import.py` prints its size), `words`, `to` [x, y] or `follow`. Colours: `"tone": "red"` (usual), `white`, `yellow`, `green`.
+- **`share`** {text, place} (also in `art`): a white arrow on a round button of dark glass, our own drawing, nobody's logo. It flies in on its word, gives one small push the way it points, and stays until the shot ends (no `until`, `off` leaves it, one in a shot); it needs 26 frames. `text`: at most 4 words and 24 letters, or leave it away. `place`: `right` (usual: low at the right, over the caption and left of YouTube's buttons; above the seam or the presenter's head inside the picture), `left`, `high-right`, `high-left`. It keeps off the caption by itself. `check` says when it lies on a title, the source line or another text, or on what a ring, a marker or a name shows; a face nobody measures: look at the stills and take another `place`. Only films that use it are drawn with its file (`shots/sharing.tsx`).
 - `note`: one smaller line under the title: `"note": "A person sits inside it"`.
 - `label` (usual: by its `kind`, see "True labels"; `""`: none), `source` (usual: `credit` of the piece), `when`: its date, needed when the thing is older than two days. The word "Source:" comes by itself.
 - Crops: `screen` (all of it), `mid`, `wide` (smaller), `line` and `{"part": "point"}` (what the last ring, marker ... is about), `{"box"}`, `{"focus", "zoom"}`. A closer crop stops by itself before the picture is enlarged too much; the plan refuses what is soft already.

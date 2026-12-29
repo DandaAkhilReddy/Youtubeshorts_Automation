@@ -58,7 +58,7 @@ Look at rendered frames with the Read tool before calling a visual change done. 
 
 ## The news videos (news/)
 
-Vertical films of 90 to 150 seconds: real videos, photographs, documents and map flights above, a talking presenter below, captions word by word. Read `news/README.md` first (the whole way), `news/RULES.md` before you write, direct or judge a film, `news/kit/KIT.md` before you touch a `film.json`, `news/DAY.md` for a day with several films. The orders for teams of agents are `news/team/`.
+Vertical films of 65 to 90 seconds: real videos, photographs, documents and map flights above, a talking presenter below, captions word by word. Read `news/README.md` first (the whole way), `news/RULES.md` before you write, direct or judge a film, `news/kit/KIT.md` before you touch a `film.json`, `news/DAY.md` for a day with several films. The orders for teams of agents are `news/team/`.
 
 ```bash
 npm run news -- help                                 # every command in the order of a film; "help <command>" prints a tool's own description

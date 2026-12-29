@@ -35,7 +35,7 @@ For every sentence ask: what does somebody who has never heard of the topic have
 
 ## 3 `STORY/PICTURES.md`
 
-- **THE PICTURES**: one row for each 1.5 to 3 seconds, 40 to 70 for two minutes: number | scene.marker | the words from there | seconds | *with the presenter*, *alone* or *either* | the beat it belongs to, or "between" | the piece (its id and from which second), or map (from where to where, how wide, pin), or our drawing (what it shows and what moves) | title and note in every language | label and source. A marker without a picture of its own says "goes on". No row over 3 seconds but a map flight (7 at most).
+- **THE PICTURES**: one row for each 1.5 to 3 seconds, 25 to 50 for 65 to 90 seconds: number | scene.marker | the words from there | seconds | *with the presenter*, *alone* or *either* | the beat it belongs to, or "between" | the piece (its id and from which second), or map (from where to where, how wide, pin), or our drawing (what it shows and what moves) | title and note in every language | label and source. A marker without a picture of its own says "goes on". No row over 3 seconds but a map flight (7 at most).
 - Last line of the list: `REAL: <seconds> of <seconds>, <percent>; OURS: <the rows and what each explains>`.
 - **THE BEATS** (when your values have some): each in its own words and order | its rows | as asked, or REPLACED BY ... BECAUSE ... A beat that cannot be shown honestly (it does not exist, it is an old or false video, a child, a victim) is replaced by the nearest honest picture.
 - **THE POSTS**: each one, in which rows, or why not. The video of a post is shown large; the card of the post itself comes once, 2 to 3 seconds, where the text speaks of it.

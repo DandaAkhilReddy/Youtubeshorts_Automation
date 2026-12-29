@@ -29,6 +29,7 @@ import {fields} from './fields'; // +fields
 import {art} from './art'; // +art
 import {follow} from './follow'; // +follow
 import {withWord} from './small'; // +small
+import {withShare} from './sharing'; // +sharing
 
 export const SHOTS: Record<string, ShotDef> = {
   world,
@@ -61,3 +62,5 @@ export const SHOTS: Record<string, ShotDef> = {
 };
 // the small word "Illustration" on our own pictures, only in films that have it // +small
 for (const k of Object.keys(SHOTS)) if (withWord && SHOTS[k]) SHOTS[k] = withWord(SHOTS[k]!); // +small
+// the act "share", the share arrow, only in films that have it // +sharing
+for (const k of Object.keys(SHOTS)) if (withShare && SHOTS[k]) SHOTS[k] = withShare(SHOTS[k]!); // +sharing

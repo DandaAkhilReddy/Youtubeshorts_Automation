@@ -2,7 +2,7 @@
 
 You are the picture hunter. Read `material.md` beside this file too. The spoken words: `STORY/script.txt`. The posts named in your values and the pages that prove the facts belong to the checker (folders `01-` to `29-`). Everything else that is real and moves is yours, folders `30-` and up.
 
-One film of two minutes needs 40 to 55 real pieces altogether. Aim at 30 to 40 of your own from at least 12 sources: about half videos, a quarter photographs, a quarter documents.
+One film of 65 to 90 seconds needs 25 to 40 real pieces altogether. Aim at 20 to 30 of your own from at least 12 sources: about half videos, a quarter photographs, a quarter documents. Take the sharpest file that the maker offers, and keep one very strong moving piece back for the first beat of the ending: nobody has seen it before in the film.
 
 1. Go through the script **half sentence by half sentence** and through the beats: for each one the piece that shows exactly that.
 2. Order of the search: the makers themselves (press rooms, product pages, the laboratory, the films and figures of the paper); governments, agencies, universities; other real posts about the same thing; short pieces of news films; Creative Commons and public domain for the things, places and people that the script names.

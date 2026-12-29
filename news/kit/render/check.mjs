@@ -416,6 +416,18 @@ export async function check(plan, words, {plain = false, again = false, only = '
                   `small ${text} ${other}`,
                 );
               }
+        // the share arrow and its words lie on no other text and on nothing the words are about
+        const arrow = x.acts.find((d) => d.act === 'share');
+        const elsewhere = 'another "place" (right, left, high-right, high-left)';
+        for (const [text, b] of arrow && !lands ? got.tags : []) {
+          if (text !== 'share arrow' && text !== arrow.text) continue;
+          const what = text === 'share arrow' ? 'the share arrow' : `"${text}" beside the share arrow`;
+          for (const [other, z] of [...got.tags, ...got.prints])
+            if (other !== 'share arrow' && other !== arrow.text && (on(b, z) > 0.03 || on(z, b) > 0.03))
+              note(`${what} lies on "${other}"; ${elsewhere}`, `share ${text} ${other}`);
+          for (const [id, z] of got.keeps)
+            if (on(z, b) > 0.1) note(`${what} covers ${named(x, id)}; ${elsewhere}`, `share ${text} on ${id}`);
+        }
         for (const [text, b] of got.tags) {
           if (on(b, [0, 0, 1080, 1920]) <= (x.use === 'map' ? 0.25 : 0)) continue; // the camera has left it behind: it is not, or hardly, on the screen
           const why = [
@@ -536,6 +548,13 @@ export async function check(plan, words, {plain = false, again = false, only = '
         const e = kit.REGISTRY.shots[j.x.use]?.enlarged?.(j.x, placeOf(j.x));
         return e && e.times > 2.6 ? [`${j.x.id} ${e.times.toFixed(1)}x`] : [];
       });
+  const arrows = jobs
+    .filter((j) => kit.REGISTRY.shots[j.x.use]?.acts.share && j.x.acts.some((d) => d.act === 'share'))
+    .map((j) => j.x.id);
+  if (arrows.length)
+    console.log(
+      `look: the share arrow stands on ${arrows.join(', ')}: see that it covers no face (nobody measures faces)`,
+    );
   if (soft.length) console.log(`soft in 4K, the real picture is enlarged: ${soft.join(', ')}`);
   const unmarked = jobs.filter((j) => !j.known.kept).map((j) => j.x.id);
   if (unmarked.length) console.log(`nothing to measure (keep "none"): ${unmarked.join(' ')}`);
