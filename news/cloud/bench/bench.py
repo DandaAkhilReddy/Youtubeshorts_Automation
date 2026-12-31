@@ -1088,6 +1088,13 @@ def need_vfx(cwd, argv, env, wt):
         'pictures': pictures,
         'folder': folder,
         'notes': notes,
+        # the finished piece does not go along, so what an older drawing left in its layers is not known over there
+        'anew': {
+            'with': film.piece(shot, lang) + '.mp4',
+            'folders': [film.piece(shot, lang, x) for x in films.LAYERS],
+        }
+        if argv[1] == 'draw'
+        else None,
     }
 
 
@@ -1472,6 +1479,12 @@ class Hub:
         for d in e.get('fresh', []):
             if mine(d + '/') and os.path.isdir(d) and not os.path.islink(d):
                 [os.remove(f'{d}/{n}') for n in os.listdir(d) if os.path.isfile(f'{d}/{n}') and f'{d}/{n}' not in here]
+        new = i.get('anew')
+        if new and new['with'] in here:  # a piece drawn again: a picture of a layer that is empty now would stay
+            for d in new['folders']:
+                for q in glob.glob(glob.escape(d) + '/*'):
+                    if q not in here and os.path.isfile(q):
+                        os.remove(q)
         for p, (h, mode, ns, n) in sorted(here.items(), key=lambda x: x[0] == i.get('merge')):
             if sha256(got[h]) != h:
                 raise Nope('a file came back damaged')

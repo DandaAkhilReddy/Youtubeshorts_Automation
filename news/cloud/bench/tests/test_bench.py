@@ -288,6 +288,19 @@ class Test(unittest.TestCase):
         self.assertFalse(os.path.exists(self.D + '/one/en/plan.json'))
         self.assertTrue(os.path.exists(self.D + '/two/film.json') and os.path.exists('/etc/hostname'))
 
+    def test_a_piece_drawn_again_keeps_no_old_layer(self):
+        d = self.T + '/vfx/pieces/hook-en'
+        info = {'info': {'anew': {'with': d + '.mp4', 'folders': [d + '-front', d + '-behind']}}}
+        old = [d + x for x in ('-front/0003.png', '-front/0004.png', '-behind/0003.png')]
+        old.append(self.T + '/vfx/pieces/hook-te-front/0003.png')
+        for x in old:
+            self.write(x, 'old')
+        self.back({self.T + '/vfx/room/log.txt': 'it failed'}, **info)
+        self.assertTrue(all(os.path.exists(x) for x in old))
+        self.back({d + '.mp4': 'new', d + '-front/0004.png': 'new'}, **info)
+        self.assertEqual([os.path.exists(x) for x in old], [False, True, False, True])
+        self.assertEqual(open(old[1]).read(), 'new')
+
     def test_the_photo_list_belongs_to_all(self):
         p = self.D + '/photos.json'
         was = json.load(open(p))
@@ -617,6 +630,10 @@ class Effects(unittest.TestCase):
         self.assertFalse([p for p in F if '/pieces/' in p])
         self.assertEqual((i['shot'], i['pictures'][:2]), (['plates', 'hook', 'en'], [0, 40]))
         self.assertEqual(self.need('draw', 'plates', 'hook', 'en')[1]['pictures'], list(range(i['pictures'][2] + 1)))
+        self.assertIsNone(i['anew'])
+        new = self.need('draw', 'plates', 'hook', 'en')[1]['anew']
+        self.assertTrue(new['with'].endswith('/pieces/hook-en.mp4'))
+        self.assertTrue(new['folders'][0].endswith('/pieces/hook-en-front'))
         for a in (('test', 'plates', 'none', 'en'), ('lay', 'plates', 'hook', 'en'), ('test', 'none', 'hook', 'en')):
             self.assertRaises(b.Nope, self.need, *a)
 
