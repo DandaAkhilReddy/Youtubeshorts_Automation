@@ -107,8 +107,9 @@ const Person = ({p, k, head, s}: {p: P; k: number; head: number; s: number}) => 
     transform: `translate(${left - PRESENTER.left * r + dx}px, ${top - PRESENTER.top * r + dy}px) scale(${r})`,
   });
   const away = room?.lamp === 'right' ? -1 : 1;
-  // "upper": they come up from below, softly and without a swing, and go down again before the picture takes the whole screen
-  const up = moment.rise ? (1 - prog(f, moment.from - 1, 12)) ** 3 : 0;
+  // "upper": they come up from below, without a swing (nearly there after four pictures: their first word has to be seen), and go down
+  // again before the picture takes the whole screen
+  const up = moment.rise ? (1 - prog(f, moment.from - 1, 12)) ** 5 : 0;
   const down = moment.sink ? prog(f, moment.to - 8, 8) ** 2 : 0;
   const lift = up || down ? `translateY(${Math.round(760 * (up + down))}px) ` : '';
   return (
