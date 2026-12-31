@@ -160,7 +160,7 @@ class Screen:
         self.own = os.path.join(film.folder, times.lang)
         self.rooms = os.path.join(film.data, 'public', 'behind')
         # how large the presenter's pictures are, and where their hair begins
-        self.k, self.head = (0.74, 1192) if times.upper else (0.86, 1086)
+        self.k, self.head = (0.67, 1246) if times.upper else (0.86, 1086)
         self.events = films.events(film, shot, times) or {}
         self.fx = fx
         self.kept = {}
@@ -201,7 +201,7 @@ class Screen:
 
     def room(self, moment):
         """Their room from the seam down, dark at its upper edge; without a picture of it a wall with a lamp."""
-        top = self.times.seam - (30 if self.times.upper else 40)
+        top = self.times.seam - (12 if self.times.upper else 40)
         name = (moment or {}).get('room') or 'desk'
         files = sorted(glob.glob(os.path.join(glob.escape(self.rooms), glob.escape(name) + '-split-*.webp')))
         if files:
@@ -214,7 +214,7 @@ class Screen:
             y, x = np.mgrid[0 : H - top, 0:W].astype(np.float32)
             lamp = np.exp(-(((x - 190) / 420) ** 2) - ((y - 260) / 380) ** 2)[..., None]
             x = np.float32([44, 38, 34]) + lamp * np.float32([46, 72, 104])
-        soft = np.clip(np.arange(H - top) / (84 if self.times.upper else 130), 0, 1)[:, None, None]
+        soft = np.clip(np.arange(H - top) / (40 if self.times.upper else 130), 0, 1)[:, None, None]
         out = np.zeros((H, W, 3), np.float32)
         out[top:] = x * soft
         rest = np.ones((H, 1, 1), np.float32)
@@ -230,7 +230,7 @@ class Screen:
         out = np.full((H, W, 3), DARK, np.float32)
         out[: story.shape[0]] = story
         s = self.times.seam
-        way = (s - 120, s - 46, s + 6, s + 50) if self.times.upper else (s - 150, s - 70, s, s + 60)
+        way = (s - 70, s - 20, s + 4, s + 28) if self.times.upper else (s - 150, s - 70, s, s + 60)
         dark = np.interp(np.arange(H), way, (0, 0.55, 0.94, 1)).astype(np.float32)[:, None, None]
         out = out * (1 - dark) + np.float32(DARK) * dark
         x, rest = self.once(('room', (moment or {}).get('room')), lambda: self.room(moment))
@@ -246,7 +246,7 @@ class Screen:
             return x
         text = ' '.join(t['text'] for t in card['tokens'])
         line, _, _ = self.once(('line', text), lambda: self.fx.small(text, 54, shadow=1.0))
-        y = (1086 if self.times.upper else 984) if self.split else 1300
+        y = (1164 if self.times.upper else 984) if self.split else 1300
         top = y - line.shape[0] // 2
         part = self.fx.lin(x[top : top + line.shape[0]])
         layer = self.fx.place(line, (W, line.shape[0]), (W - line.shape[1]) / 2, 0)

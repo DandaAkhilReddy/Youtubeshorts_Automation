@@ -179,7 +179,7 @@ def borders(small, size):
     begins. Red = never seen in the film (it shows the older split piece 1.056 times larger)."""
     w, k = small.shape[1], small.shape[1] / size[0]
     if size[1] == 1214:
-        for y in (1004, films.SEAM_60):
+        for y in (1082, films.SEAM_60):
             cv2.line(small, (0, round(y * k)), (w, round(y * k)), (0, 220, 255), 1)
         return
     split = size[1] < 1200

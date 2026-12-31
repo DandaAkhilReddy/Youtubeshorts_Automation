@@ -43,10 +43,10 @@ export const Behind = (p: P) => {
   const split = p.moment.style === 'split';
   const cutIn = split && FORM;
   const k = cutIn ? splitPush(p) : 1 + ((split ? splitPush(p) : push(p)) - 1) * 0.5;
-  const top = split ? SEAM - (UPPER ? 30 : 40) : 0;
-  const fade = `linear-gradient(180deg, transparent 0, #000 ${UPPER ? 84 : 130}px)`;
-  // where the picture above begins to go dark, and where it is gone: with "upper" it keeps its light almost down to the seam
-  const dark = UPPER ? [-120, -46, 6, 50] : [-150, -70, 0, 60];
+  const top = split ? SEAM - (UPPER ? 12 : 40) : 0;
+  const fade = `linear-gradient(180deg, transparent 0, #000 ${UPPER ? 40 : 130}px)`;
+  // where the picture above begins to go dark, and where it is gone: with "upper" it keeps its light down to the seam
+  const dark = UPPER ? [-70, -20, 4, 28] : [-150, -70, 0, 60];
   const [a, b, c, d] = dark.map((x) => SEAM + x);
   return (
     <>
@@ -107,10 +107,9 @@ const Person = ({p, k, head, s}: {p: P; k: number; head: number; s: number}) => 
     transform: `translate(${left - PRESENTER.left * r + dx}px, ${top - PRESENTER.top * r + dy}px) scale(${r})`,
   });
   const away = room?.lamp === 'right' ? -1 : 1;
-  // "upper": they come up from below with a little too much swing, and go down again before the picture takes the whole screen
-  const t = prog(f, moment.from - 1, 8) - 1;
-  const up = moment.rise ? -(t * t * (2.2 * t + 1.2)) : 0;
-  const down = moment.sink ? prog(f, moment.to - 5, 5) ** 2 : 0;
+  // "upper": they come up from below, softly and without a swing, and go down again before the picture takes the whole screen
+  const up = moment.rise ? (1 - prog(f, moment.from - 1, 12)) ** 3 : 0;
+  const down = moment.sink ? prog(f, moment.to - 8, 8) ** 2 : 0;
   const lift = up || down ? `translateY(${Math.round(760 * (up + down))}px) ` : '';
   return (
     <div style={{...FULL, transform: `${lift}scale(${s})`, transformOrigin: `${W / 2}px ${FORM ? eyes() : head}px`}}>

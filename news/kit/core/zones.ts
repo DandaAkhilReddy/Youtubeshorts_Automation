@@ -117,12 +117,12 @@ const REEL = {
   CAPTION: [136, LINE - 82, 944, LINE + 82] as Zone,
   NAME: NAME_SPLIT,
 };
-/** film.json "upper": 60, how every new film begins: while the presenter is there, the story has the upper 60 percent of the screen and they the lower 40. The caption lies on the story's lowest part, so that their hair can begin right under the seam; they stand a little smaller, the chin above YouTube's rows. Without it: about half and half. */
+/** film.json "upper": 60, how every new film begins: while the presenter is there, the story has the upper 60 percent of the screen and they the lower 40. The caption stands on the seam and not on the story's picture (there it would take 8 of the 60 percent away, and nobody would see the 60 to 40); their hair begins right under it, they stand smaller, the chin above YouTube's rows (their picture reaches below the screen from k 0.66 on). Without it: about half and half. */
 const SIXTY = {
   SEAM: 1152,
-  ABOVE_SEAM: [60, 170, 1020, 992] as Zone,
-  CAPTION_SEAM: [136, 1004, 944, 1168] as Zone,
-  PLACE: {...PLACE, split: {k: 0.74, head: 1192}},
+  ABOVE_SEAM: [60, 170, 1020, 1070] as Zone,
+  CAPTION_SEAM: [136, 1082, 944, 1246] as Zone,
+  PLACE: {...PLACE, split: {k: 0.67, head: 1246}},
 };
 const HALF = {SEAM, ABOVE_SEAM};
 export let UPPER: 60 | undefined;

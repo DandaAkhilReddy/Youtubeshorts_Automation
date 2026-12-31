@@ -161,7 +161,7 @@ const placeFor = (zone: Zone): Place =>
   WIDE
     ? {area: [zone[0], 40, zone[2], 900], mid: 470, split: false}
     : same(zone, ABOVE_SEAM)
-      ? {area: [0, 104, W, UPPER ? CAPTION_SEAM[1] : 902], mid: UPPER ? 584 : 530, split: true}
+      ? {area: [0, 104, W, UPPER ? CAPTION_SEAM[1] : 902], mid: UPPER ? 624 : 530, split: true}
       : FORM && same(zone, SUBJECT)
         ? {area: [0, HEAD, W, CAPTION[1] - 14], mid: (zone[1] + zone[3]) / 2, split: false, whole: true}
         : same(zone, ABOVE)

@@ -183,8 +183,8 @@ Between them ordinary real videos run, clear and bright: the eye needs the rest.
 |---|---|---|
 | y 0 to 160 | the kit writes label and source there: calm, no letters | the same |
 | titles | y 175 to 975 | y 175 to 1150 |
-| captions cover | y 1004 to 1168: nothing to read, a chin ends at y 990 | y 1215 to 1385: nothing to read, a chin ends at y 1190 |
-| the presenter | begins at y 1152: hair at about y 1192, eyes 1410, mouth 1505, chin 1590 | none |
+| captions cover | y 1082 to 1246, on the edge: nothing to read, a chin ends at y 1070 | y 1215 to 1385: nothing to read, a chin ends at y 1190 |
+| the presenter | begins at y 1152: hair at y 1246, eyes about 1444, mouth 1529, chin 1606 | none |
 | the buttons of the apps | x over 930 below y 1000: nothing to read, also in `front` | the same |
 | the small name of the channel | y 1740 to 1800 in the middle: calm | the same |
 | at the sides | 45 px of air on both sides; all of the picture is seen | 45 px of air |

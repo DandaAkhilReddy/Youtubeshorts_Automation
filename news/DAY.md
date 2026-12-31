@@ -87,7 +87,7 @@ N take news/work/orders-robot-clips 2026-01-31/roboten 2026-01-31/robotte
 N lay w1 2026-01-31/roboten:robot:en 2026-01-31/robotte:robot:te
 ```
 
-`N lay` needs a plan of the film: `N plan robot` before it. It measures how early the lips are in every clip, closes open lips at m, b and p, judges against real videos (LIKE REAL, GOOD, NOT GOOD ENOUGH), cuts the person out and lays the clip into the film. Cutting six films takes hours on a small computer; `N cloud cut` rents computers for it.
+`N lay` needs a plan of the film: `N plan robot` before it. It measures how early the lips are in every clip, closes open lips at m, b and p, judges against real videos (LIKE REAL, GOOD, NOT GOOD ENOUGH; only LIKE REAL is shown: the others are made again, or a picture of the story takes their place), cuts the person out and lays the clip into the film. Cutting six films takes hours on a small computer; `N cloud cut` rents computers for it.
 
 Read `news/work/clips/2026-01-31/roboten/judge.txt` and look at `mouths.jpg` beside it. Weak clips once more with another seed:
 
@@ -206,7 +206,7 @@ N repair clear robot en          # when the disk is full: a later repair takes t
 | the recording broke off | do **not** simply record again: `news/work/venv/bin/python news/tools/restore_take.py` lists takes that are paid but did not arrive, and brings them back for nothing |
 | `begin` ends with "LOOK", exit code 3 | another wish in `faces.json`, or one more marker before a sentence, in every language; the same command again. `--anyway` takes the blocks as they are |
 | no graphics card comes | waiting is free. After 30 minutes stop it (Ctrl-C calls the order off), then another kind: `--card A10`, or `--on azure` |
-| a clip is NOT GOOD ENOUGH | one or two other seeds (`N takes weak`). After three seeds a person decides: take the best, or leave this block out when it is in the middle and nobody is then away for more than 13 seconds |
+| a clip is GOOD or NOT GOOD ENOUGH | one or two other seeds (`N takes weak`). After three seeds a person decides: take the best, or leave this block out when it is in the middle and nobody is then away for more than 13 seconds |
 | the lips come late or early in the whole film | the clips lie at an old place: `N lay` once more for this film. Look at `N lips robot en` |
 | `plan` says PROBLEM | it says in plain words what to change. Never draw a film with a problem |
 | "no room", "memory" | it waits half an hour by itself. Clear old films (`N repair clear`), fewer tabs (`--tabs 1`) |
