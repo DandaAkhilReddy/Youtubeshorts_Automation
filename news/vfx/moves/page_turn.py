@@ -14,7 +14,8 @@ LIGHT. Paper 235, lamp from the upper left; the new place 25 percent too bright,
 IT NEEDS. The post in which EXACTLY this video stands (page.Post, cut to the spoken lines), the whole 16:9 video,
 `look` = x of the face in it. Private people beside the face are made soft before: page.Slow(fix=lambda z:
 page.soft_heads(z, boxes)).
-WHERE. split: S=page.SPLIT, wide=830, top=172, only head, line, video (rows until y + h + 14, no date).
+WHERE. split: S=T.size, wide=940, top=172, only head, line, video (rows until y + h + 14, no date); in the older split of
+1000 px wide=830.
 NEVER. With a post that shows another video or photograph. Not when its headline could not be read before. Not directly
 before or after another page. Once in a film, and not together with post_out.
 SOUND. paper_take on start, whoosh start + 5, bigline start + 12.

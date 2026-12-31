@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {join} from 'node:path';
 import {test} from 'node:test';
-import {core, json, KIT, photos, PYTHON} from './lib.mjs';
+import {core, filesOf, json, KIT, photos, PYTHON} from './lib.mjs';
 import {drawnFrom} from './print.mjs';
 
-const {planFilm, estimateWords, sameness, REGISTRY} = await core();
+const {planFilm, estimateWords, sameness, pictureOf, shaken, REGISTRY} = await core();
 const example = json(join(KIT, 'examples/vfx.json'));
 /** A finished piece as real/import.py enters it: a clip that says itself that it holds our effects. */
 const piece = (id, label, size = [1080, 1920]) => ({
@@ -130,6 +130,62 @@ test('another sound under a piece of our effects asks for no new drawing; everyw
   assert.equal(of('ex-vfx.vfx-hall-en', 'tick'), of('ex-vfx.vfx-hall-en', 'pop'));
   assert.notEqual(of('ex-vfx.robot', 'tick'), of('ex-vfx.robot', 'pop'));
 });
+test('over the edge: "front", "behind" and "shake" belong to a piece; their pictures travel with it, on its clock', () => {
+  const layer = (name) => ({
+    ...piece(`vfx-hall-en-${name}`),
+    real: {...piece(`vfx-hall-en-${name}`).real, files: ['real/ex-vfx/x/none.webp', `real/ex-vfx/x/${name}.webp`]},
+  });
+  for (const name of ['front', 'behind']) own.plates[`ex-vfx.vfx-hall-en-${name}`] = layer(name);
+  const over = {front: 'ex-vfx.vfx-hall-en-front', behind: 'ex-vfx.vfx-hall-en-behind', shake: [{picture: 4, k: 1}]};
+  const p = planOf(with_((s) => Object.assign(shotOf(s, 'hall-en'), over)));
+  assert.deepEqual(p.problems, []);
+  const x = shot(p, 'hall-en');
+  assert.deepEqual([x.extra.front, x.extra.behind, x.extra.shake], [over.front, over.behind, over.shake]);
+  // whoever draws the film elsewhere gets the files of both layers too
+  Object.assign(photos.plates, own.plates);
+  try {
+    const files = filesOf([x]).flatMap(([, list]) => list);
+    for (const name of ['front', 'behind']) assert.ok(files.includes(`real/ex-vfx/x/${name}.webp`), name);
+  } finally {
+    for (const id of Object.keys(own.plates)) if (id.startsWith('ex-vfx.')) delete photos.plates[id];
+  }
+  // a hit that moved asks for a new drawing
+  const moved = structuredClone(p);
+  shot(moved, 'hall-en').extra.shake[0].picture = 9;
+  assert.notDeepEqual(drawnFrom(p, x.from, x.to), drawnFrom(moved, x.from, x.to));
+  // the picture of the layers is the one of the piece, also when it begins later in its shot
+  const first = pictureOf(x, x.from);
+  assert.equal(first, Math.floor(Number(x.extra.from ?? 0) * 30 + 1e-4) + x.from - x.zero);
+  assert.equal(pictureOf(x, x.from + 7), first + 7);
+});
+test('over the edge: a layer that is not there and a hit that cannot be are named in the plan', () => {
+  for (const [field, value, text] of [
+    ['front', 'ex-vfx.nothing', '"front" is a layer that'],
+    ['behind', 5, '"behind" is a layer that'],
+    ['shake', 'x', '"shake" is ['],
+    ['shake', [{picture: 45, k: 9}], '"shake" is ['],
+    ['shake', [null], '"shake" is ['],
+  ])
+    bad((s) => (shotOf(s, 'hall-en')[field] = value), text);
+});
+test('a hit: thrown on its own picture, still after nine, never an edge of the picture to be seen', () => {
+  assert.equal(shaken(undefined, 5), undefined);
+  assert.equal(shaken([{picture: 5}], 4), undefined);
+  assert.equal(shaken([{picture: 5}], 14), undefined);
+  for (const k of [0.3, 1, 1.6])
+    for (let n = 5; n < 16; n++) {
+      const hit = shaken(
+        [
+          {picture: 5, k},
+          {picture: 7, k},
+        ],
+        n,
+      );
+      if (!hit) continue;
+      assert.ok(Math.abs(hit.x) <= 540 * (hit.scale - 1) + 1e-9 && Math.abs(hit.y) <= 960 * (hit.scale - 1) + 1e-9);
+    }
+  assert.ok(shaken([{picture: 5}], 5).scale > shaken([{picture: 5}], 12).scale);
+});
 test('the label of a piece of our effects may name the real thing in it; any other piece still has to be what its label says', () => {
   const said = (id, label) => {
     const p = planOf(with_((s) => Object.assign(shotOf(s, 'hall-en'), {plate: id, label, do: []})));
@@ -212,4 +268,39 @@ print(json.dumps(dict(on=less(0.4, 0.8), off=less(1.7, 1.8), most=float(env.max(
   assert.ok(got.most <= 15 + 1e-9);
   assert.ok(got.quiet, 'what is quiet enough stays the same to the last bit');
   assert.deepEqual([got.vfx, got.none], [true, false]);
+});
+test('the voice on top: the weaker of two sounds close together is left out, letters and two on one picture stay', (t) => {
+  const got = mix(`
+import json
+s = lambda frame, db, **more: dict(frame=frame, db=db, **more)
+kept = lambda *all: [x["frame"] for x in mix.thin(list(all))]
+print(json.dumps(dict(
+    near=kept(s(0, -20), s(10, -12), s(30, -20), s(40, -20)),
+    pair=kept(s(0, -12), s(0, -20), s(0, -24)),
+    typed=kept(s(0, -12), s(3, -26, char="a"), s(5, -26, char="b")),
+    louder=kept(s(0, -18, char="a"), s(20, -20)))))`);
+  if (!got) return t.skip('no Python packages: npm run news -- setup');
+  assert.deepEqual(got, {near: [10, 40], pair: [0, 0], typed: [0, 3, 5], louder: [0, 20]});
+});
+test('the voice on top: 23 dB in the band of speech while it speaks, less in a pause, a great hit never over the voice', (t) => {
+  const got = mix(`
+import json
+n = mix.SR * 6
+r = np.random.default_rng(1)
+voice = mix.in_speech(0.1 * r.standard_normal(n))
+voice[2 * mix.SR : 4 * mix.SR] = 0.0  # it speaks in the first two and in the last two seconds
+bed = (0.1 * r.standard_normal((n, 2))).astype(np.float32)
+bed[int(4.4 * mix.SR) : 5 * mix.SR] = 0.0  # the hit comes out of nothing
+out, env, kept = mix.voice_on_top(bed, voice, [(5.0, -8)])
+def under(a, b):
+    """dB between the usual voice (its first second) and the effects from second a to b, in the band of speech"""
+    usual = mix.rms(np.stack([voice, voice], 1), np.array([mix.SR]), 1.0)
+    return float((usual - mix.rms(mix.in_speech(out), np.array([(a + b) / 2 * mix.SR]), b - a))[0])
+print(json.dumps(dict(speaks=under(0.5, 1.5), pause=under(2.9, 3.1), strike=under(5.005, 5.04), after=under(5.3, 5.8), hits=kept["hits"])))`);
+  if (!got) return t.skip('no Python packages: npm run news -- setup');
+  assert.ok(got.speaks > 21 && got.speaks < 26, `${got.speaks} dB while it speaks`);
+  assert.ok(got.after > 21, `${got.after} dB after the hit`);
+  assert.ok(got.pause > 10 && got.pause < got.speaks - 5, `${got.pause} dB in a pause`);
+  assert.ok(got.strike > 3 && got.strike < got.speaks - 5, `${got.strike} dB in the first moment of a hit`);
+  assert.equal(got.hits, 1);
 });

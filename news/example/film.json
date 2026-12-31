@@ -1,5 +1,5 @@
 {
- "film": "example", "version": 2, "format": "news", "form": "reel", "share": 40, "part": true, "title": "You Live in the Past", "gold": "",
+ "film": "example", "version": 2, "format": "news", "form": "reel", "upper": 60, "share": 40, "part": true, "title": "You Live in the Past", "gold": "",
  "captions": {
   "en": {"write": {"four hundred": "400", "eight": "8"}},
   "te": {"write": {"నాలుగు వందల": "400", "ఎనిమిది": "8"}}},
@@ -14,7 +14,7 @@
    "shots": [
     {"at": "@start", "use": "clip", "plate": "example.sun", "from": 2.2, "speed": 0.6, "move": "hold", "fill": true, "crop": {"box": [0, 330, 1080, 1000]}, "about": "the thing that everybody knows, large, moving from picture 0: the Sun",
      "title": {"en": "YOU LIVE IN THE PAST!", "te": "మీరు గతంలో ఉన్నారు!"}},
-    {"at": "sun", "closer": true, "speed": 0.6, "crop": {"box": [140, 400, 800, 742]}, "about": "closer: the ball itself", "do": [{"at": "old", "act": "ring", "box": [340, 680, 400, 400], "tone": "yellow"}]}],
+    {"at": "old", "closer": true, "speed": 0.6, "crop": {"box": [140, 400, 800, 742]}, "about": "closer: the ball itself", "do": [{"at": "old", "after": 12, "act": "ring", "box": [340, 680, 400, 400], "tone": "yellow"}]}],
    "moments": [
     {"id": "S1", "from": "@start", "to": "earth.one", "style": "split", "room": "developer_monitors"}]},
   {"id": "earth",
@@ -22,9 +22,8 @@
     "en": "In {one}one second, light goes round the {round}Earth {seven}more than seven times. {moon}To the Moon it takes about {second}one second. {way}But the way to the Sun {times}is almost four hundred times longer.",
     "te": "{one}ఒక్క second లో, light {round}భూమి చుట్టూ {seven}ఏడు సార్లు తిరుగుతుంది. {moon}చంద్రుడి దాకా దాదాపు {second}ఒక్క second. {way}కానీ సూర్యుడి దాకా {times}దాదాపు నాలుగు వందల రెట్లు దూరం."},
    "shots": [
-    {"at": "@start", "use": "clip", "plate": "example.orbit", "about": "a point of light runs round the Earth, on the whole screen now",
+    {"at": "@start", "use": "clip", "plate": "example.orbit", "about": "a point of light runs round the Earth, round and round, on the whole screen now",
      "title": {"en": "ONE SECOND", "te": "ఒక్క SECOND"}},
-    {"at": "seven", "closer": true, "crop": {"box": [150, 400, 780, 800]}, "about": "closer: round and round"},
     {"at": "moon", "use": "clip", "plate": "example.ways", "about": "both ways at one scale: the bar to the Moon is so low that nobody sees it", "stay": true,
      "do": [{"at": "second", "act": "name", "text": {"en": "Moon", "te": "చంద్రుడు"}, "box": [200, 1040, 200, 140], "side": "top"}]},
     {"at": "way", "closer": true, "crop": {"box": [190, 250, 800, 930]}, "about": "closer: the bar to the Sun goes up and up", "from": 0.4,

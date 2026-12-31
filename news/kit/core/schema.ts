@@ -198,6 +198,7 @@ export function checkFilm(film: FilmData, langs: Lang[], reg: Registry, photos: 
       'scenes',
       'format',
       'form',
+      'upper',
       'share',
       'strips',
       'map',
@@ -214,6 +215,10 @@ export function checkFilm(film: FilmData, langs: Lang[], reg: Registry, photos: 
   if (film.form !== undefined && !['split', 'reel'].includes(film.form))
     out.push(
       `film.json: "form" is "split" (the presenter below from the first frame to the last), "reel" (the presenter below and the picture on the whole screen, in turns) or left away, not ${JSON.stringify(film.form)}`,
+    );
+  if (film.upper !== undefined && (film.upper !== 60 || film.form !== 'reel'))
+    out.push(
+      `film.json: "upper" is 60 (the story has the upper 60 percent of the screen while the presenter is there) in a film with "form": "reel", or left away, not ${JSON.stringify(film.upper)}`,
     );
   if (film.form && versionOf(film) !== 2) out.push('film.json: a film with "form" has "version": 2');
   if (film.share !== undefined) {

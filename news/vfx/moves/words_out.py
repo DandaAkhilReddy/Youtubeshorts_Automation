@@ -17,8 +17,8 @@ picture and says how much air is left (10 px or more). A dashed line stands only
 between rows that run on in the real page.
 FULL. behind=Behind(whole page): the same page as the place, 48 px out of focus. Take a part of it that holds no line
 which the film leaves out, and look at one picture with three times the contrast: NO WORD OF IT MAY BE READABLE. SPLIT,
-where it is better. S=page.SPLIT, centre=(540, 556), wide=860, no `behind` (dark table with mirror: the strips fill the
-picture), the year 105 px high with its foot at y 292. At most three strips, at most 3 degrees turned, never single
+where it is better. S=T.size, centre=(540, 640), wide=940, no `behind` (dark table with mirror: the strips fill the
+picture), the year 105 px high with its foot at y 292 (in the older split of 1000 px: centre=(540, 556), wide=860). At most three strips, at most 3 degrees turned, never single
 letters (that is a ransom letter). Year and source stand from picture 0.
 WHEN. Only when there is NO real picture of the things: a thing that is really seen is stronger than its word.
 NEVER. A word that says something else without its neighbour ("not" stays with its word), another order than on the

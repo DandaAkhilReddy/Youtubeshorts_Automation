@@ -7,6 +7,10 @@ plan.json gives `sounds` [{frame, sound, db, shot, why, until?, char?}], `rooms`
     mix.wav   48 kHz stereo, exactly the film's length, -14 LUFS, true peak under -1.5 dBTP, the voice where it was
     mix.json  what sounds when, the measurements, and `made`: what it was made from
 Every sound has its own random seed, made from its shot and name, so moving one changes nothing else.
+Two kinds of sounds: the calculated ones (instruments.py), which begin on their picture, and 28 made of recordings (recorded.py): of those
+the hit or the loudest moment falls on the picture, so they may begin before it. While they are not fetched, calculated ones stand in for them.
+A film with "upper": 60 has effects in every sentence: thin() leaves out the weaker of two sounds that come close together, voice_on_top()
+keeps the voice in front of all the others. Any other film sounds as it always did, to the last bit.
 """
 
 import json
@@ -19,11 +23,12 @@ from pathlib import Path
 import numpy as np
 from scipy import signal
 from scipy.io import wavfile
-from scipy.ndimage import maximum_filter1d, minimum_filter1d
+from scipy.ndimage import maximum_filter1d, minimum_filter1d, uniform_filter1d
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import instruments as m  # noqa: E402
+import recorded  # noqa: E402
 from instruments import (
     FPS,
     SR,
@@ -248,11 +253,18 @@ def play(name, r, count, span, far):
     return table[name]()
 
 
+def stand_in(name, r, count, far):
+    """The calculated sound in the place of one that is not fetched; its loudest moment too falls on the picture."""
+    other, lead = recorded.STAND_IN[name]
+    y, kw, before = play(other, r, count, 1.5, far)
+    return y, kw, before or lead
+
+
 class Desk:
     """Buses of the mix. float32: a film of three minutes has 8.6 million samples a channel."""
 
     def __init__(self, n):
-        self.n, self.bus = n, {}
+        self.n, self.bus, self.hits, self.lent = n, {}, [], {}
 
     def on(self, name):
         if name not in self.bus:
@@ -268,6 +280,23 @@ class Desk:
         for name, gain in ((bus, 0), ("+room", room), ("+hall", hall)):
             if gain is not None and b > a:
                 self.on(name)[a:b] += stereo[a - at : b - at] * db(gain)
+
+    def lay_down(self, t, stereo, level, *, bus="fx", room=None, hall=None):
+        """A recording: it is stereo already."""
+        at = ns(t)
+        a, b = max(0, at), min(self.n, at + len(stereo))
+        for name, gain in ((bus, 0), ("+room", room), ("+hall", hall)):
+            if gain is not None and b > a:
+                self.on(name)[a:b] += (stereo[a - at : b - at] * db(level + gain)).astype(np.float32)
+
+    def note(self, t, y, level):
+        """Remembers when a sound hits: where its loudest 10 ms begin."""
+        e = uniform_filter1d(
+            np.sum(np.asarray(y, np.float64).reshape(len(y), -1) ** 2, axis=1), ns(0.01), mode="constant"
+        )
+        k = int(np.argmax(e))
+        a = max(0, k - ns(0.05))
+        self.hits.append((t + (a + int(np.argmax(e[a : k + 1] > 0.16 * e[k]))) / SR, level))
 
 
 def seeded(key):
@@ -311,24 +340,28 @@ def lay(plan, n):
         # what is counted starts again in every shot
         k = counts[(s["shot"], name) if name in ("count_tick", "quiz_tick") else name]
         counts[(s["shot"], name) if name in ("count_tick", "quiz_tick") else name] += 1
+        said = dict(frame=s["frame"], shot=s["shot"], sound=name, db=s["db"])
+        if name in recorded.samples():
+            y, kw, before = recorded.recording(name, k, (s["until"] - s["frame"]) / FPS if s.get("until") else None)
+            desk.lay_down(t - before, y, level, **kw)
+            desk.note(t - before, y, level)
+            log.append(dict(said, seconds=round(len(y) / SR, 2), why=s["why"], recorded=True))
+            continue
         end = s.get("until") or next((f for f in marks if f > s["frame"]), plan["frames"])
-        y, kw, before = play(name, r, k, (end - s["frame"]) / FPS if name in TRAVELS else 0.5, far)
+        if name in recorded.STAND_IN:
+            y, kw, before = stand_in(name, r, k, far)
+            desk.lent[name] = said["standIn"] = recorded.STAND_IN[name][0]
+        else:
+            y, kw, before = play(name, r, k, (end - s["frame"]) / FPS if name in TRAVELS else 0.5, far)
         if name == "token_tick":
             level += r.uniform(-1, 0.5)
         if name == "drone":  # its level is an RMS, all others are peaks
             level -= 20 * math.log10(math.sqrt(np.mean(y[int(len(y) * 0.8) : int(len(y) * 0.97)] ** 2)))
         desk.place(max(0.0, t - before), y, level, **kw)
+        if name not in typing:
+            desk.note(max(0.0, t - before), y, level)
         if name != "token_tick":
-            log.append(
-                dict(
-                    frame=s["frame"],
-                    shot=s["shot"],
-                    sound=name,
-                    db=s["db"],
-                    seconds=round(len(y) / SR, 2),
-                    why=s["why"],
-                )
-            )
+            log.append(dict(said, seconds=round(len(y) / SR, 2), why=s["why"]))
     return desk, log
 
 
@@ -459,6 +492,129 @@ def voice_first(bed, voice, lead=7.0, strike=4.0, most=15.0):
     return bed * db(-np.interp(np.arange(n), at, env)).astype(np.float32)[:, None], env
 
 
+def thin(sounds, gap=0.95):
+    """Not every small thing needs a sound: the strongest one in `gap` seconds stays (two on the same picture may stay together), the others
+    are left out. Four sounds in a second hide the voice, and none of them is heard as itself. The letters of a typed text do not count:
+    they stay, and they push nothing out.
+    """
+    typed = [i for i, s in enumerate(sounds) if s.get("char")]
+    keep = []
+    for i in sorted(set(range(len(sounds))) - set(typed), key=lambda i: (-sounds[i]["db"], sounds[i]["frame"], i)):
+        s = sounds[i]
+        same = sum(sounds[k]["frame"] == s["frame"] for k in keep)
+        alone = not same and all(abs(sounds[k]["frame"] - s["frame"]) >= gap * FPS for k in keep)
+        if alone or same == 1:
+            keep.append(i)
+    return [sounds[i] for i in sorted(typed + keep)]
+
+
+def rms(x, at, seconds):
+    """dB (the power of both channels) in a window round each sample number of `at`"""
+    c = np.concatenate([[0], np.cumsum(np.sum(np.asarray(x, np.float64).reshape(len(x), -1) ** 2, axis=1))])
+    a, b = (np.clip(at + k * seconds * SR / 2, 0, len(x)).astype(int) for k in (-1, 1))
+    return 10 * np.log10((c[b] - c[a]) / np.maximum(b - a, 1) + 1e-12)
+
+
+SPEECH = [500, 4000]  # Hz, the band in which words are understood
+STEP = 0.005  # seconds between two values of the curves below
+
+
+def in_speech(x):
+    return signal.sosfiltfilt(m.sos("bandpass", SPEECH, 2), x, axis=0)
+
+
+def speaking(voice):
+    """Every 5 ms: (sample numbers, the level of the voice in its own band, 0..1: does it speak)"""
+    at = np.arange(ns(STEP / 2), len(voice), ns(STEP))
+    v = in_speech(voice)
+    v = np.stack([v, v], 1)
+    short = rms(v, at, 0.06)
+    return at, rms(v, at, 0.2), np.clip((short - (np.percentile(short, 90) - 24)) / 8, 0, 1)
+
+
+UNDER = {"band": 23.0, "rest": 17.0}  # dB under the voice while it speaks: in the band of speech, and outside it
+HIT = {"band": 11.0, "rest": 8.0}  # the same in the first moment of a great hit
+
+
+def voice_on_top(bed, voice, hits, pause=13.0, first=0.05, apart=1.0, gap=0.45, most=45.0):
+    """For films with "upper": 60. The voice is always in front, the effects are felt behind it:
+    1. while the voice speaks, and in the short breaths between its words (`gap` s), all effects stay UNDER it;
+    2. only the `first` 50 ms of a great hit (one in `apart` s) may come nearer, to HIT, never over the voice;
+    3. in a real pause they come up to `pause` dB under the voice's usual level, slowly, so that nothing pumps.
+    Gives the effects, by how many dB they stepped back (one value every 5 ms), and what was kept."""
+    n = len(voice)
+    at, v, speaks = speaking(voice)
+    usual = float(np.median(v[speaks > 0.5]))
+    talk = maximum_filter1d(speaks, int(gap / STEP) | 1)
+    # the voice's own loudness round each moment, not the hole between two syllables
+    level = np.maximum(maximum_filter1d(v, 61), usual - 5)
+    great, last = np.zeros(len(at), bool), -9.0
+    for second, loud in sorted(hits):
+        if loud >= -13 and second - last >= apart:
+            last = second
+            i = int(second / STEP)
+            great[max(0, i - 1) : i + int(first / STEP)] = True
+    fall, rise = 1 - math.exp(-STEP / 0.006), 1 - math.exp(-STEP / 0.16)
+
+    def hold(x, under, hit):
+        y = np.maximum(rms(x, at, 0.04), rms(x, at, 0.012) - 3)
+        speech = np.clip(y - np.where(great, level - hit, level - under), 0, most)
+        need = speech * talk + np.clip(y - (usual - pause), 0, most) * (1 - talk)
+        env, g = np.empty(len(at)), 0.0
+        for i, w in enumerate(need.tolist()):
+            g += (w - g) * (fall if w > g else rise)
+            env[i] = g
+        return x * db(-np.interp(np.arange(n), at, env)).astype(np.float32)[:, None], env
+
+    band = in_speech(bed).astype(np.float32)
+    a, b = hold(band, UNDER["band"], HIT["band"]), hold(bed - band, UNDER["rest"], HIT["rest"])
+    kept = dict(bandUnderDb=UNDER["band"], restUnderDb=UNDER["rest"], hits=int(round(great.sum() * STEP / first)))
+    return a[0] + b[0], np.maximum(a[1], b[1]), kept
+
+
+def lufs(power):
+    return round(float(-0.691 + 10 * np.log10(np.mean(10 ** ((power + 0.691) / 10)))), 1) if len(power) else None
+
+
+def how_clear(voice, bed, effects):
+    """Measured on the finished mix, every 5 ms: in the band of speech the voice against everything else (0.2 s), and how loud the effects are."""
+    at, v, speaks = speaking(voice)
+    on = speaks > 0.5
+    lead = (v - rms(in_speech(bed), at, 0.2))[on]
+    k = np.concatenate([[0], np.cumsum(np.sum(m.k_weight(np.asarray(effects, np.float64)) ** 2, axis=1))])
+    a, b = (np.clip(at + q * 0.05 * SR, 0, len(voice)).astype(int) for q in (-1, 1))
+    loud = -0.691 + 10 * np.log10((k[b] - k[a]) / (0.1 * SR) + 1e-12)
+    return dict(
+        band=SPEECH,
+        over5dBPercent=round(float((lead >= 5).mean() * 100), 1),
+        lowest5percent=round(float(np.percentile(lead, 5)), 1),
+        median=round(float(np.median(lead)), 1),
+        effectsLufsBetweenWords=lufs(loud[~on]),
+        effectsLufsUnderVoice=lufs(loud[on]),
+        effectsHeardPercent=round(float((loud > -34).mean() * 100), 1),
+    )
+
+
+def standing_out(voice, effects, log):
+    """How far each effect stands over (+) or under (-) the voice in the first 60 ms after its picture, K-weighted; only where the voice speaks without a pause."""
+    _, _, speaks = speaking(voice)
+    sure = minimum_filter1d(speaks, 53) > 0.5
+    at = np.array([ns(e["frame"] / FPS + 0.03) for e in log if e["db"] >= -16])
+    if not len(at):
+        return None
+    v = rms(m.k_weight(np.stack([voice, voice], 1)), at, 0.4)
+    d = rms(m.k_weight(np.asarray(effects, np.float64)), at, 0.06) - v
+    d = d[sure[np.minimum(at // ns(STEP), len(sure) - 1)]]
+    if not len(d):
+        return None
+    return dict(
+        hits=len(d),
+        medianDb=round(float(np.median(d)), 1),
+        overTheVoicePercent=round(float((d > 0).mean() * 100)),
+        loudestDb=round(float(d.max()), 1),
+    )
+
+
 def faults(report):
     """Every limit that is not kept: its value, what is allowed, and what to do."""
     bad, loud, peak, off = [], report["integratedLufs"], report["truePeakDbtp"], report["voiceOffsetMs"]
@@ -480,8 +636,8 @@ def faults(report):
     return bad
 
 
-def finish(report, plan, folder, log, tone, tune=None, tight=()):
-    """Writes mix.json, gives the mix its name and says how it came out."""
+def finish(report, plan, folder, log, tone, lent, tune=None, tight=()):
+    """Writes mix.json, gives the mix its name and says how it came out. `lent`: the calculated sounds that stand in for recorded ones."""
     made = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--made=")), "")
     bad = faults(report)
     good = not bad
@@ -516,7 +672,26 @@ def finish(report, plan, folder, log, tone, tune=None, tight=()):
         print(
             f"  voice first: the effects step back by up to {f['mostDb']} dB, more than 3 dB in {f['secondsOver3Db']} s, more than 8 dB in {f['secondsOver8Db']} s"
         )
-    for t in tight:
+    if "voiceClear" in report:
+        c, o = report["voiceClear"], report["effectsStandOut"]
+        print(
+            f"  voice on top, 500 to 4000 Hz: 5 dB and more over everything else in {c['over5dBPercent']} % of its time; the effects {c['effectsLufsBetweenWords']} LUFS between the words, {c['effectsLufsUnderVoice']} under them"
+            + (
+                f"; the first 60 ms of {o['hits']} hits: {o['medianDb']} dB against the voice in the middle, {o['overTheVoicePercent']} % stand over it"
+                if o
+                else ""
+            )
+        )
+        lead = report["voiceLeadDb"]
+        if lead["median"] < 17 or lead["lowest5percent"] < 9:
+            print(
+                "  LOOK: the voice needs 17 dB over the rest, 9 at the tightest 5 %: fewer or quieter sounds, or a quieter music"
+            )
+    if lent:
+        print(
+            f"  calculated in the place of recorded ones: {', '.join(sorted(lent))}. The recorded ones are better, free and fetched once: npm run news -- sounds"
+        )
+    for t in tight if "voiceClear" not in report else ():
         if t["leadDb"] < 3 and t["sounds"]:
             print(f"  loud under the voice at f{t['from']}-{t['to']} ({t['leadDb']} dB): {', '.join(t['sounds'])}")
     if not good:
@@ -538,28 +713,32 @@ def main():
     voice_in = np.pad(raw[:n], (0, max(0, n - len(raw)))) / 32768.0
     voice, reduction = process_voice(voice_in) if spoken_for else (np.zeros(n), 0.0)
 
+    upper = plan.get("upper") == 60
+    if upper:
+        asked = len(plan["sounds"])
+        plan = {**plan, "sounds": thin(plan["sounds"])}
+        if len(plan["sounds"]) < asked:
+            print(f"{len(plan['sounds'])} of {asked} sounds stay, the weaker of two within a second are left out")
     desk, log = lay(plan, n)
     active = m.envelope_activity(voice)
     duck = (1 - (1 - db(-4.0)) * active)[:, None]
     ir = np.random.default_rng(SEED + 2)
     irs = {"+room": m.impulse(ir, 0.32, 0.4, 0.009, 6500), "+hall": m.impulse(ir, 1.25, 1.3, 0.022, 4500)}
     bed = np.zeros((n, 2), np.float32)
-    depth = {
-        "ticks": -6.0,
-        "fx": -7.0,
-        "chime": -10.0,
-        "move": -7.0,
-        "+room": -7.0,
-        "+hall": -7.0,
-    }  # how far the band of speech goes down under the voice
+    # how far the band of speech goes down under the voice; with "upper" voice_on_top does it
+    depth = {"ticks": -6.0, "fx": -7.0, "chime": -10.0, "move": -7.0, "+room": -7.0, "+hall": -7.0} if not upper else {}
     for name in list(desk.bus):
         x = desk.bus.pop(name)
         if name in irs:
             x = m.reverb(x, irs[name])
-        if name == "move":
+        if name == "move" and not upper:
             x = x * duck
         bed += carve(x, active, depth[name]) if name in depth else x
         del x
+    stepped = None
+    if upper and spoken_for:
+        bed, stepped, kept = voice_on_top(bed, voice, desk.hits)
+    alone = bed.copy() if upper else None  # the effects without music and rooms, for the measures
     tune = None
     if plan.get("music"):  # only then: a film without it stays the same to the last bit
         import music
@@ -575,6 +754,8 @@ def main():
             gate[a:b] = low
             gate[a : a + r] = np.linspace(1, low, r)[: max(0, n - a)]
     bed *= gate[:, None]
+    if upper:
+        alone *= gate[:, None]
     if tune is not None:
         k = ns(0.02)
         tune *= (
@@ -586,8 +767,9 @@ def main():
     air, tone = ambience(plan, n)
     bed += carve(air, active, -3.0)
     del air
-    stepped = None
-    if spoken_for and has_vfx(plan):  # only then: a film without VFX pieces stays the same to the last bit
+    if (
+        spoken_for and not upper and has_vfx(plan)
+    ):  # only then: a film without VFX pieces stays the same to the last bit
         bed, stepped = voice_first(bed, voice)
     mix = bed + voice.astype(np.float32)[:, None]
     edge = ns(0.003)
@@ -618,7 +800,7 @@ def main():
     long = ns(180)
     if not spoken_for:
         report.update(voiceOffsetMs=0.0, voice="none yet")
-        return finish(report, plan, folder, log, tone)
+        return finish(report, plan, folder, log, tone, desk.lent)
     report["voiceOffsetMs"] = shift(0, n) if n <= ns(300) else max(shift(0, long), shift(n - long, n), key=abs)
     # how clear the voice stays: the voice against everything else, on the frames where it speaks
     v = loudness_of_frames(np.stack([voice, voice], 1) * db(gain), frames)
@@ -640,11 +822,16 @@ def main():
         under6=tight,
     )
     if stepped is not None:
+        hop = STEP if upper else 0.01
         report["voiceFirst"] = dict(
             mostDb=round(float(stepped.max()), 1),
-            secondsOver3Db=round(float((stepped > 3).sum() * 0.01), 1),
-            secondsOver8Db=round(float((stepped > 8).sum() * 0.01), 1),
+            secondsOver3Db=round(float((stepped > 3).sum() * hop), 1),
+            secondsOver8Db=round(float((stepped > 8).sum() * hop), 1),
         )
+    if upper:
+        report["voiceFirst"].update(kept)
+        report["voiceClear"] = how_clear(voice * db(gain), bed * np.float32(db(gain)), alone * np.float32(db(gain)))
+        report["effectsStandOut"] = standing_out(voice, alone, log)
     if tune is not None:  # the bed alone against the voice
         t = loudness_of_frames(tune * db(gain), frames)
         inside = np.zeros(frames, bool)
@@ -672,14 +859,21 @@ def main():
             bed = bed - tune
         for name, x in (("voice", np.stack([voice, voice], 1)), ("effects", bed)):
             m.write_wav(folder / f"mix-{name}.wav", x * db(gain), np.random.default_rng(1))
-    finish(report, plan, folder, log, tone, tune, tight)
+    finish(report, plan, folder, log, tone, desk.lent, tune, tight)
 
 
 def names():
-    """Every name of names.json can be played, and nothing plays that is not in it."""
+    """Every name of names.json can be played, and nothing plays that is not in it; the 28 recorded ones also without their recordings."""
     known = json.loads((Path(__file__).resolve().parent / "names.json").read_text())
+    for name, (other, _) in recorded.STAND_IN.items():
+        assert name in known and other in known and other not in recorded.STAND_IN, name
+    for name in recorded.samples():
+        for k in range(len(recorded.samples()[name].get("more", [])) + 2):
+            y, _, anchor = recorded.recording(name, k)
+            assert np.isfinite(y).all() and 0.3 < np.abs(y).max() <= 1.12 and 0 <= anchor < len(y) / SR, name
     for name in known:
-        y, _, _ = play(name, seeded(name), 0, 0.5, False)
+        lent = name in recorded.STAND_IN
+        y, _, _ = stand_in(name, seeded(name), 0, False) if lent else play(name, seeded(name), 0, 0.5, False)
         assert np.isfinite(y).all() and 0.9 < np.abs(y).max() <= 1.01, name
     print(f"{len(known)} sounds can be played")
 

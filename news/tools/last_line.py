@@ -30,6 +30,7 @@ import sys
 import wave
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # also with "python3 -I"
+import breathe  # noqa: E402
 import story as st  # noqa: E402
 import where  # noqa: E402
 
@@ -222,6 +223,8 @@ def put_right(slug, dry=False, workshop=None):
             if done.returncode:
                 st.write(folder + "/film.json", before)
                 sys.exit((done.stdout + done.stderr).strip()[-600:])
+            if heard[x].get("breath"):  # the voice comes from the recording again: with the same longer pauses as before
+                breathe.again(folder, x, heard[x]["breath"])
             heard[x] = st.read(f"{folder}/{x}/words.json")
     heard = {x: w for x, w in heard.items() if w and "last" in (w["scenes"][-1].get("cues") or {})}
     if heard and (outro.get("shots") or [{}])[0].get("use") == "follow" and st.directed(film):

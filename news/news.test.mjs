@@ -1,4 +1,4 @@
-// node --test news/news.test.mjs   the one command: what "figure" draws and what it leaves alone, the helpful ends of "maps", and the commands of two words ("vfx ...").
+// node --test news/news.test.mjs   the one command: what "figure" draws and what it leaves alone, the helpful ends of "maps", "sounds", and the commands of two words ("vfx ...").
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
@@ -63,6 +63,17 @@ test('maps: a film without a map ends well', () =>
     assert.match(said, /this film has no map, nothing to fetch/);
   }));
 
+test('sounds: says what is here and what stands in for the rest, and fetches nothing for it', () =>
+  toy(['S1'], ({news, home}) => {
+    const {code, said} = news('sounds', 'check');
+    assert.equal(code, 0, said);
+    assert.match(said, /0 of 40 packs are fetched, 0 of 28 sounds are made/);
+    assert.match(said, /calculated sounds stand in for: steel_slam/);
+    assert.ok(!existsSync(join(home, 'sounds')));
+    assert.match(news('help', 'sounds').said, /The tool behind it is news\/kit\/audio\/sounds\/fetch\.py[^]*CC0/);
+    assert.notEqual(news('sounds', 'loud').code, 0);
+  }));
+
 test('vfx: a command of two words, its list and its description', () =>
   toy(['S1'], ({news}) => {
     const all = news('vfx');
@@ -72,6 +83,8 @@ test('vfx: a command of two words, its list and its description', () =>
     assert.equal(wrong.code, 1);
     assert.match(wrong.said, /There is no command "vfx nothing"/);
     assert.match(news('help', 'vfx', 'lay').said, /The tool behind it is news\/vfx\/lay\.py/);
+    for (const name of ['keep', 'calm'])
+      assert.match(news('help', 'vfx', name).said, /The tool behind it is news\/vfx\/run\.py/);
     // "lay" alone is still the one of the presenter
     assert.match(news('help', 'lay').said, /presenter\/works\.py/);
     assert.match(news('help').said, /vfx draw <film> <shot>/);

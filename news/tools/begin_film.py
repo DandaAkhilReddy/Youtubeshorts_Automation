@@ -1,11 +1,13 @@
 """begin_film.py: from the recorded voice to a film that can be directed. Free: it writes files and orders.
 
   python3 news/tools/begin_film.py <workshop> <date/slug | slug> [--outfit blazer] [--short name] [--set 2026-01-31]
-                                   [--clock "Sat 31 Jan 10:14"] [--share 40] [--look A] [--faces <file>] [--anyway]
+                                   [--clock "Sat 31 Jan 10:14"] [--share 40] [--look A] [--breath 24] [--faces <file>]
+                                   [--anyway]
 
 What it does, for every language that is written:
   1. film.json   the story in the kit's form, still without pictures (the director writes the "shots")
-  2. words.json  every word with the picture at which it is really heard; a finished last line is laid into the voice
+  2. words.json  every word with the picture at which it is really heard; a finished last line is laid into the voice. Then
+                 the voice gets longer pauses after its sentences (breathe.py): the viewer needs time to look
   3. the blocks  whole.py chooses when the presenter is on the screen, the same blocks in every language
   4. the ending  the finished cards with your accounts over the last sentence (last_line.py)
   5. the orders  WORK/clips/<set>/<short><lang>/: what the graphics card has to make (news/presenter/make.py new)
@@ -14,9 +16,11 @@ What it does, for every language that is written:
 --outfit the clothes (news/presenter, "outfits"); usual: those of the workshop, because its last sentence is spoken in them
 --set    one folder for all clips that are made together (usual: the date of the story)
 --clock  the time that drawn telephones and screens show (usual: the date of the story, 10:14)
---look   B, the usual one: the pictures fill the whole screen ("form": "reel"). A: the look of before, wide pieces as cards
-         (see whole.py; "look" in news/config.json changes the usual one). It can still be changed later with the same command,
-         as long as no shot is directed: a film never changes its look after that. Blocks and clips are the same in both
+--look   B, the usual one: the pictures fill the whole screen, and the upper 60 percent of it above the presenter ("form": "reel",
+         "upper": 60). A: the look of before, wide pieces as cards (see whole.py; "look" in news/config.json changes the usual
+         one). It can still be changed later with the same command, as long as no shot is directed: a film never changes its
+         look after that. Blocks and clips are the same in both
+--breath how many pictures the pause after a sentence gets (24 = 0.8 seconds, usual in look B). 0: as it was recorded, usual in look A
 
 WHEN A LIMIT CANNOT BE KEPT (a line "LOOK:") no clip is ordered (exit code 3): change a wish in faces.json or a marker
 in story.json, in every language, and give the same command again. --anyway orders the blocks as they are. Markers never
@@ -47,7 +51,9 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # also with "python3 -I"
+import breathe  # noqa: E402
 import last_line  # noqa: E402
+import order as clips  # noqa: E402
 import story as st  # noqa: E402
 import where  # noqa: E402
 import whole  # noqa: E402
@@ -79,6 +85,11 @@ def order(film_folder, works, short, lang, outfit):
     os.makedirs(works, exist_ok=True)
     moments = st.read(os.path.join(film_folder, lang, "early-moments.json"))["moments"]
     voice, orders = os.path.join(film_folder, lang, "voice.wav"), work + ".orders.json"
+    # its place in the recorded voice: that one never changes, whatever is laid in or cut out later
+    words = st.read(os.path.join(film_folder, lang, "words.json"))
+    # counted from the block's first picture: a clip begins whole.HIDE before it, often inside a pause that was laid in, and
+    # such a place does not exist in the recorded voice
+    moments = [{**m, "raw": clips.raw(words, m["from"] + whole.HIDE) - whole.HIDE} for m in moments]
     st.write(orders, {"moments": moments})
     if not os.path.exists(MAKE):
         print(f"  {work}.orders.json is written, but {MAKE} is missing: no work folder was made")
@@ -103,7 +114,7 @@ def main(args):
         del args[i : i + 2]
         return value
 
-    look, faces = option("--look"), option("--faces")
+    look, faces, breath = option("--look"), option("--faces"), option("--breath")
     share, clock = float(option("--share", 40)), option("--clock")
     outfit = option("--outfit")
     short, group = option("--short"), option("--set")
@@ -164,9 +175,7 @@ def main(args):
         if look and st.look_of(film) != look:
             if directed:
                 sys.exit(f"{slug}: the film is being directed in the other look: nothing was changed")
-            film.pop("form", None)
-            if look == "B":
-                film["form"] = "reel"
+            st.give_look(film, look)
             st.write(film_file, film)
             print(f"{slug}: from now on look {look}; blocks and clips stay")
         print(f"{slug}: clips are ordered already, the blocks stay as they are")
@@ -215,6 +224,11 @@ def main(args):
         kit(workshop, "words", slug, x, "--take", takes[x])
     faces = faces or os.path.join(folder, "faces.json")
     look = st.look_of(film) if directed else look or st.usual_look()
+    # before the blocks are chosen: their clips are ordered for these pauses
+    pause = int(breath) if breath is not None else breathe.TO if look == "B" else 0
+    if pause:
+        print(f"{slug}: longer pauses after the sentences")
+        print("\n".join("  " + x[:300] for x in breathe.film(film_folder, langs, pause)), flush=True)
     right = whole.choose_film(workshop, slug, share, look, faces if os.path.exists(faces) else None, directed)
     if directed:
         keep_directed(film_file, before)

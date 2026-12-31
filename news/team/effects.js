@@ -60,6 +60,10 @@ const MADE = strict({
       drawn: {type: 'boolean', description: 'the finished piece is there and you looked at its sheet'},
       pictures: {type: 'string', description: 'what stands on which picture, in at most three lines'},
       sounds: list(strict({name: text, picture: {type: 'integer'}, why: text})),
+      edge: {
+        type: 'string',
+        description: "what goes over the edge of the story's picture, on which pictures; empty for the whole screen",
+      },
       early: {type: 'string', description: 'where the camera leaves a real picture before or after its cut, in pictures'},
     }),
   ),

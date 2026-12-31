@@ -4,13 +4,22 @@
                                                         First, from the film with its ordinary cuts: after "plan"
   times <film> <shot> [en|te]                           what the maker of a shot needs: its size, its length, every spoken word and
                                                         every marker with its picture IN THIS SHOT
-  test  <film> <shot> <en|te> [0,12,40 | every:8] [--full] [--again]   draws only these pictures and lays them on one sheet; its
-                                                        path is printed. --full: the path of every single picture too. --again:
-                                                        also those that are there (other mattes, another library)
+  test  <film> <shot> <en|te> [0,12,40 | every:8] [--full] [--again]   draws only these pictures and lays them on two sheets; their
+                                                        paths are printed. "the whole screen" is the one that counts: story,
+                                                        presenter, layers, caption. --full: the path of every single picture too.
+                                                        --again: also those that are there (other mattes, another library)
   draw  <film> <shot> <en|te> [--workers 2] [--again]   every picture, then the piece as mp4 and a sheet with 5 pictures a second.
                                                         Broken off? The same command goes on with what is missing. --again:
                                                         also a piece that is good, from its first picture on (the library,
                                                         the mattes or a real piece were changed)
+  keep  <film> <shot> <en|te> <a>-<b>[,<c>-<d> ...]     after a SMALL change of a shot that is drawn: these pictures will be
+                                                        painted again, all others are taken out of the finished piece. Then
+                                                        "draw" as always. Every change of a program makes all its pictures old, so
+                                                        without this all of them are painted. Not after a change of the words
+                                                        or the length; take 2 pictures more on both sides; at most three times
+                                                        for one shot, because a kept picture went through the encoder once more
+  calm  <film> [<shot>] [en|te]                         after the drawing: where does calm() in <shot>_sound.py make a solid thing
+                                                        half transparent? "vfx lay" says it too
   turns <film> [en|te]                                  after the drawing: for every cut inside a piece the pictures from 14 before to
                                                         22 after it, side by side. Where the new real thing fills the screen 4
                                                         pictures or more away from the cut (red 0), shots.json needs a "turn", so
@@ -20,14 +29,16 @@ Then "vfx lay <film>" (lay.py) shows the pieces in the film, "vfx off <film>" ta
 THE SHOTS stand in WORK/<workshop>/vfx/<film>/shots.json, README.md explains every field:
   {"hook": {"place": "split" | "full", "parts": {"en": ["<id of the first shot in the plan>", ..., "<last>"], "te": [...]},
             "credit": {"what", "url", "author", "date", "license", "credit"}, "sounds": {...}, "turns": {...}}}
-  split = the picture above the presenter, 1080 x 1000; full = 1080 x 1920. One piece may run over several shots of the plan that
-  follow each other: one flight, no cut.
+  split = the picture above the presenter, 1080 x 1214 in a film with "upper": 60, else 1080 x 1000; full = 1080 x 1920. One piece
+  may run over several shots of the plan that follow each other: one flight, no cut.
 
-THE PROGRAM of a shot is shots/<shot>.py beside it, with one function:
+THE PROGRAM of a shot is shots/<shot>.py beside it, with one function, and two more when something goes over the edge:
   def picture(f, T): return x
       f    picture 0 .. T.n - 1
       x    linear light, float, BGR (or 8 bit), of T.size; the fine grain comes by itself (GRAIN = .65 in the program: how much)
       T    the times of this shot in this language (film.py, "Times"): T.word('robot'), T.at('marker'), T.parts, T.n, T.cache
+  def front(f, T), def behind(f, T)                     layers over the WHOLE screen, before the presenter and behind them (layers.py)
+Its sounds, its shakes and its calm stand in shots/<shot>_sound.py (film.py, events()): a change there asks for no new drawing.
   "import fx" gives the library, "import post_out" and so on the moves. The same program makes every language: a time comes from
   T, never a number. No clock, no chance, no memory of the picture before.
 
@@ -45,6 +56,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import film as films  # noqa: E402
+import layers  # noqa: E402
 import where  # noqa: E402
 
 try:
@@ -134,6 +146,7 @@ def paint(film, shot, lang, out, todo):
     try:
         module = program(film, shot)
         for f in todo:
+            layers.paint(module, f, times, out)  # first: a picture that is there says that its layers are there too
             path = os.path.join(out, f'{f:04d}.png')
             cv2.imwrite(path + '.part.png', one(module, f, times), [cv2.IMWRITE_PNG_COMPRESSION, 1])
             os.replace(path + '.part.png', path)
@@ -162,9 +175,13 @@ def painted(film, shot, lang, out, wanted, workers):
 
 # ------------------------------------------------------------------ sheets
 def borders(small, size):
-    """Only on test sheets: red = never seen in the film (it shows a split piece 1.056 times larger), yellow = here the
-    captions stand."""
+    """Only on test sheets: yellow = here the captions stand; with "upper": 60 the second line is where the presenter's part
+    begins. Red = never seen in the film (it shows the older split piece 1.056 times larger)."""
     w, k = small.shape[1], small.shape[1] / size[0]
+    if size[1] == 1214:
+        for y in (1004, films.SEAM_60):
+            cv2.line(small, (0, round(y * k)), (w, round(y * k)), (0, 220, 255), 1)
+        return
     split = size[1] < 1200
     if split:
         for a, b in ((0, 29), (1051, 1080)):
@@ -190,6 +207,21 @@ def sheet(files, names, out, wide, columns, test=False):
     os.makedirs(os.path.dirname(out), exist_ok=True)
     cv2.imwrite(out, page, [cv2.IMWRITE_JPEG_QUALITY, 88])
     return out
+
+
+def whole(film, shot, times, which, folder, out, wide, columns):
+    """The sheet with the film's whole screen."""
+    screen, files = layers.Screen(film, shot, times), []
+    for f in which:
+        x = screen.picture(f, cv2.imread(os.path.join(folder, f'{f:04d}.png')), lambda name: os.path.join(folder, name))
+        files.append(os.path.join(folder, f'whole-{f:04d}.jpg'))
+        cv2.imwrite(files[-1], x, [cv2.IMWRITE_JPEG_QUALITY, 90])
+    return sheet(files, which, out, wide, columns), files
+
+
+def over_the_edge(folder):
+    """Has this folder of pictures layers over the whole screen?"""
+    return any(layers.pictures(os.path.join(folder, name)) for name in films.LAYERS)
 
 
 # ------------------------------------------------------------------ the commands
@@ -248,8 +280,15 @@ def test(film, shot, lang, wanted, full, again, workers):
     n = painted(film, shot, lang, out, which, workers)
     files = [os.path.join(out, f'{f:04d}.png') for f in which]
     few = len(files) <= 24
-    page = os.path.join(film.room, f'{shot}-{lang}-test.jpg')
-    print(sheet(files, which, page, 260 if few else 180, min(len(files), 8 if few else 13), True))
+    how = (260 if few else 180, min(len(files), 8 if few else 13))
+    page = os.path.join(film.room, f'{shot}-{lang}')
+    print(sheet(files, which, page + '-test.jpg', *how, True))
+    if t.upper or over_the_edge(out):
+        print(
+            (seen := whole(film, shot, t, which, out, page + '-whole.jpg', *how))[0],
+            ' the whole screen: look here first',
+        )
+        files += seen[1]
     print(f'{n} drawn in {time.time() - start:.0f} s')
     if full:
         print('\n'.join(files))
@@ -257,8 +296,6 @@ def test(film, shot, lang, wanted, full, again, workers):
 
 def draw(film, shot, lang, workers, again):
     t = films.Times(film, shot, lang)
-    if not again and not films.why_not(film, shot, lang, t):
-        return print(f'{shot} {lang}: is drawn already ({film.pieces}/{shot}-{lang}.mp4); --again draws it once more')
     made_of, out = films.stamp(film, shot, t), os.path.join(film.room, f'{shot}-{lang}')
     note = os.path.join(out, 'stamp')
     if again:
@@ -268,13 +305,16 @@ def draw(film, shot, lang, workers, again):
             same = f.read() == made_of
         if not same:
             shutil.rmtree(out)
+    # a folder that is still there: "keep" left it, or the last drawing was broken off
+    if not again and not os.path.isdir(out) and not films.why_not(film, shot, lang, t):
+        return print(f'{shot} {lang}: is drawn already ({film.pieces}/{shot}-{lang}.mp4); --again draws it once more')
     os.makedirs(out, exist_ok=True)
     with open(note, 'w', encoding='ascii') as f:
         f.write(made_of)
     start = time.time()
     n = painted(film, shot, lang, out, range(t.n), workers)
     os.makedirs(film.pieces, exist_ok=True)
-    piece = os.path.join(film.pieces, f'{shot}-{lang}')
+    piece = film.piece(shot, lang)
     part = piece + '.part.mp4'
     look = 'scale=out_color_matrix=bt709:out_range=limited:flags=accurate_rnd+full_chroma_int,format=yuv420p'
     colours = ['-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709']
@@ -284,14 +324,79 @@ def draw(film, shot, lang, workers, again):
         check=True,
     )
     os.replace(part, piece + '.mp4')
+    for name in films.LAYERS:
+        to = film.piece(shot, lang, name)
+        shutil.rmtree(to, ignore_errors=True)
+        if layers.pictures(os.path.join(out, name)):
+            shutil.copytree(os.path.join(out, name), to, ignore=shutil.ignore_patterns('*.part'))
     with open(piece + '.stamp', 'w', encoding='ascii') as f:
         f.write(made_of)
     some = range(0, t.n, 6)
+    if t.upper or over_the_edge(out):
+        print(
+            'the whole screen, look here first:',
+            whole(film, shot, t, list(some), out, piece + '-whole.jpg', 180, 13)[0],
+        )
+    elif os.path.exists(piece + '-whole.jpg'):
+        os.remove(piece + '-whole.jpg')
     page = sheet([os.path.join(out, f'{f:04d}.png') for f in some], list(some), piece + '.jpg', 180, 13)
     size = os.path.getsize(piece + '.mp4') / 1e6
     print(f'{shot} {lang}: {t.n} pictures, {n} drawn in {time.time() - start:.0f} s -> {piece}.mp4 ({size:.1f} MB)')
     print('look at every sheet:', page)
     shutil.rmtree(out)
+
+
+def keep(film, shot, lang, ranges):
+    """The finished piece is taken apart again, under the stamp of the program as it is now; the pictures in `ranges` are left
+    out, so "draw" paints only them."""
+    t, piece = films.Times(film, shot, lang), film.piece(shot, lang)
+    new = set()
+    for r in ranges.split(','):
+        a, _, b = r.partition('-')
+        if not a.isdigit() or not (b or a).isdigit():
+            sys.exit(f'"{r}" are no pictures: 40-62 or 40-62,90-95')
+        new |= set(range(int(a), int(b or a) + 1)) & set(range(t.n))
+    if not new:
+        sys.exit(f'the shot has the pictures 0 to {t.n - 1}: nothing would be painted again')
+    n = films.length(piece + '.mp4') if os.path.exists(piece + '.mp4') else 0
+    if n != t.n:
+        sys.exit(f'the finished piece has {n} pictures, the shot {t.n}: draw all of it')
+    out = os.path.join(film.room, f'{shot}-{lang}')
+    part = out + '.keep'
+    shutil.rmtree(part, ignore_errors=True)
+    os.makedirs(part)
+    look = 'scale=in_color_matrix=bt709:in_range=limited:out_range=full:flags=accurate_rnd+full_chroma_int,format=rgb24'
+    subprocess.run(
+        [*NICE, 'ffmpeg', '-v', 'error', '-y', '-i', piece + '.mp4', '-vf', look, '-start_number', '0']
+        + ['-compression_level', '1', os.path.join(part, '%04d.png')],
+        check=True,
+    )
+    for f in new:
+        os.remove(os.path.join(part, f'{f:04d}.png'))
+    for name in films.LAYERS:
+        for path in layers.pictures(film.piece(shot, lang, name)):
+            if layers.number(path) not in new:
+                os.makedirs(os.path.join(part, name), exist_ok=True)
+                shutil.copy(path, os.path.join(part, name))
+    with open(os.path.join(part, 'stamp'), 'w', encoding='ascii') as f:
+        f.write(films.stamp(film, shot, t))
+    shutil.rmtree(out, ignore_errors=True)
+    os.rename(part, out)
+    print(
+        f'{shot} {lang}: {t.n - len(new)} pictures kept, {len(new)} to paint: npm run news -- vfx draw {film.name} {shot} {lang}'
+    )
+
+
+def calm(film, args):
+    found = 0
+    for shot, entry in film.shots().items():
+        for lang in entry.get('parts') or {}:
+            if any(a not in (shot, lang) for a in args) or not os.path.exists(film.piece(shot, lang) + '.mp4'):
+                continue
+            bad = layers.faults(film, shot, lang, films.Times(film, shot, lang))
+            print('\n'.join(bad) if bad else f'{shot} {lang}: right')
+            found += len(bad)
+    return 1 if found else 0
 
 
 def small_film(path, h):
@@ -309,7 +414,7 @@ def turns(film, langs):
         rows = []
         for shot, entry in film.shots().items():
             ids = (entry.get('parts') or {}).get(lang) or []
-            piece = os.path.join(film.pieces, f'{shot}-{lang}.mp4')
+            piece = film.piece(shot, lang) + '.mp4'
             if len(ids) < 2 or not os.path.exists(piece):
                 continue
             pictures, where_ = small_film(piece, h), all_cuts[lang]['shots']
@@ -344,7 +449,7 @@ def turns(film, langs):
 
 
 def main(args):
-    need = {'cuts': 2, 'turns': 2, 'times': 3, 'test': 4, 'draw': 4, '_paint': 5}
+    need = {'cuts': 2, 'turns': 2, 'calm': 2, 'times': 3, 'test': 4, 'draw': 4, 'keep': 5, '_paint': 5}
     if not args or args[0] not in need or len(args) < need[args[0]]:
         sys.exit(__doc__)
     what, film, rest = args[0], films.Film(args[1]), args[2:]
@@ -361,13 +466,18 @@ def main(args):
         cuts(film)
     elif what == 'turns':
         turns(film, rest)
+    elif what == 'keep':
+        keep(film, *rest[:3])
+    elif what == 'calm':
+        return calm(film, rest)
     elif what == 'times':
         times(film, rest[0], rest[1:])
     elif what == 'test':
         test(film, rest[0], rest[1], rest[2] if len(rest) > 2 else 'every:12', full, again, workers)
     else:
         draw(film, rest[0], rest[1], workers, again)
+    return 0
 
 
 if __name__ == '__main__':
-    main(sys.argv[1:])
+    sys.exit(main(sys.argv[1:]))

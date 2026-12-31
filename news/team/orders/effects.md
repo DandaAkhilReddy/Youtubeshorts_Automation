@@ -13,5 +13,10 @@ Read `news/vfx/README.md` completely (how each move is built, the measures, the 
 - Our big words never look like somebody's quote: the name stands in a small strap on the shoulder or beside the neck, 60 px and more away from them.
 - Somebody else's thing never looks as if it belonged to the person of the story; the label says whose it is.
 - Private people, children and film crews stay blurred.
+- What you paint into a real picture (a lamp, a shadow, a light, a hole in the floor) makes its label "..., our effects", however real the rest is. The label and the credit name every maker whose picture is seen.
+
+**The pace is slow** (`news/RULES.md`, sections 5 and 22; it wins over every other number about time): one place and one event for a sentence, a place 2.5 to 7 seconds, every movement 16 to 40 frames with a soft beginning and a soft end. No whip, no flash, no two things at once. What the words leave no time for is left out, never squeezed. It has to feel like a slow, expensive camera, and the voice is always on top.
+
+**Forty and sixty.** In a block of the presenter the story's picture is 1080 x 1214 px: label and source at the top (y 0 to 160), titles y 175 to 975, a face ends above y 990, the caption covers y 1004 to 1168. Below y 1152 begins the presenter: hair at about y 1192, eyes 1410, mouth 1505, chin 1590. `front(f, T)` and `behind(f, T)` draw over the whole screen of 1080 x 1920, in front of them and between them and their room. A film without `"upper": 60` has 1080 x 1000 there.
 
 **The machine.** Painting is heavy. Only the program of the effects draws, one command of yours at a time, no jobs in the background. Test with 6 to 12 pictures, never with all. Under 2,500 MB of free memory wait. The pictures in `SHOP/data/public` may be shared with other films: never write into one of them.

@@ -160,7 +160,8 @@ def of_story(story, seconds=None, times=None):
                 f"{lang}: the first scene has {len(first)} sentence{'s' * (len(first) != 1)}: the hit, then the famous name with the fact"
             )
         begins = [m["at"] for m in (times or {}).get(lang, ([],))[0] if m["full"]]
-        if len(first) == 2 and len(begins) > 2 and not 4 <= begins[2] <= 6.5:
+        # up to the third sentence: the longer pauses behind the first two (breathe.py) are 0.8 seconds more
+        if len(first) == 2 and len(begins) > 2 and not 4 <= begins[2] <= 7.3:
             out.append(f"{lang}: the first two sentences take about {begins[2]:.1f} s, 4 to 6.5 are right")
         if not said[-1].rstrip(st.QUOTES).endswith(("?", "?!", "!?")):
             out.append(f'{lang}: the last sentence before the thank-you is no what-if question: "{said[-1]}"')

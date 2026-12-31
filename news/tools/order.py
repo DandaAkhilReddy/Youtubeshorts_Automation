@@ -10,6 +10,8 @@ WHY. A clip begins some pictures before its block (whole.py: the model blinks at
 which picture of the clip belongs to which picture of the film. And the kit counts in pictures of the RECORDED voice:
 where a finished line was laid into the film, the film's own voice is a few pictures longer or shorter from there on
 ("moved" in plan.json). Without this sum the lips were up to 6 pictures wrong; with it 30 of 30 clips were right.
+An order knows this place itself ("raw", begin_film.py): when a sentence is cut out or a pause gets longer afterwards
+(cut_words.py, breathe.py), the numbers of the order no longer belong to the film, but the recorded voice stays as it was.
 """
 
 import os
@@ -44,7 +46,7 @@ def place(orders, host):
             continue
         if h["frames"] != m["frames"]:
             sys.exit(f"{k}: the clip has {h['frames']} pictures, {m['frames']} were ordered: this is another order")
-        h["clip"] = raw(plan, m["from"])
+        h["clip"] = m["raw"] if "raw" in m else raw(plan, m["from"])
     st.write(folder + "/host.json", there)
     return {k: h.get("clip") for k, h in there.items()}
 

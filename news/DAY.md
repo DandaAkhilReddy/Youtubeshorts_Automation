@@ -27,7 +27,7 @@ The times are ours, from December 2026, with rented computers for C and E. Two m
 
 ## Before the first day
 
-`N setup face`, `N doctor`, `news/config.json`, your portrait (`N face new`), and best the finished last sentence in every outfit ([presenter/README.md](presenter/README.md), part 6). It is one short sentence, "Thank you for subscribing to ...!", and it is in every film: once made, it costs nothing and has the best lips you can get. With several outfits make the sentence of tomorrow's outfit today, behind the day's clips on the same card: about 80 cents for two languages with two tries each. With rented computers also `N cloud check`, and once `N cloud vm prep` and `N cloud vm rehearse --go` (2 cents).
+`N setup face`, `N doctor`, `news/config.json`, your portrait (`N face new`), and best the finished last sentence in every outfit ([presenter/README.md](presenter/README.md), part 6). It is one short sentence, "Thank you for subscribing to ...!", and it is in every film: once made, it costs nothing and has the best lips you can get. With several outfits make the sentence of tomorrow's outfit today, behind the day's clips on the same card: about 80 cents for two languages with two tries each. Once for all films: `N sounds`, 28 sounds out of free recordings. With rented computers also `N cloud check`, and once `N cloud vm prep` and `N cloud vm rehearse --go` (2 cents).
 
 At the beginning of a day look at the free room: a film of two minutes in 4K takes about 2 GB for each language while it is made (pieces, joined film, copies), six of them 12 GB; less when you deliver, move away and clear one story after the other. A full disk makes empty pictures without any error.
 
@@ -73,7 +73,7 @@ Give it no time limit and do not stop it. Then listen to `news/work/voices/robot
 N begin w1 2026-01-31/robot --outfit blazer --short robot --clock "Sat 31 Jan 10:14"
 ```
 
-`--short` is the beginning of the names of the clips: another one for every film of the day. Exit code 3 and a line "LOOK" mean that a limit of the blocks cannot be kept: change what it names and give the same command again. Once clips are ordered, blocks and their markers are fixed: other blocks would be clips paid twice.
+`begin` also makes the pauses after the sentences longer (0.8 seconds, no film over 88 by it): the clips are ordered for this calmer voice. `--short` is the beginning of the names of the clips: another one for every film of the day. Exit code 3 and a line "LOOK" mean that a limit of the blocks cannot be kept: change what it names and give the same command again. Once clips are ordered, blocks and their markers are fixed: other blocks would be clips paid twice.
 
 ## C. Clips and pictures, at the same time
 
@@ -111,7 +111,8 @@ N check robot te
 
 - every sheet of every film, both languages; the first three seconds every 5th picture; every map flight every 6th
 - the first picture: the famous face, whole, large, with open eyes, its name beside it, the hit as the title with its condition under it; the real post before second 15
-- every picture fills its place: nothing empty, no title over a face, no head cut off, never two pages in a row
+- every picture fills its place, the whole screen or the upper 60 percent above the presenter: nothing empty, no title over a face, no head cut off
+- slow: one place and one event for a sentence, 2.5 to 5 seconds a picture, about 24 in a film of 78 seconds, never two pages one after the other, no flash
 - from the what-if question on only new pictures; then the cards; then the way back into the first picture
 - the line `real: N percent` of the plan: 90 is the goal, under 75 is wrong
 - after the clips have come: `N look w1 robot en`, above all where the presenter comes and goes
@@ -123,13 +124,14 @@ N check robot te
 N vfx cuts robot                 # freezes the cuts
 N vfx mattes robot 03-robot-a    # cuts a person out of a piece: letters can stand behind them
 N vfx times robot hook           # the words of a shot with their pictures
-N vfx test robot hook en 0,12,40 # a sheet to look at
-N vfx draw robot hook en
+N vfx test robot hook en every:8 # a sheet to look at: neighbours look nearly the same
+N vfx draw robot hook en         # only when the sheet is right: a changed program is painted again from the first picture
+N vfx keep robot hook en 40-60   # after a small change of a drawn shot: "draw" then paints only these pictures
 N vfx turns robot                # does the label change where the picture changes?
 N vfx lay robot                  # the pieces take the place of their shots
 N plan robot
 N check robot en
-N kit w1 mix robot en            # the voice has to be 5 dB over the rest, also at its tightest
+N kit w1 mix robot en            # the voice has to be 17 dB over the rest in the middle, 9 at its tightest
 ```
 
 Where they belong, and what is never allowed: [RULES.md](RULES.md), section 22; how they are made: [vfx/README.md](vfx/README.md). **Little time?** Only the opening, the real post, the question and the way back: about 25 minutes. A piece that is weak is left out (`N vfx lay robot --without number-te`), the ordinary cut is there. After any change of the film: `N vfx off robot`, change it, plan it, `N vfx lay robot`.
@@ -165,7 +167,7 @@ Good is only "N of N pieces are here". When pieces are missing give the same com
 N finish robot en --tabs 2
 ```
 
-It ends with READY or names every fault. Then look at all sheets in `news/work/w1/data/robot/en/out/sheets/`, and at the mouth in a sentence you are not sure of: `N mouths robot en S3`.
+It ends with READY or names every fault. `python3 news/tools/motion.py robot en` says whether the film is calm. Then look at all sheets in `news/work/w1/data/robot/en/out/sheets/`, and at the mouth in a sentence you are not sure of: `N mouths robot en S3`.
 
 **E3. The ten checks.** `N watch robot en` makes sheets for your own eyes; the team makes its own in `news/work/watch/robot/en`, and again after every repair. `news/team/grade.js`: a viewer who has never seen the film, a checker who looks for news once more, a doubter whose number counts. Ten points for each check of [RULES.md](RULES.md), section 19. **Only 100 is finished.** Under it: E4, then a new viewer who is not told about the first number; at most three rounds. Then you decide, with the true number in hand. Without a team ask a friend three things: who do you see after 3 seconds and what is unbelievable, where would you swipe on, what is wrong? `news/team/viewers.js` is the quick look without a number. About half of all reported faults are misreadings of a small picture: prove each one first.
 
@@ -213,7 +215,9 @@ N repair clear robot en          # when the disk is full: a later repair takes t
 | rented computers are gone or hang | the same command again goes on; else `N cloud down`, then look with `N cloud running` |
 | an effect comes late, or its label names the wrong picture | a cut moved after `N vfx cuts`: freeze them again, draw that shot again, `N vfx lay` |
 | an effect is not laid in | the last line of `N vfx lay` says why: not drawn, another length, or older than its program or words. `N vfx draw` makes it anew |
-| a sound of an effect covers a word | `N kit w1 mix robot en` names it: make it 4 to 5 dB lower **before** the film is drawn |
+| a sound of an effect covers a word | `N kit w1 mix robot en` measures it: make the sound that lies in the word 5 dB lower in `<shot>_sound.py`, then `N vfx lay`, best **before** the film is drawn |
+| `vfx lay` says PROBLEM: only so many pictures long after its turns | a part of a piece under 16 pictures: the kit would move its cut and the picture would jump. Another "turn", or one part less |
+| a film feels hectic | `python3 news/tools/motion.py <film.mp4>` names the seconds: fewer events there, longer movements, no flash |
 | `verbatim` or `check` speaks of an older ending | a call to comment, follow or share is in the text: take it out, or put it small and unspoken on the picture |
 | a fault is found after the delivery | `film.json`, `N repair what`, `N repair back`, `N finish`, `N deliver` |
 

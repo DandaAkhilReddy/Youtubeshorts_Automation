@@ -290,13 +290,16 @@ def unit(f, a, b):
 
 def ease(t, kind='soft', p=0.62, q=2.6):
     """The curves of all movement, 0..1 -> 0..1.
-    soft: slow, fast, slow. in, out, line: as their names say.
+    slow: a soft beginning and a soft end, without a jerk (what most movements of a calm film take: go()).
+    soft: the same, a little harder. in, out, line: as their names say.
     fall: full speed at once, then 10 percent less with every picture (an opening).
     bell: slow start, greatest speed at p, long soft landing (a flight). q: how sharp the bell is.
     back: goes 10 percent too far and returns."""
     t = min(max(float(t), 0.0), 1.0)
     if kind == 'line':
         return t
+    if kind == 'slow':
+        return t * t * t * (t * (6 * t - 15) + 10)
     if kind == 'soft':
         return t * t * (3 - 2 * t)
     if kind == 'in':
@@ -310,6 +313,11 @@ def ease(t, kind='soft', p=0.62, q=2.6):
     if kind == 'back':
         return 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2
     raise ValueError(kind)
+
+
+def go(f, a, n):
+    """One calm movement: 0 before picture a, 1 from a + n on. n: README.md, "The pace"."""
+    return ease(unit(f, a, a + n), 'slow')
 
 
 def path(f, keys):
@@ -735,6 +743,18 @@ def title_behind(pic, title, matte, clean, light=0.55, tint=0.22, shadow=(12, 20
         e = a * G((1 - a)[..., 0], wrap[0])[..., None]
         out = out + e * G(c, wrap[0]) * wrap[1]
     return np.clip(out, 0, None)
+
+
+def pool(cx, cy, rx, ry, colour, k, top=None, size=(W, H)):
+    """A soft pool of coloured light for the layers over the whole screen (front, behind): light without cover, it only makes
+    brighter what lies under it. colour: linear BGR, top: (y at which it begins, y at which it is whole), so that the light of
+    the story falls on the presenter's room and not a second time on the story."""
+    y, x = np.mgrid[0 : size[1] : 8, 0 : size[0] : 8].astype(np.float32)
+    a = np.exp(-(((x - cx) / rx) ** 2) - ((y - cy) / ry) ** 2) * k
+    if top:
+        a = a * np.clip((y - top[0]) / max(1, top[1] - top[0]), 0, 1)
+    a = cv2.resize(a.astype(np.float32), size, interpolation=cv2.INTER_LINEAR)
+    return np.dstack([a * c for c in colour] + [np.zeros_like(a)]).astype(np.float32)
 
 
 def mist(layer, k, seed=3, scale=130, drift=(0, -40)):

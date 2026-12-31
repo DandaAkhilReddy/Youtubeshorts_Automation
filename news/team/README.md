@@ -97,9 +97,9 @@ The voice is recorded and `film.json` is begun, with the presenter's blocks in i
  "now": "Thu 15 Jan 2026, 12:00", "until": "12:50", "languages": ["en", "te"], "artists": 3}
 ```
 
-The film with ordinary cuts is final (`plan` and `check` without a problem): a cut that moves later makes its effect wrong. A planner freezes the cuts and chooses the shots (30 to 45 seconds of the film: the opening, the real post, four to six key moments, the question, the loop); each artist makes a group of shots in every language; a judge who has not seen the making looks at them in the film; a repairer finishes them with their sounds. All on your own computer, free; how the effects are made stands in [vfx/README.md](../vfx/README.md).
+The film with ordinary cuts is final (`plan` and `check` without a problem): a cut that moves later makes its effect wrong. A planner freezes the cuts and chooses the shots (45 to 60 seconds of the film: the opening, the real post, four to six key moments, the question, the loop); each artist makes a group of shots in every language; a judge who has not seen the making looks at them in the film; a repairer finishes them with their sounds and measures whether the voice stays on top. The pace is slow: one place and one event for a sentence. All on your own computer, free; how the effects are made stands in [vfx/README.md](../vfx/README.md).
 
-- `until`: when everything has to be drawn. The artists make every shot simple and right first, then richer.
+- `until`: when everything has to be drawn. The artists make every shot simple and right first, then better.
 - `artists`: 1 to 4. Three share a computer with 4 cores; the program of the effects lets them wait for each other.
 - `groups` (`[["hook", "loop"], ["post", "number"]]`): the plan is there already, only make these.
 - `note`: a wish of yours. Little time: "only the opening, the real post, the question and the loop", with two artists.

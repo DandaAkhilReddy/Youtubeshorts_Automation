@@ -2,10 +2,11 @@
 
 Only when your values say `LOOK: A`. This page goes before every other sentence about the look in `film.md`, `cut.md` and `RULES.md`, section 21; everything else (truth, 90 percent real, words, blocks, maps, sources, lips) stays. A film is finished in the look in which it was begun.
 
-- `film.json` has no `"form"`. `whole.py` and `begin_film.py` get `--look A`. The kit's manual describes this look first in its section about news films; the example is `news/kit/examples/layouts.json`.
+- `film.json` has no `"form"` and no `"upper"`: the presenter stands on the lower half. The pauses stay as they were recorded unless `begin` gets `--breath 24`. `whole.py` and `begin_film.py` get `--look A`. The kit's manual describes this look first in its section about news films; the example is `news/kit/examples/layouts.json`.
 - A wide video, a page, a post: a large card on its dark, blurred ground (`"ground": "own"` in `material.json` lays the picture itself, soft, behind it). An upright video, a photograph, the satellite map: the whole screen. Cards, strips and empty dark ground are wanted here and no fault.
 - A small true label, under it the title, where it helps with a small note, and the source line. Titles may be longer than in the usual look, but they lie over no face here either.
 - "Our drawing" pictures and animations on dark blue, big and simple, moving with the spoken words.
+- **The pace is the faster one it was made with**: a picture 1.5 to 3 seconds, none under 1.2; `plan` holds a film of this look to about that. Two events at a time, whips and flashes are no better here.
 - Captions of 78 px, and none under a big line: that sentence stands there already.
 - **The director chooses the style of each block**; the clip is the same:
   - `"style": "split"`, the usual one: the presenter below, a picture above.

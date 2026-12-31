@@ -7,11 +7,12 @@ Films are data (`film.json`), one engine draws them: the kit. Read its manual `n
 
 ## The look
 
-The whole screen (`RULES.md`, section 21): `film.json` has `"form": "reel"` beside `"share": 40`, and a film keeps the look in which it was begun. A film without `"form"` was begun in look A: then `look-a.md` counts, and you say so in your report.
+The whole screen (`RULES.md`, section 21): `film.json` has `"form": "reel", "upper": 60` beside `"share": 40`, and a film keeps the look in which it was begun. Without `"upper"` the presenter has the lower half (the kit's manual gives those numbers). A film without `"form"` was begun in look A: then `look-a.md` counts. You say so in your report.
 
-- **Split**, the blocks S1, S2, ..., about 40 percent: the presenter below, a quick picture that fills the whole upper half, the caption on the seam. **Full**, all the rest: nobody below, the picture fills the screen from edge to edge. Hard cuts between the two; no picture goes on over the change, except the same video cut anew for the other place.
-- **Cut upright**, so that the thing itself stands large above the caption (y 1218), no head cut off: `"crop": {"box": [x, 0, 608, 1080]}` of a video of 1920 x 1080, `[x, 0, 1215, 2160]` of 3840 x 2160, `[x, 0, 405, 720]` of a clean one of 1280 x 720, about 1233 x 2192 of a large photograph. Without a box only the middle is seen, and the plan says so in a note. Look at the first **and** the last picture of the shot. A piece that is used in both layouts needs two boxes: above the presenter one about as wide as high.
-- Never here: empty space above or below, a card, a strip (one with its `"strip": "<why>"` in the whole film), a title over a face, a head cut off, a blurred enlargement, two pages or posts in a row, the presenter alone or in front of a picture.
+- **Split**, the blocks S1, S2, ..., about 40 percent: the presenter on the lower 40 percent of the screen, a picture that fills the whole upper 60 (1080 x 1152), the caption on its lowest part (y 1004 to 1168). **Full**, all the rest: nobody below, the picture fills the screen from edge to edge. The pictures cut hard between the two, the presenter comes up from below and goes down by itself; no picture goes on over the change, except the same video cut anew for the other place.
+- **Cut upright**, so that the thing itself stands large above the caption (y 1218), no head cut off: `"crop": {"box": [x, 0, 608, 1080]}` of a video of 1920 x 1080, `[x, 0, 1215, 2160]` of 3840 x 2160, `[x, 0, 405, 720]` of a clean one of 1280 x 720, about 1233 x 2192 of a large photograph. Without a box only the middle is seen, and the plan says so in a note. Look at the first **and** the last picture of the shot. A piece that is used in both layouts needs two boxes: above the presenter one a little higher than wide, with what matters inside [60, 170, 1020, 992] of the screen.
+- **Slow** (section 5): one place and one event for a sentence, a picture 2.5 to 5 seconds, none under 2; about 24 places in a film of 78 seconds. Too many words: leave a picture out, never squeeze it. No flash at a cut.
+- Never here: empty space above or below, a card, a strip (one with its `"strip": "<why>"` in the whole film), a title over a face, a head cut off, a blurred enlargement, two pages or posts one after the other, the presenter alone or in front of a picture.
 - Titles: 1 to 4 large words that add something; many pictures have none. A small true label and the source in one row at the top.
 - Pages and posts as wide as the screen over the soft real picture, at the line that is spoken; the marker pen under the words. The ring round the thing that is meant.
 - The flight over the real map over the whole height, 3 to 7 seconds in steps, from the round Earth down to the place, the country lit up with its border, a pin, a scale.
@@ -25,7 +26,7 @@ MODELS in your values, if there are any, are finished films of this show: open t
 
 - **The voice is recorded and paid.** The spoken words cannot change. Markers may be added.
 - **The presenter's blocks S1, S2, ...** are in `film.json` as moments: `id`, `from`, `to` and the markers they name never change, because the clips are made for exactly these cuts and paid. Every block stays `"style": "split"`. A grey figure stands there until the clips come: no fault. Do not judge lips.
-- **A shot begins wherever a block begins and wherever one ends**, in every language. These shots are never `optional` and stand at least 1.4 seconds; else the plan drops one or moves the cut, and the clip is too short there. After every plan compare with `FILM/<lang>/early-moments.json`: each block begins 12 frames after its `from` (these 12 are never seen: the model blinks there) and ends 0 to 3 frames before its `to`.
+- **A shot begins wherever a block begins and wherever one ends**, in every language. These shots are never `optional` and stand at least 2 seconds; else the plan drops one or moves the cut, and the clip is too short there. After every plan compare with `FILM/<lang>/early-moments.json`: each block begins 12 frames after its `from` (these 12 are never seen: the model blinks there) and ends 0 to 3 frames before its `to`.
 - **The last clip** (scene `outro`): its words and its shot with the cards (`"use": "follow"`) are finished; `begin` wrote them. Copy that shot unchanged. Only the loop behind it is yours.
 
 ## The ending
@@ -35,7 +36,7 @@ MODELS in your values, if there are any, are finished films of this show: open t
 
 ## How to work
 
-- `film.json` has `"version": 2`, `"format": "news"`, `"share": 40`. It is written by **one program**, `FILM/tools/build.py`: every shot, label and number stands in it, so that a small repair is one line. The program begins from `film.begun.json`, a copy of the first `film.json` made once, and can run again and again.
+- `film.json` has `"version": 2`, `"format": "news"`, `"form": "reel"`, `"upper": 60`, `"share": 40`. It is written by **one program**, `FILM/tools/build.py`: every shot, label and number stands in it, so that a small repair is one line. The program begins from `film.begun.json`, a copy of the first `film.json` made once, and can run again and again.
 - **Every shot has an `id` of its own**, letters and digits, unique in the film ("hook1", "post", "loop"). The effects name their shots by it, so it never changes afterwards.
 - Real pieces: `PY news/kit/real/import.py STORY [ids ...] --film <slug> --data SHOP/data`. One item with its own `from` and `seconds` for each stretch you use; write a missing one into `material.json`. The px of a crop, ring and marker in a shot are those of the imported piece, which the program prints. "Enlarged too much": look for a larger copy first, then for another piece.
 - Maps: `PY news/kit/maps/fetch.py SHOP/data <slug>`.

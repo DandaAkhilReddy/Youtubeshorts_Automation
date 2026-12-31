@@ -4,12 +4,14 @@
  * whole screen, the voice and the captions go on.
  */
 import type {Crop, Plan, PlannedShot, PlateData, Word} from './types';
-import {CAPTION_SEAM, H, JUMP, SEAM} from './zones';
+import {CAPTION_SEAM, H, JUMP, SEAM, UPPER} from './zones';
 
 /** Px of the place above the presenter's seam that a filling picture covers. */
-export const HIGH = SEAM + 62;
+export const high = (): number => SEAM + 62;
 /** In frames. A picture above lasts 1.5 to 3 seconds; over 4 the plan refuses it, a flight of the map over 5. A moment of the presenter is one clip: 14 seconds at most. */
 export const SPLIT = {quick: 42, slow: 90, longest: 120, flight: 150, moment: 420, words: 6, enlarged: 3.4, gone: 0.52};
+/** The same with "upper": 60, the slow pace: a picture stays 2.5 to 5 seconds, a moving place of our own effects up to 7, none under 2. */
+export const CALM = {quick: 60, slow: 150, longest: 210};
 /** "reel", in frames. How long the presenter is there and away, and how much is real, is counted by share.ts as in every daily film. `loose`: so much a cut may lie beside the plan of the cutter (a shot that is too short begins up to 6 frames earlier). `flight`: a flight of the map, with its closer shots; `drawn`: an animated drawing of ours, the short awesome moment of the film. */
 export const REEL = {shortest: 105, long: 255, gap: 90, loose: 8, blocks: [7, 10], flight: 210, drawn: 180};
 /** Pieces of the graphics card for a clip of the presenter over so many frames of the film: 12 more before it (the model blinks there), one piece carries 87. The same sum as news/tools/whole.py. */
@@ -24,10 +26,10 @@ export function fillsAbove(plate: PlateData, crop?: Crop): boolean | undefined {
   const real = plate.real as {is?: string; of?: unknown[]} | undefined;
   if (!real || real.of || !['clip', 'photo', 'still', 'illustration'].includes(real.is ?? '')) return undefined;
   const [w, h] = plate.size;
-  const s = Math.max(1080 / w, HIGH / h);
-  if (2 * s > SPLIT.enlarged || Math.max(1 - 1080 / (w * s), 1 - HIGH / (h * s)) > SPLIT.gone) return undefined;
+  const s = Math.max(1080 / w, high() / h);
+  if (2 * s > SPLIT.enlarged || Math.max(1 - 1080 / (w * s), 1 - high() / (h * s)) > SPLIT.gone) return undefined;
   const box = typeof crop === 'object' ? crop.box : undefined;
-  return box && (box[2] * s > 1090 || box[3] * s > HIGH + 10) ? undefined : true; // what the author wants to see is more than would be seen
+  return box && (box[2] * s > 1090 || box[3] * s > high() + 10) ? undefined : true; // what the author wants to see is more than would be seen
 }
 
 /** The presenter's moments follow each other without a gap; every second one is a little nearer, so that a new clip is a jump cut. */
@@ -242,18 +244,22 @@ export function splitPictures(plan: Plan, plates: Record<string, PlateData>): vo
   const reel = plan.form === 'reel';
   const [cut, top]: [string[], string[]] = [[], []];
   const [slow, quick]: [string[], string[]] = [[], []];
+  const pace = UPPER ? CALM : SPLIT;
   for (const [i, x] of shots.entries()) {
     const n = x.to - x.from;
     const flies = x.use === 'map';
     const flight = reel ? REEL.flight : SPLIT.flight;
     const real = plates[x.plate]?.real as {is?: string} | undefined;
-    const most = flies ? flight : reel && x.use === 'clip' && real?.is === 'drawing' ? REEL.drawn : SPLIT.longest;
+    const drawn = reel && x.use === 'clip' && real?.is === 'drawing';
+    const most = flies ? flight : drawn ? Math.max(REEL.drawn, pace.longest) : pace.longest;
     if (n > most)
       problems.push(
         `${lang}, shot ${x.id}: ${n} frames (${sec(n)}), ${sec(most)} at most in a ${form} film${flies ? ' for a flight of the map' : ''}: another picture at a cue inside "${x.words}"`,
       );
-    else if (n > SPLIT.slow && !flies && most !== REEL.drawn) slow.push(`${x.id} ${sec(n)}`);
-    if (n < SPLIT.quick) quick.push(`${x.id} ${sec(n)}`);
+    else if (n > pace.slow && !flies && !drawn) slow.push(`${x.id} ${sec(n)}`);
+    // with "upper" the loop at the very end is 28 to 46 pictures long, as it should be
+    const loop = UPPER && i === shots.length - 1 && x.scene === 'outro';
+    if (n < pace.quick && !loop) quick.push(`${x.id} ${sec(n)}`);
     if (flies && x.enter !== 'closer') {
       let end = x.to;
       for (const y of shots.slice(i + 1)) {
@@ -297,15 +303,15 @@ export function splitPictures(plan: Plan, plates: Record<string, PlateData>): vo
       );
     }
     if (x.extra.fill === true && x.crop === 'screen' && p?.real) {
-      const high = x.style === 'split' ? SEAM + 62 : H;
-      const s = Math.max(1080 / p.size[0], high / p.size[1]);
-      const [w, h] = [1080 / (p.size[0] * s), high / (p.size[1] * s)];
+      const tall = x.style === 'split' ? high() : H;
+      const s = Math.max(1080 / p.size[0], tall / p.size[1]);
+      const [w, h] = [1080 / (p.size[0] * s), tall / (p.size[1] * s)];
       if (Math.min(w, h) < 0.75)
         cut.push(`${x.id} (the middle ${Math.round(100 * Math.min(w, h))}% of its ${w < h ? 'width' : 'height'})`);
     }
   }
-  if (slow.length) notes.push(`${lang}: over 3 s, better two pictures: ${slow.join(', ')}`);
-  if (quick.length) notes.push(`${lang}: under 1.4 s, hardly seen: ${quick.join(', ')}`);
+  if (slow.length) notes.push(`${lang}: over ${pace.slow / 30} s, better two pictures: ${slow.join(', ')}`);
+  if (quick.length) notes.push(`${lang}: under ${pace.quick / 30} s, hardly seen: ${quick.join(', ')}`);
   if (top.length)
     notes.push(
       `${lang}: of these upright drawings only so much is seen above the presenter, the first 375 rows of it under label, title and source: ${top.join(', ')}. "crop": {"box"} without "stay" moves it down when there is free ground; better on the whole screen, or a second time, lower and more compact`,

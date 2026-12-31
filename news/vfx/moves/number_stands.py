@@ -46,7 +46,7 @@ import cv2
 import numpy as np
 
 import fx
-from ground import FULL, LUM, SPLIT, Ground, aim, apart, screen, warp  # noqa: F401
+from ground import FULL, LUM, SPLIT, SPLIT_OLD, Ground, aim, apart, screen, warp  # noqa: F401
 
 # a colour that hardly any room has: number_stands(..., **RED)
 RED = dict(top=(70, 70, 245), low=(28, 18, 150))
@@ -263,11 +263,11 @@ def stand(
 
 
 def margins(info, size=SPLIT):
-    """'' or what is wrong with the places in `info`: letters stay between x 75 and 1005 and above y 860 in split,
-    between x 45 and 1035 and above y 1150 in full."""
+    """'' or what is wrong with the places in `info`: letters stay between x 45 and 1035, above y 975 in split and above
+    y 1150 in full; in the older split of 1000 px between x 75 and 1005 and above y 860."""
     q = np.vstack(info)
     a, b, c, e = q[:, 0].min(), q[:, 0].max(), q[:, 1].min(), q[:, 1].max()
-    L, R, T, B = (75, 1005, 175, 860) if size[1] < 1500 else (45, 1035, 175, 1150)
+    L, R, T, B = {SPLIT: (45, 1035, 175, 975), SPLIT_OLD: (75, 1005, 175, 860)}.get(tuple(size), (45, 1035, 175, 1150))
     return ' '.join(
         t
         for t, bad in (

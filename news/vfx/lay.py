@@ -1,11 +1,12 @@
 """lay.py: shows the finished pieces in the film, and takes them out again. Free.
 
-  lay    <film> [<shot> ...] [--without <shot>[-en|-te] ...] [--old-too] [--anyway]
-         every shot of the plan that shots.json names ("parts") is shown out of its piece, at exactly the same pictures. Named shots:
-         only these. A piece that is not drawn, has another length than its shot, is older than its program or its words, or is
+  lay    <film> [<shot> ...] [en|te] [--without <shot>[-en|-te] ...] [--old-too] [--anyway]
+         every shot of the plan that shots.json names ("parts") is shown out of its piece, at exactly the same pictures. Named shots
+         or one language: only these. A piece that is not drawn, has another length than its shot, is older than its program or its words, or is
          named with --without, is not laid in: the ordinary cut stays there, and the last line says why. --old-too lays an older one
          in all the same, only for a preview; never one with another length. When the cuts of the plan are not those of cuts.json
-         any more, it stops: "vfx cuts" first
+         any more, it stops: "vfx cuts" first. A piece brings its layers over the whole screen, its sounds and its shakes along. What lies
+         in the film already, unchanged, is not read in again. PROBLEM: the film would jump there, repair it first
   off    <film>       the ordinary cuts are back: film.json is the one from before, to the last byte
   status <film>       what is laid in, and what is ready
 After lay and after off: npm run news -- plan <film>, then check.
@@ -17,11 +18,14 @@ When somebody changed film.json while effects were in it, lay and off stop and s
 
 WHAT SHOTS.JSON SAYS about a shot, beside "place", "parts" and "credit" (README.md, "The list of the shots"):
   "labels":  {"<part>": {"en": ...}}   the label of a part. Without it: the label of the ordinary cut and ", our effects"
-  "sources": {"<part>": {"source": ..., "when": ...}}   another source line than the ordinary cut has
+  "sources": {"<part>": {"source": ..., "when": ...}}   another source line than the ordinary cut has. "when": "" takes its date away
+                                       (the shot shows something else now)
   "turns":   {"en": {"<part>": -9}}    the part begins so many pictures earlier (-) or later (+) than the plan cuts, so that label and
-                                       source always name the picture that is seen while the camera flies from one thing to the next
+                                       source always name the picture that is seen while the camera flies from one thing to the next.
+                                       No part may become shorter than 16 pictures
 A shot that goes "closer" on one that became an effect belongs into the same "parts"; else lay stops and says so.
-  "sounds":  {"en": [{"name": "whoosh@-15", "picture": 34}]}   counted in the pictures of the shot; names as in the kit
+  "sounds":  {"en": [{"name": "whoosh@-15", "picture": 34}]}   counted in the pictures of the shot; names as in the kit. Better is
+                                       sounds(T) in shots/<shot>_sound.py (film.py, events()): it finds the words by itself, and it wins
 """
 
 import hashlib
@@ -38,6 +42,9 @@ import where  # noqa: E402
 
 OURS = {'en': 'our effects', 'te': 'మా effects'}
 LONGEST = 28  # letters of a label that the kit can show in one line
+SHORTEST = 16  # pictures: the kit makes a shorter shot longer, so its cut moves and the picture jumps
+# a layer has no file where nothing is there; this see-through .webp of 1 x 1 px stands in its list for all of them
+NOTHING = bytes.fromhex('524946461a000000574542505650384c0d0000002f00000010071011118888fe0700')
 
 
 def said(value, lang):
@@ -158,6 +165,61 @@ def bring(film, laid, pieces, shots):
     laid.keep(pieces=marks)
 
 
+def bring_layers(film, laid, pieces):
+    """The layers over the whole screen (layers.py): their calm is done to a copy of them, and each gets an entry of its own in the
+    list of the workshop, "<film>.vfx-<shot>-<lang>-front" or "-behind", like its piece."""
+    marks = dict(laid.said.get('layers') or {})
+    if not marks and not any(os.path.isdir(film.piece(*p, name)) for p in pieces for name in films.LAYERS):
+        return
+    import layers  # needs OpenCV
+
+    photos = os.path.join(film.data, 'photos.json')
+    data = films.read(photos)
+    changed = False
+    for shot, lang in pieces:
+        times = films.Times(film, shot, lang)
+        calm = (films.events(film, shot, times) or {}).get('calm') or {}
+        for fault in layers.faults(film, shot, lang, times):
+            print('LOOK ' + fault)
+        for name in films.LAYERS:
+            own = f'vfx-{shot}-{lang}-{name}'
+            key, at = f'{film.name}.{own}', f'real/{film.name}/{own}'
+            to = os.path.join(film.data, 'public', at)
+            files = layers.pictures(film.piece(shot, lang, name))
+            keep = [p for p in files if layers.strength(calm.get(name), layers.number(p)) >= layers.GONE]
+            if not keep:
+                shutil.rmtree(to, ignore_errors=True)
+                changed = data['plates'].pop(key, None) is not None or changed
+                marks.pop(own, None)
+                continue
+            mark = hashlib.sha256(
+                json.dumps([[digest(p) for p in files], calm.get(name), times.n]).encode()
+            ).hexdigest()[:12]
+            base = data['plates'][f'{film.name}.vfx-{shot}-{lang}']
+            if marks.get(own) != mark or not os.path.isdir(to):
+                new = to + '.new'
+                shutil.rmtree(new, ignore_errors=True)
+                shutil.copytree(film.piece(shot, lang, name), new)
+                layers.soften(new, calm.get(name))
+                with open(os.path.join(new, 'none.webp'), 'wb') as f:
+                    f.write(NOTHING)
+                shutil.rmtree(to, ignore_errors=True)
+                os.rename(new, to)
+                marks[own] = mark
+            there = {layers.number(p) for p in keep}
+            rows = [f'{at}/{f:04d}.webp' if f in there else f'{at}/none.webp' for f in range(times.n)]
+            real = {**base['real'], 'id': own, 'made': mark, 'files': rows, 'frames': times.n, 'fps': 30, 'dark': True}
+            real = {k: v for k, v in real.items() if k not in ('ground', 'label')}
+            first = f'{at}/{min(there):04d}.webp'
+            entry = {**base, 'size': list(films.FULL), 'photo': first, 'real': real}
+            if data['plates'].get(key) != entry:
+                data['plates'][key] = entry
+                changed = True
+    if changed:
+        films.write(photos, data)
+    laid.keep(layers=marks)
+
+
 # ------------------------------------------------------------------ the shots
 def label_of(entry, part, lang, ordinary, planned):
     """The label of a part: its own, or that of the ordinary cut with ", our effects"."""
@@ -170,14 +232,31 @@ def label_of(entry, part, lang, ordinary, planned):
     return text if 'effects' in text or not claims or len(text) + len(ours) + 2 > LONGEST else f'{text}, {ours}'
 
 
-def as_effect(film, shot, entry, part, lang, ordinary, at, cuts, planned):
-    """The ordinary shot `part`, shown out of the piece of `shot`."""
+def span(entry, part, lang, cuts):
+    """Which pictures of the piece a part shows, first and behind the last, after its turns; and the parts that these turns belong to."""
     ids = entry['parts'][lang]
-    turns = {p: int(v) for p, v in ((entry.get('turns') or {}).get(lang) or {}).items() if p in ids[1:]}
+    turns = {p: int(v) for p, v in ((entry.get('turns') or {}).get(lang) or {}).items() if p in ids[1:] and int(v)}
     later = ids[ids.index(part) + 1] if part != ids[-1] else None
     first = cuts[ids[0]]['from']
     a = cuts[part]['from'] + turns.get(part, 0) - first
-    b = cuts[part]['to'] + (turns.get(later, 0) if later else 0) - first
+    b = cuts[part]['to'] + turns.get(later, 0) - first
+    return a, b, {p: turns[p] for p in (part, later) if p in turns}
+
+
+def jumps(entry, lang, cuts):
+    """The parts of a piece that its turns make too short."""
+    for part in entry['parts'][lang]:
+        a, b, turns = span(entry, part, lang, cuts)
+        if turns and b - a < SHORTEST:
+            yield (
+                f'PROBLEM {part} {lang}: only {b - a} pictures long after its turns. The kit makes it {SHORTEST}, so its cut '
+                f'moves and the picture jumps. Move the turns of {" and ".join(turns)} in shots.json'
+            )
+
+
+def as_effect(film, shot, entry, part, lang, ordinary, at, cuts, planned, over):
+    """The ordinary shot `part`, shown out of the piece of `shot`. over: its layers and what its <shot>_sound.py says."""
+    a, b, turns = span(entry, part, lang, cuts)
     new = {
         'id': f'{part}-{lang}',
         'at': {lang: said(at, lang)},
@@ -191,9 +270,9 @@ def as_effect(film, shot, entry, part, lang, ordinary, at, cuts, planned):
     }
     other = (entry.get('sources') or {}).get(part) or {}
     for field in ('source', 'when'):
-        text = (
-            said(other.get(field), lang) or said(ordinary.get(field), lang) or (planned.get('extra') or {}).get(field)
-        )
+        text = said(other.get(field), lang)  # "" = no date
+        if text is None:
+            text = said(ordinary.get(field), lang) or (planned.get('extra') or {}).get(field)
         if text:
             new[field] = text
     if said(ordinary.get('after'), lang):
@@ -202,7 +281,12 @@ def as_effect(film, shot, entry, part, lang, ordinary, at, cuts, planned):
         # without "after" the kit cuts 2 pictures before the word; the first shot of a scene counts from the scene's own cut
         usual = 0 if new['at'][lang] == '@start' else -2
         new['after'] = new.get('after', usual) + turns[part]
-    sounds = [s for s in (entry.get('sounds') or {}).get(lang, []) if a <= s['picture'] < b]
+    new.update(over['layers'])
+    if over['events'] and any(a - 9 < hit['picture'] < b for hit in over['events']['shakes']):
+        # a hit goes on for 9 pictures, so one right before the cut belongs to both parts
+        new['shake'] = [hit for hit in over['events']['shakes'] if a - 9 < hit['picture'] < b]
+    sounds = (over['events'] or {}).get('sounds') or (entry.get('sounds') or {}).get(lang, [])
+    sounds = [s for s in sounds if a <= s['picture'] < b]
     if sounds:
         new['do'] = [
             {
@@ -247,7 +331,7 @@ def quiet_behind_pages(film, data, languages):
             page['under'] = next(iter(under.values()))
 
 
-def lay(film, only, without, old_too, anyway):
+def lay(film, only, langs, without, old_too, anyway):
     shots, cuts = film.shots(), film.cuts()
     names = {*shots, *(f'{s}-{x}' for s, entry in shots.items() for x in entry.get('parts') or {})}
     unknown = [s for s in only if s not in shots] + sorted(without - names)
@@ -271,7 +355,7 @@ def lay(film, only, without, old_too, anyway):
                 continue
             name = f'{shot}-{lang}'
             why = films.why_not(film, shot, lang, films.Times(film, shot, lang))
-            if shot in without or name in without or (only and shot not in only):
+            if shot in without or name in without or (only and shot not in only) or (langs and lang not in langs):
                 why = 'left out'
             elif old_too and why.startswith('older'):
                 why = ''
@@ -286,6 +370,15 @@ def lay(film, only, without, old_too, anyway):
         )
         return 1
     bring(film, laid, ready, shots)
+    bring_layers(film, laid, ready)
+    plates = films.read(os.path.join(film.data, 'photos.json'))['plates']
+    over = {
+        (shot, lang): {
+            'events': films.events(film, shot, films.Times(film, shot, lang)),
+            'layers': {x: k for x in films.LAYERS if (k := f'{film.name}{films.EFFECT}{shot}-{lang}-{x}') in plates},
+        }
+        for shot, lang in ready
+    }
     data = films.read(laid.plain)
     piece = {(part, lang): shot for shot, lang in ready for part in shots[shot]['parts'][lang]}
     planned = {}
@@ -320,7 +413,7 @@ def lay(film, only, without, old_too, anyway):
                 if s is None:
                     new.append({**shot, 'id': f'{part}-{lang}', 'at': {lang: said(at, lang)}})
                     continue
-                rest = (cuts[lang]['shots'], planned.get((part, lang)) or {})
+                rest = (cuts[lang]['shots'], planned.get((part, lang)) or {}, over[s, lang])
                 new.append(as_effect(film, s, shots[s], part, lang, shot, at, *rest))
                 label = new[-1]['label']
                 if 'effects' not in label and 'drawing' not in label.lower():
@@ -339,8 +432,10 @@ def lay(film, only, without, old_too, anyway):
     )
     for m in missing:
         print('  ' + m)
+    problems = [p for shot, lang in ready for p in jumps(shots[shot], lang, cuts[lang]['shots'])]
+    print('\n'.join(problems), end='\n' if problems else '')
     print(f'now: npm run news -- plan {film.name}, then check')
-    return 1 if any('left out' not in m for m in missing) else 0
+    return 1 if problems or any('left out' not in m for m in missing) else 0
 
 
 def off(film, anyway):
@@ -371,9 +466,11 @@ def main(args):
     rest = [a for a in args[2:] if a not in flags]
     without = rest[rest.index('--without') + 1 :] if '--without' in rest else []
     only = rest[: rest.index('--without')] if '--without' in rest else rest
+    langs = [x for x in only if x in films.LANGUAGES]
+    only = [x for x in only if x not in langs]
     film = films.Film(args[1])
     if args[0] == 'lay':
-        return lay(film, only, set(without), '--old-too' in flags, '--anyway' in flags)
+        return lay(film, only, langs, set(without), '--old-too' in flags, '--anyway' in flags)
     return off(film, '--anyway' in flags) if args[0] == 'off' else status(film)
 
 

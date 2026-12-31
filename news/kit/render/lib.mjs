@@ -396,12 +396,14 @@ export const keepContents = () => {
   }
 };
 
-/** The photographs of a shot: its own, the one beside it (shot type pair), the one that lies soft behind a page (a "reel" film). */
+/** The photographs of a shot: its own, the one beside it (shot type pair), the one that lies soft behind a page (a "reel" film), what a piece of our effects draws over its edge. */
 const platesOf = (s) =>
   withOther([s]).flatMap((x) => [
     x.plate,
     ...(x.extra?.other ? [x.extra.other] : []),
     ...(x.extra?.under ? [x.extra.under] : []),
+    ...(x.extra?.front ? [x.extra.front] : []),
+    ...(x.extra?.behind ? [x.extra.behind] : []),
   ]);
 /** The pictures of the rooms a phone may stand in (wide film). */
 const roomFiles = (e) =>

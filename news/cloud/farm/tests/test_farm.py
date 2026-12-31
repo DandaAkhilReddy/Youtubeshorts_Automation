@@ -507,5 +507,36 @@ class Farm(unittest.TestCase):
         self.clean()
 
 
+class Plates(unittest.TestCase):
+    def test_every_picture_of_a_shot_travels(self):
+        """the piece itself, the soft picture under a page, and what our effects draw over the edge; nothing else"""
+        from unittest import mock
+
+        sys.path.insert(0, H)
+        sp = importlib.util.spec_from_file_location('farm_plates', H + '/farm.py')
+        f = importlib.util.module_from_spec(sp)
+        sp.loader.exec_module(f)
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        names = ('piece', 'other', 'under', 'front', 'behind', 'elsewhere')
+        os.makedirs(d + '/data/toy/en')
+        os.makedirs(d + '/public')
+        for n in names:
+            open(f'{d}/public/{n}.webp', 'w').write(n)
+        shots = [{'plate': 'toy.piece', 'extra': {k: 'toy.' + k for k in names[1:5]}}]
+        json.dump({'shots': shots, 'moments': []}, open(d + '/data/toy/en/plan.json', 'w'))
+        plates = {f'toy.{n}': {'photo': n + '.webp'} for n in names}
+        said = {'data': d + '/data', 'work': d, 'public': d + '/public', 'lines': d, 'browser': 'none'}
+        said['photos'] = {'plates': plates, 'tall': {}}
+        with (
+            mock.patch.object(f, 'kit_says', lambda: said),
+            mock.patch.object(f, 'kit_env', lambda: {'KIT_CONFIG': d + '/none.json'}),
+        ):
+            t = f.Tree()
+            f.Kit('toy', 'en').files(t)
+        here = {os.path.basename(p)[:-5] for p in t.files if p.startswith(d + '/public/')}
+        self.assertEqual(here, set(names) - {'elsewhere'})
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2, warnings='ignore')

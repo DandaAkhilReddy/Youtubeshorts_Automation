@@ -184,6 +184,16 @@ def look_of(film):
     return "B" if film.get("form") == "reel" else "A"
 
 
+def give_look(film, look):
+    """Writes the look into film.json. In look B the story has the upper 60 percent of the screen above the presenter
+    ("upper": 60). A film that has shots already keeps the place in which its pictures were cut."""
+    sixty = film.get("upper") == 60 or not directed(film)
+    film.pop("form", None)
+    film.pop("upper", None)
+    if look == "B":
+        film.update(form="reel", **({"upper": 60} if sixty else {}))
+
+
 def directed(film):
     """Has a director begun? The finished cards over the last sentence are nobody's work: last_line.py lays them."""
     return any(x.get("use") != "follow" for s in film["scenes"] for x in s.get("shots") or [])

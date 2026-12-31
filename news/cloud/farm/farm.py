@@ -567,7 +567,11 @@ class Kit:
                     for y in (x, (x.get('cross') or {}).get('other'))
                     if y
                 ]
-                + [(x.get('extra') or {}).get('other') for x in plan['shots']]
+                + [
+                    (x.get('extra') or {}).get(k)
+                    for x in plan['shots']
+                    for k in ('other', 'under', 'front', 'behind')
+                ]
                 + rooms
                 if n in ph['plates']
             ]

@@ -123,6 +123,12 @@ async function doctor() {
     'npm run news -- vfx fetch fonts. Without them other letters are used',
   );
   later(
+    existsSync(join(WORK, 'sounds/samples.json')),
+    'the recorded sounds',
+    'news/work/sounds',
+    'npm run news -- sounds. Without them calculated ones stand in',
+  );
+  later(
     process.env.ELEVENLABS_API_KEY && voices,
     'the voice',
     'ELEVENLABS_API_KEY is set, "voices" is filled in',
@@ -424,6 +430,11 @@ const COMMANDS = {
   plan: ['<film> [en|te]', 'sets every picture, says in plain words what to change', film('plan')],
   stills: ['<film> [en|te] <all | scene | shot>', 'preview pictures on sheets', film('stills')],
   'check ': ['<film> <en|te>', 'measures the drawn pictures and names every fault', check],
+  sounds: T(
+    '[check | make]',
+    'once: 28 sounds made of real recordings (public domain), for all films',
+    'kit/audio/sounds/fetch.py',
+  ),
   render: ['<film> [en|te] [--half]', 'the film in 1080 (--half: a fast look)', film('render')],
   kit: ['<workshop> <command ...>', 'everything else of the film kit ("kit w1 help"; news/kit/KIT.md)', kit],
   last: T(
@@ -453,15 +464,32 @@ const COMMANDS = {
     'example/draw.py',
   ],
   'EFFECTS OVER THE REAL PICTURES, when the ordinary cuts are good (free; news/vfx/README.md)': null,
-  'vfx example': T('[en|te]', 'a clip of 5 seconds made only of effects: free, no account', 'vfx/example.py'),
+  'vfx example': T('[en|te]', 'a clip of 8 seconds made only of effects: free, no account', 'vfx/example.py'),
   'vfx demo': T('[<move>] [--film]', 'the six finished moves, over pictures that a program draws', 'vfx/demo.py'),
   'vfx cuts': T('<film>', 'freezes where every shot begins and ends', 'vfx/run.py', 'cuts'),
   'vfx mattes': T('<film> <piece> [...]', 'cuts a person out: letters can stand behind them', 'vfx/mattes.py'),
   'vfx times': T('<film> <shot> [en|te]', 'every word and marker with its picture in the shot', 'vfx/run.py', 'times'),
-  'vfx test': T('<film> <shot> <en|te> [0,12,40]', 'only these pictures, on a sheet', 'vfx/run.py', 'test'),
+  'vfx test': T(
+    '<film> <shot> <en|te> [0,12,40]',
+    'only these pictures, on sheets: the whole screen first',
+    'vfx/run.py',
+    'test',
+  ),
   'vfx draw': T('<film> <shot> <en|te>', 'the whole shot, as a finished piece', 'vfx/run.py', 'draw'),
+  'vfx keep': T(
+    '<film> <shot> <en|te> 40-62',
+    'after a small change: draw paints only these pictures again',
+    'vfx/run.py',
+    'keep',
+  ),
+  'vfx calm': T('<film> [<shot>] [en|te]', 'does calm() make something solid half transparent?', 'vfx/run.py', 'calm'),
   'vfx turns': T('<film> [en|te]', 'does the label change where the picture changes?', 'vfx/run.py', 'turns'),
-  'vfx lay': T('<film> [--without <shot>]', 'the finished pieces take the place of their shots', 'vfx/lay.py', 'lay'),
+  'vfx lay': T(
+    '<film> [en|te] [--without <shot>]',
+    'the finished pieces take the place of their shots',
+    'vfx/lay.py',
+    'lay',
+  ),
   'vfx off': T('<film>', 'the ordinary cuts are back, to the last byte', 'vfx/lay.py', 'off'),
   'vfx status': T('<film>', 'what is laid in, what is ready', 'vfx/lay.py', 'status'),
   'vfx fetch': T('<fonts|modnet|rvm>', 'letters and nets of others, with their licences', 'vfx/fetch.py'),

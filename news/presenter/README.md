@@ -1,6 +1,6 @@
 # The presenter: your own talking face
 
-This folder makes a talking presenter out of one portrait of yours and a recorded voice: the lower half of the news films. The face is made by an open model on a graphics card that you rent for some minutes. Everything else runs on your own computer and is free.
+This folder makes a talking presenter out of one portrait of yours and a recorded voice: the lower 40 percent of the screen in the news films. The face is made by an open model on a graphics card that you rent for some minutes. Everything else runs on your own computer and is free.
 
 ## Before you begin
 

@@ -12,6 +12,7 @@ import {
   extraOf,
   ownOf,
   FIELDS,
+  isReal,
   itemsOf,
   KeepOn,
   Marks,
@@ -28,7 +29,14 @@ import {
   type Look,
 } from './real';
 
-type Extra = {from?: number; speed?: number; stay?: boolean};
+type Extra = {
+  from?: number;
+  speed?: number;
+  stay?: boolean;
+  front?: unknown;
+  behind?: unknown;
+  shake?: unknown;
+};
 const LOOK: Look = {wide: 1080, most: MOST.clip};
 const labelOf = (shot: PlannedShot) => extraOf(shot).label ?? 'Real video';
 /** The second of the clip at time t of the shot. With an act `play` it stands still until then. */
@@ -46,6 +54,10 @@ export const clipTime = (t: number, x: Extra, acts: Acts): number => {
   }
   return at + speed * Math.max(0, t - last);
 };
+
+/** Which picture of its piece a clip shows on frame f of the film. */
+export const pictureOf = (shot: PlannedShot, f: number): number =>
+  Math.max(0, Math.floor(clipTime((f - shot.zero) / FPS, extraOf<Extra>(shot), actsOf(shot.acts)) * FPS + 1e-4));
 
 /** Where the video goes over to another scene (real/import.py: `cuts`, the first picture of each) while this shot plays it: frames after the shot begins, and the second of the clip. */
 const cutsIn = (shot: PlannedShot): {after: number; second: number}[] => {
@@ -138,6 +150,11 @@ export const clip: ShotDef & ShotExtras = {
   does: 'a real video plays, with its source: upright ones from edge to edge, wide ones too in a "reel" film, else large on a quiet ground of their own colours. `plate` is "film.id", made by real/import.py',
   fields: {
     ...FIELDS,
+    front:
+      'only a piece of our effects: its second row of pictures, see-through, over the whole screen and in front of the presenter (drawn by "npm run news -- vfx draw", laid in by "vfx lay")',
+    behind: 'the same, between the presenter and their room',
+    shake:
+      'only a piece of our effects: hits that shake the whole picture, the presenter too: [{picture: 45, k: 1}], picture = its number in the piece, k = how hard, 0.3 to 1.6',
     from: 'the second of the clip it begins at',
     speed: '1 (usual), 0.25 to 2',
     stay: 'true: its last picture may stand still when it is over',
@@ -175,6 +192,13 @@ export const clip: ShotDef & ShotExtras = {
       if (v !== undefined && !(typeof v === 'number' && v >= 0.25 && v <= 2)) out.push(`${what} is 0.25 to 2`);
     };
     rate(x.speed, '"speed"');
+    for (const k of ['front', 'behind'] as const)
+      if (x[k] !== undefined && !(typeof x[k] === 'string' && isReal(x[k])))
+        out.push(`"${k}" is a layer that "npm run news -- vfx lay" has laid in, not ${JSON.stringify(x[k])}`);
+    const hit = (h?: {picture?: unknown; k?: unknown}) =>
+      Number(h?.picture) >= 0 && Number(h?.k ?? 1) > 0 && Number(h?.k ?? 1) <= 1.6;
+    if (x.shake !== undefined && !(Array.isArray(x.shake) && x.shake.every(hit)))
+      out.push('"shake" is [{"picture": 45, "k": 1}], k 1.6 at most');
     for (const a of shot.acts) if (a.act === 'play' || a.act === 'slow') rate(a.speed, `"${a.act}": "speed"`);
     if (x.from !== undefined && !(typeof x.from === 'number' && x.from >= 0 && x.from < long))
       out.push(`"from" is a second of the clip, which is ${long.toFixed(1)} s long`);

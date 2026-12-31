@@ -654,8 +654,11 @@ class Bench(C.Machine):
         P = f'/dev/shm/b/{c["id"]}/painted'
         os.makedirs(P + c['folder'])
         for _, u, _ in L:
-            for x in glob.glob(f'{u}{c["folder"]}/*.png'):
-                os.link(x, f'{P}{c["folder"]}/{os.path.basename(x)}')
+            # the pictures, and in folders of their own the layers over the whole screen
+            for x in glob.glob(f'{u}{c["folder"]}/*.png') + glob.glob(f'{u}{c["folder"]}/*/*.webp'):
+                to = P + x[len(u) :]
+                os.makedirs(os.path.dirname(to), exist_ok=True)
+                os.link(x, to)
         for name, x in c['notes'].items():
             with open(f'{P}{c["folder"]}/{name}', 'w') as f:
                 f.write(x)

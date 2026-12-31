@@ -41,7 +41,7 @@ class Video(unittest.TestCase):
         good = xpost.cuts(f, 9.0)
         self.assertTrue(good)
         for x in good:
-            self.assertTrue(1.9 <= x["from"] and x["to"] <= 6.2 and 1.4 <= x["to"] - x["from"] <= 3.01, x)
+            self.assertTrue(1.9 <= x["from"] and x["to"] <= 6.2 and 1.9 <= x["to"] - x["from"] <= 5.01, x)
         out = os.path.join(made_up.WORK, "sheet.jpg")
         self.assertIsNone(xpost.sheet(f, [320, 180], 9.0, good, out))
         self.assertGreater(os.path.getsize(out), 5000)

@@ -3,9 +3,11 @@
 A film "robot-washes-dishes" of the workshop w1 has its effects in  WORK/w1/vfx/robot-washes-dishes/
   shots.json      which shots of the film become effects, their labels, sounds and sources (README.md says what stands in it)
   shots/<shot>.py the program of a shot; what several of them share lies beside them
+  shots/<shot>_sound.py   its sounds, its shakes, and when its layers rest (events() below says how)
   cuts.json       where every shot of the film begins and ends, frozen by "vfx cuts"
   mattes/<piece>/ a-0000.png ...: the figure of a real piece, cut out (mattes.py)
-  pieces/         <shot>-<lang>.mp4, finished, with a sheet to look at and the stamp of what it was made of
+  pieces/         <shot>-<lang>.mp4, finished, with a sheet to look at and the stamp of what it was made of; beside it
+                  <shot>-<lang>-front/ and -behind/: its layers over the whole screen, when it has some
 """
 
 import glob
@@ -21,7 +23,12 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools'))
 import where  # noqa: E402
 
 LANGUAGES = ('en', 'te')  # those of the film kit
-SIZE = {'split': (1080, 1000), 'full': (1080, 1920)}
+FULL = (1080, 1920)
+SEAM, SEAM_60 = (
+    1000,
+    1152,
+)  # y at which the presenter's part begins in a split shot; the second one in a film with "upper": 60
+LAYERS = ('front', 'behind')  # before the presenter; between them and their room
 EFFECT = '.vfx-'  # so the kit knows a piece of ours by its name: <film>.vfx-<shot>-<lang>
 
 
@@ -66,6 +73,17 @@ class Film:
         self.pieces = os.path.join(self.vfx, 'pieces')
         self.room = os.path.join(where.FAST, 'vfx', name)  # single pictures, only while a shot is drawn
 
+    @property
+    def upper(self):
+        """60 when the story has the upper 60 percent of the screen while the presenter is there, else None."""
+        return 60 if read(os.path.join(self.folder, 'film.json')).get('upper') == 60 else None
+
+    def size(self, place):
+        """px of the picture that a shot's program draws."""
+        if place == 'full':
+            return FULL
+        return (1080, 1214) if self.upper else (1080, 1000)
+
     def environment(self):
         """What the library reads: the workshop and the film."""
         return {'VFX_ROOT': self.shop, 'VFX_FILM': self.name}
@@ -97,11 +115,16 @@ class Film:
             sys.exit(f'There is no program {path}')
         return path
 
+    def piece(self, shot, lang, layer=None):
+        """Where a finished piece lies, without the end of its name; or the folder of one of its layers."""
+        return os.path.join(self.pieces, f'{shot}-{lang}' + (f'-{layer}' if layer else ''))
+
 
 class Times:
     """T of a shot's program: when is what spoken, counted in pictures of THIS SHOT, in one language.
 
     T.lang, T.n (number of pictures), T.size (width, height), T.place
+    T.seam             y of the whole screen at which the presenter's part begins in a split shot
     T.at('marker')     the picture of a marker of the narration ({plates}), also 'scene.marker'
     T.word('robot')    the picture at which a word begins; T.word('robot', 1): when it is spoken the second time
     T.words            [(text, first picture, last picture), ...]
@@ -129,7 +152,9 @@ class Times:
             sys.exit(f'{shot} {lang}: its parts have to follow each other in the film: {parts}')
         a, b = parts[0][1], parts[-1][2]
         self.lang, self.first, self.n, self.place = lang, a, b - a, entry.get('place', 'full')
-        self.size = SIZE[self.place]
+        self.upper = film.upper
+        self.seam = SEAM_60 if self.upper else SEAM
+        self.size = film.size(self.place)
         self.parts = [(i, x - a, y - a) for i, x, y in parts]
         near = [w for w in words['words'] if a - 12 <= w['frame'] < b + 6]
         self.words = [(w['text'], w['frame'] - a, round(w['end'] * 30) - a) for w in near]
@@ -206,6 +231,45 @@ def stamp(film, shot, times):
     return hashlib.sha256(json.dumps(made_of).encode()).hexdigest()[:12]
 
 
+def events(film, shot, times):
+    """What the small file <shot>_sound.py beside the program says, for the words of this language:
+
+      def sounds(T): return [('whoosh_long@-20', 12), ('thud@-14', T.word('plates')), ...]     the name in the kit with its level
+                                                          (two at once: 'thud@-14+tick@-20') and the picture in the shot
+      def shakes(T): return [(T.word('plates'), 0.4)]      a hit that shakes the whole screen, the presenter too: the picture, how hard
+      def calm(T): return {'front': [(0, 1), (60, 1), (75, 0)]}      how strong a layer is over the time, straight lines between
+
+    It is no part of the stamp: after a change there nothing is drawn again, only "vfx lay". -> None without that file
+    """
+    path = film.program(shot)[:-3] + '_sound.py'
+    if not os.path.exists(path):
+        return None
+    before, own = sys.path[:], {'__name__': f'{shot}_sound', '__file__': path}
+    os.environ.update(film.environment())  # it may import the program, and that one the library
+    sys.path[:0] = [HERE, os.path.join(HERE, 'moves'), os.path.dirname(path)]
+    try:
+        with open(path, encoding='utf-8') as f:
+            exec(compile(f.read(), path, 'exec'), own)
+        said = {name: own[name](times) for name in ('sounds', 'shakes', 'calm') if name in own}
+    finally:
+        sys.path[:] = before
+
+    def inside(f):
+        """The picture; one that lies a little outside of the shot in one of the languages goes to its edge."""
+        if not -15 <= f < times.n + 15:
+            sys.exit(f'{path}: picture {f} in "{times.lang}", and the shot has {times.n}')
+        return min(max(int(round(f)), 0), times.n - 1)
+
+    calm = said.get('calm') or {}
+    if unknown := [n for n in calm if n not in LAYERS]:
+        sys.exit(f'{path}: calm() knows the layers {" and ".join(LAYERS)}, not {", ".join(unknown)}')
+    return {
+        'sounds': [{'name': name, 'picture': inside(f)} for name, f in said.get('sounds') or []],
+        'shakes': [{'picture': inside(f), 'k': float(k)} for f, k in said.get('shakes') or []],
+        'calm': {n: sorted([float(f), float(k)] for f, k in keys) for n, keys in calm.items() if keys},
+    }
+
+
 def length(path):
     """How many pictures a video really has."""
     r = subprocess.run(
@@ -229,7 +293,7 @@ def length(path):
 
 def why_not(film, shot, lang, times):
     """'' when a drawn piece is good for the film, else in plain words what is wrong with it."""
-    piece = os.path.join(film.pieces, f'{shot}-{lang}')
+    piece = film.piece(shot, lang)
     if not os.path.exists(piece + '.mp4') or not os.path.exists(piece + '.stamp'):
         return 'not drawn yet'
     n = length(piece + '.mp4')

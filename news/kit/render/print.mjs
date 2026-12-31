@@ -46,10 +46,13 @@ export const drawnFrom = (plan, from, to) => {
           to: m.to - from,
           first: m.from === 0,
           ...(m.style ? {style: m.style, room: m.room, near: m.near, big: bigFrom(from, m.big)} : {}),
+          ...(m.rise ? {rise: true} : {}),
+          ...(m.sink ? {sink: true} : {}),
           ...(plan.format === 'wide' ? {side: m.side, end: m.end, stay: m.stay} : {}),
         }
       : null,
     ...(plan.format === 'wide' ? ['wide'] : []),
     ...(plan.form ? [plan.form] : []),
+    ...(plan.upper ? [plan.upper] : []),
   ];
 };

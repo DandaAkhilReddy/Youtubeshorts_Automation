@@ -1,5 +1,5 @@
 """other_look.py: a film of the older look (A, wide pieces as cards) goes into another workshop, to be made again in the look of the
-whole screen (B, "form": "reel"). Free. The finished film in its old workshop is never touched.
+whole screen (B, "form": "reel", "upper": 60). Free. The finished film in its old workshop is never touched.
 
   python3 news/tools/other_look.py <film> <new workshop>
 
@@ -67,7 +67,7 @@ def go(name, workshop):
     done = where.kit(workshop, "photos", "--build", capture_output=True, text=True)
     if done.returncode:
         print("LOOK: the list of photographs could not be made: " + (done.stdout + done.stderr).strip()[-300:])
-    film["form"] = "reel"
+    film.update(form="reel", upper=60)  # every picture gets a new cut here anyway
     short = []
     for s in film["scenes"]:
         for m in s.get("moments") or []:

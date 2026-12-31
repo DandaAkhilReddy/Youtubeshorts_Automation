@@ -6,7 +6,7 @@
 import {Img, staticFile} from 'remotion';
 import {pillOf} from '../core/captions';
 import type {PlannedBig, PlannedMoment} from '../core/types';
-import {BIG, EYES, FORM, H, JUMP, PRESENTER, PLACE, ROW, SEAM, THEN, W} from '../core/zones';
+import {BIG, EYES, FORM, H, JUMP, PRESENTER, PLACE, ROW, SEAM, THEN, UPPER, W} from '../core/zones';
 import {TELUGU} from '../ui/fonts';
 import {SERIF} from '../ui/serif';
 import {exactText} from '../ui/text';
@@ -43,8 +43,11 @@ export const Behind = (p: P) => {
   const split = p.moment.style === 'split';
   const cutIn = split && FORM;
   const k = cutIn ? splitPush(p) : 1 + ((split ? splitPush(p) : push(p)) - 1) * 0.5;
-  const top = split ? SEAM - 40 : 0;
-  const fade = 'linear-gradient(180deg, transparent 0, #000 130px)';
+  const top = split ? SEAM - (UPPER ? 30 : 40) : 0;
+  const fade = `linear-gradient(180deg, transparent 0, #000 ${UPPER ? 84 : 130}px)`;
+  // where the picture above begins to go dark, and where it is gone: with "upper" it keeps its light almost down to the seam
+  const dark = UPPER ? [-120, -46, 6, 50] : [-150, -70, 0, 60];
+  const [a, b, c, d] = dark.map((x) => SEAM + x);
   return (
     <>
       {/* the picture above goes dark towards the seam */}
@@ -52,7 +55,7 @@ export const Behind = (p: P) => {
         <div
           style={{
             ...FULL,
-            background: `linear-gradient(180deg, rgba(5,7,11,0) ${SEAM - 150}px, rgba(5,7,11,.55) ${SEAM - 70}px, rgba(5,7,11,.94) ${SEAM}px, #05070B ${SEAM + 60}px)`,
+            background: `linear-gradient(180deg, rgba(5,7,11,0) ${a}px, rgba(5,7,11,.55) ${b}px, rgba(5,7,11,.94) ${c}px, #05070B ${d}px)`,
           }}
         />
       )}
@@ -104,8 +107,13 @@ const Person = ({p, k, head, s}: {p: P; k: number; head: number; s: number}) => 
     transform: `translate(${left - PRESENTER.left * r + dx}px, ${top - PRESENTER.top * r + dy}px) scale(${r})`,
   });
   const away = room?.lamp === 'right' ? -1 : 1;
+  // "upper": they come up from below with a little too much swing, and go down again before the picture takes the whole screen
+  const t = prog(f, moment.from - 1, 8) - 1;
+  const up = moment.rise ? -(t * t * (2.2 * t + 1.2)) : 0;
+  const down = moment.sink ? prog(f, moment.to - 5, 5) ** 2 : 0;
+  const lift = up || down ? `translateY(${Math.round(760 * (up + down))}px) ` : '';
   return (
-    <div style={{...FULL, transform: `scale(${s})`, transformOrigin: `${W / 2}px ${FORM ? eyes() : head}px`}}>
+    <div style={{...FULL, transform: `${lift}scale(${s})`, transformOrigin: `${W / 2}px ${FORM ? eyes() : head}px`}}>
       <Img
         src={staticFile(h ? `${h.dir}/shadow/${moment.id}/s-${n}.webp` : 'presenter/figure-shadow.webp')}
         style={layer(26 * away * r, 12 * r)}

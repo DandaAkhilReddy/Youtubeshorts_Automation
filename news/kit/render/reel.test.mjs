@@ -9,7 +9,7 @@ import {core, filesOf, json, KIT, photos, PYTHON} from './lib.mjs';
 import {drawnFrom} from './print.mjs';
 
 const kit = await core();
-const {planFilm, estimateWords, REGISTRY, REEL, JUMP, piecesOfClip, setStage, setPhotos, placeOf} = kit;
+const {planFilm, estimateWords, REGISTRY, CALM, REEL, SPLIT, JUMP, piecesOfClip, setStage, setPhotos, placeOf} = kit;
 const credit = {
   what: 'x',
   url: 'https://x.example',
@@ -295,7 +295,11 @@ test('an older film with "strips": true keeps its strips and its pages as they w
   assert.deepEqual(empty(older), []);
   assert.equal(shot(older, 'hook.1').extra.fill, undefined);
   assert.equal(shot(older, 'hook.3').extra.fill, undefined);
-  assert.equal(shot(older, 'hook.3').extra.strip, undefined, 'the plan of the film stays the same: no piece is drawn again');
+  assert.equal(
+    shot(older, 'hook.3').extra.strip,
+    undefined,
+    'the plan of the film stays the same: no piece is drawn again',
+  );
   assert.equal(shot(older, 'end.1').extra.under, undefined);
   assert.equal(shot(older, 'india.6').extra.under, 'robots.globe', 'on the whole screen it was there before');
   assert.equal(shot(older, 'india.1').extra.fill, true, 'what filled its place goes on filling it');
@@ -544,6 +548,72 @@ test('the stage of a "reel" film does not stay for the next one; the form is in 
   assert.deepEqual([...kit.CAPTION], [56, 1330, 936, 1490]);
   assert.notDeepEqual([...kit.SUBJECT], subject);
   assert.equal(drawnFrom(p, 0, 60).at(-1), 'reel');
+});
+test('"upper": 60: the story has the upper 60 percent; caption, picture and presenter stand one under the other, and it does not stay for the next film', () => {
+  const upper = (change = () => {}) => with_((s, f) => ((f.upper = 60), change(s, f)));
+  const old = planOf(example);
+  const seam = kit.SEAM;
+  assert.deepEqual([seam, kit.high(), kit.UPPER], [1000, 1062, undefined]);
+  for (const lang of ['en', 'te']) {
+    const p = planOf(upper(), lang);
+    assert.deepEqual(p.problems, [], lang);
+    assert.equal(p.upper, 60);
+    assert.deepEqual([kit.SEAM, kit.high(), kit.UPPER], [Math.round(0.6 * kit.H), 1214, 60]);
+    const [, top, , bottom] = kit.CAPTION_SEAM;
+    assert.ok(
+      kit.ABOVE_SEAM[3] <= top && top < kit.SEAM && bottom <= kit.PLACE.split.head,
+      'the caption is over the hair',
+    );
+    // on the whole screen nothing is different
+    assert.deepEqual([...kit.CAPTION], [136, 1218, 944, 1382]);
+    // they come up where the picture had the whole screen and go down where it gets it back; not at the ends of the film
+    const {moments} = p;
+    assert.ok(!moments[0].rise && !moments.at(-1).sink);
+    for (const m of moments) {
+      assert.equal(!!m.rise, m.from > 0 && !moments.some((o) => o.to === m.from), m.id);
+      assert.equal(!!m.sink, m.to < p.frames && !moments.some((o) => o.from === m.to), m.id);
+    }
+    assert.ok(moments.some((m) => m.rise) && moments.some((m) => m.sink));
+  }
+  // a film without it is planned as it always was, also after one with it
+  assert.deepEqual(planOf(example), old);
+  assert.ok(!('upper' in old) && !old.moments.some((m) => 'rise' in m || 'sink' in m));
+  assert.deepEqual([kit.SEAM, kit.high(), kit.UPPER], [1000, 1062, undefined]);
+  // both are in the fingerprint of what is drawn
+  const p = planOf(upper());
+  assert.equal(drawnFrom(p, 0, 60).at(-1), 60);
+  const s = p.moments.find((m) => m.sink);
+  const drawn = (plan) => JSON.stringify(drawnFrom(plan, s.from, s.to));
+  assert.notEqual(drawn(p), drawn({...p, moments: p.moments.map((m) => ({...m, sink: undefined}))}));
+});
+test('"upper" is 60, and only in a "reel" film', () => {
+  bad((s, f) => (f.upper = 55), '"upper" is 60');
+  bad((s, f) => (f.upper = '60'), '"upper" is 60');
+  bad((s, f) => {
+    f.upper = 60;
+    delete f.form;
+  }, 'in a film with "form": "reel"');
+});
+test('"upper": 60 has the slow pace: a picture may stay 7 seconds; over 5 and under 2 are named', () => {
+  const slow = (change) =>
+    planOf(
+      with_((s, f) => {
+        s[1].shots.splice(1);
+        s[1].shots[0].stay = true;
+        change(f);
+      }),
+    );
+  const [p, half] = [slow((f) => (f.upper = 60)), slow(() => {})];
+  const n = shot(p, 'rocket.1').to - shot(p, 'rocket.1').from;
+  assert.ok(n > CALM.longest && CALM.longest > SPLIT.longest, `${n} frames`);
+  assert.match(p.problems.join('\n'), /rocket\.1: .*7\.0 s at most in a "reel" film/);
+  assert.match(half.problems.join('\n'), /rocket\.1: .*4\.0 s at most in a "reel" film/);
+  const quick = planOf(with_((s, f) => (f.upper = 60))).notes.join('\n');
+  assert.match(quick, /under 2 s, hardly seen/);
+  // the loop, the last picture of the film, is 28 to 46 pictures long on purpose
+  assert.doesNotMatch(quick, /hardly seen:[^\n]*outro/);
+  assert.doesNotMatch(planOf(example).notes.join('\n'), /under 2 s/);
+  assert.match(quick, /shots a minute; a new picture every 2\.5 to 5 seconds is 12 to 24/);
 });
 test('the soft copy: the same numbers every time, a dark picture is lifted, no CSS blur', async () => {
   const {build} = await import('esbuild');

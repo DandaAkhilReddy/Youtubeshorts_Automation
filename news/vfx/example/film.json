@@ -1,5 +1,6 @@
 {
- "film": "plates", "version": 2, "title": "The example of the effects: made-up words over drawn pictures",
+ "film": "plates", "version": 2, "format": "news", "form": "reel", "upper": 60,
+ "title": "The example of the effects: made-up words over drawn pictures",
  "scenes": [
   {"id": "hook",
    "narration": {

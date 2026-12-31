@@ -2,7 +2,7 @@
 
 You are the picture hunter. Read `material.md` beside this file too. The spoken words: `STORY/script.txt`. The posts named in your values and the pages that prove the facts belong to the checker (folders `01-` to `29-`). Everything else that is real and moves is yours, folders `30-` and up.
 
-One film of 65 to 90 seconds needs 25 to 40 real pieces altogether. Aim at 20 to 30 of your own from at least 12 sources: about half videos, a quarter photographs, a quarter documents. Take the sharpest file that the maker offers.
+One film of 65 to 90 seconds has about 24 places for pictures; 25 to 40 real pieces altogether leave a choice. Aim at 20 to 30 of your own from at least 12 sources: about half videos, a quarter photographs, a quarter documents. Take the sharpest file that the maker offers.
 
 **Before anything else, the face that everybody knows** (`news/RULES.md`, section 3): who of this story is known by face to strangers in different countries, and really said it, did it, built it, pays for it or decides it? Write down the connection with its exact words and address. Bring 2 to 4 real videos of this person, 1080 lines or more, head whole, eyes open, some free wall beside or above the head; and one photograph under a free licence (public domain, CC0, CC BY) of 1500 px or more for the cover. Nobody there: write "no famous face", who was looked for, and bring the most famous or most astonishing thing as large and as clear. Name three candidates for the first picture, best first: make each one 360 px wide and look whether a stranger knows at once who that is.
 **Then one real post and one real headline or page** of the story, the famous person's own post first.

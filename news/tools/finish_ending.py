@@ -148,6 +148,11 @@ def make(f, end):
     p, e = lib.read_json(f["plan"]), lib.read_json(end["plan"])
     if lib.packets(f["big"]) != p["frames"]:
         raise Fault("the plan is not the one of the finished film any more")
+    if p.get("upper") != e.get("upper"):
+        raise Fault(
+            'the presenter stands on another part of the screen in the ending ("upper" in film.json): at the seam they would '
+            "jump. Draw the ending once more with the same value"
+        )
     words = os.path.join(f["data"], "words.json")
     cut, at = seam(p, lib.read_json(words) if os.path.exists(words) else {})
     pieces = lib.pieces(end)

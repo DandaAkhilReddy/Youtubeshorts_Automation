@@ -459,6 +459,55 @@ class Measuring(unittest.TestCase):
     def test_a_good_film_has_only_its_effects_missing(self):
         self.assertEqual(self.film(), ["LOOK: no effects are laid in yet"])
 
+    def slow(self, more=lambda shots, plan: None, mix=(18.1, 10.2, [0, 60]), old=False):
+        """The same film in the way of today: calm pictures, the presenter on 40 percent of the screen, its mix measured.
+        old: begun before that, with the older mix."""
+
+        def change(shots, plan):
+            plan.update(form="reel", upper=60)
+            for s in [s for s in shots if s["scene"] == "story"][1::2]:
+                shots[shots.index(s) - 1]["to"] = s["to"]
+                shots.remove(s)
+            more(shots, plan)
+
+        folder = os.path.join(os.environ["NEWS_WORK"], "w1", "data", "toy", "en")
+        lead = {"median": mix[0], "lowest5percent": mix[1]}
+        lib.write_json(
+            folder + "/mix.json", {"report": {"voiceLeadDb": lead}, "sounds": [{"frame": x} for x in mix[2]]}
+        )
+        try:
+            return self.film(more if old else change)
+        finally:
+            os.remove(folder + "/mix.json")
+
+    def test_a_calm_film(self):
+        long = lambda s, n: s.update(to=s["from"] + n)
+        # story.1 has 160 pictures: over 5 seconds for a video, fine for an effect
+        said = self.slow()
+        self.assertEqual(len([x for x in said if x.startswith("LOOK: over 5 s (an effect 7): story.1 5.3 s")]), 1, said)
+        self.assertFalse([x for x in said if "places in" in x or "too loud" in x or "two sounds" in x])
+
+        def faults(shots, plan):
+            by = {s["id"]: s for s in shots}
+            by["story.1"].update(plate="toy.vfx-one-en", extra={"label": "Real photo, our effects"})
+            by["story.3"].update(use="post", plate="toy.q")
+            by["story.5"].update(use="post", plate="toy.r")
+            long(by["wow.2"], 50)
+
+        said = "\n".join(self.slow(faults, (12.0, 4.5, [0, 20])))
+        self.assertNotIn("story.1 5.3 s", said)
+        for part in (
+            "under 2 s: wow.2 1.7 s",
+            "story.3 and story.5 are two pages in a row",
+            "45 to 60 seconds of effects",
+            "too loud: the voice stands 12 dB over",
+            "two sounds within 0.95 s, at 0.7 s",
+        ):
+            self.assertIn(part, said)
+
+    def test_an_older_film_is_not_held_to_the_new_mix(self):
+        self.assertEqual(self.slow(mix=(10.4, 5.1, [0, 20]), old=True), ["LOOK: no effects are laid in yet"])
+
     def test_faults(self):
         def change(shots, plan):
             shots[0]["extra"]["title"] = "WILL YOUR KITCHEN DAYS END SOON?"

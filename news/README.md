@@ -1,6 +1,6 @@
 # News videos with a presenter
 
-Everything we use to make our daily news videos: vertical films of 65 to 90 seconds in real videos, photographs, documents and flights over the map that fill the whole screen, with our own effects over them, a talking presenter below for part of the time, and captions word by word. The same film in several languages.
+Everything we use to make our daily news videos: vertical films of 65 to 90 seconds in real videos, photographs, documents and flights over the map that fill the whole screen, with our own slow effects over them, a talking presenter on the lower 40 percent of the screen for part of the time, and captions word by word. The same film in several languages.
 
 You bring a true story, a voice and, if you like, your own face. The tools do the rest on your computer. Three steps can cost money (the voice, the graphics card, rented computers), and none of them does anything without `--go`.
 
@@ -10,9 +10,9 @@ flowchart TD
     B --> C{"check<br/>word for word? right length?"}
     C -- "no: change it, free" --> B
     C -- yes --> D["The voice, every language<br/>record --go &nbsp; COSTS: ElevenLabs"]
-    D --> E["shop, begin<br/>when is the presenter on the screen?<br/>the orders for their clips"]
+    D --> E["shop, begin<br/>longer pauses after the sentences<br/>when is the presenter on the screen?<br/>the orders for their clips"]
     E --> F["Pictures: bring, maps<br/>film.json, one line for each picture<br/>plan, stills, check"]
-    F --> V["Effects over the real pictures, free: vfx<br/>30 to 45 seconds of the film"]
+    F --> V["Effects over the real pictures, free: vfx<br/>45 to 60 seconds of the film"]
     V --> X["The doubt before the drawing<br/>eleven faults, news/team/doubt.js"]
     E --> G["The presenter's clips<br/>order, take &nbsp; COSTS: a graphics card"]
     G --> H["lay: lips timed, closed, judged<br/>cut out, laid into the film"]
@@ -36,7 +36,7 @@ npm run news -- setup           # once: the Python packages and a browser, about
 npm run news -- example         # makes news/work/example/out/example-en.mp4
 ```
 
-`setup` says what is missing and how to install it on Linux and macOS. The example is a film of 26 seconds, made like ours: the hit over the Sun, pictures that fill the whole screen, a drawn presenter whose mouth follows the words, one what-if question, the thank-you with your accounts, the way back into the first picture. It takes some minutes on a computer with 4 cores. It has music but no voice, and no effects: `npm run news -- vfx example` shows those. Then open `news/example/film.json`, change a word or a picture, and call it again: only what changed is drawn.
+`setup` says what is missing and how to install it on Linux and macOS. The example is a film of 26 seconds, made like ours: the hit over the Sun, pictures that fill the whole screen, a drawn presenter on the lower 40 percent of it whose mouth follows the words, one what-if question, the thank-you with your accounts, the way back into the first picture. It takes some minutes on a computer with 4 cores. It has music but no voice, and no effects: `npm run news -- vfx example` shows those. Then open `news/example/film.json`, change a word or a picture, and call it again: only what changed is drawn.
 
 `npm run news -- help` lists every command in the order of a film. `npm run news -- help <command>` prints the whole description of one.
 
@@ -47,10 +47,10 @@ npm run news -- example         # makes news/work/example/out/example-en.mp4
 | The spoken words | `story.json`: your script, cut into scenes, with a marker like `{robot}` before every sentence. It begins with the hit and a famous name and ends with one question ([RULES.md](RULES.md), sections 4 and 15). A picture changes at a marker, in every language at the word that means it |
 | The voice | recorded once for each language with an ElevenLabs voice; the service also says when each letter is spoken |
 | The pictures | about 75 to 90 percent real videos, photographs, posts and pages, each with a true label and its source; flights over real satellite maps; the rest is our own animation. All of them fill the screen, cut upright |
-| The effects | 30 to 45 seconds of a film: giant letters behind a head, flights from one real picture into the next, words that light up on a page. Programs on your own computer draw them over the real pictures, [vfx/README.md](vfx/README.md) |
-| The presenter | on the screen for about 40 percent of the time, in blocks of 3.5 to 8.5 seconds. A model makes the clips from one portrait and the voice; our tools then measure and correct the lips, and cut the person out |
+| The effects | 45 to 60 seconds of a film, slow, one for a sentence: giant letters behind a head, flights from one real picture into the next, words that light up on a page, a stone that falls out of the story's picture past the presenter. Programs on your own computer draw them over the real pictures, [vfx/README.md](vfx/README.md) |
+| The presenter | on the screen for about 40 percent of the time, in blocks of 3.5 to 8.5 seconds, always on its lower 40 percent: the upper 60 belong to the story. A model makes the clips from one portrait and the voice; our tools then measure and correct the lips, and cut the person out |
 | Captions, titles, source lines | drawn by the kit; the word that is spoken is marked |
-| Music and sounds | made by the kit's own code, so there is no licence question |
+| Music and sounds | made by the kit's own code, so there is no licence question; 28 sounds are made out of free recordings (public domain, CC0) that you fetch once. The voice is always on top: the kit holds everything else down while it speaks |
 | The last sentence | "Thank you for subscribing to Your Channel!", made once for each outfit and language with special care, then used in every film, with the cards of one to three accounts over it |
 
 All of it is data (`film.json`). One engine, the kit, draws the data picture by picture, so a mistake on one label is repaired by drawing three seconds again.
@@ -91,7 +91,7 @@ npm run news -- new 2026-01-31 robot-washes-dishes --title "This Robot Washed 40
 
 Keep everything of yours (texts, photographs, videos) in `news/work/`. This repository is public, and that is the folder git never sees.
 
-This makes `news/work/days/2026-01-31/robot-washes-dishes/`. Read `story.json`: move the markers to the words at which the picture should change, and write the other languages with the same markers. Only one language? Take the others out of `languages` in `news/config.json`. Fill in `PICTURES.md` (what is seen at each marker), `proof.md` (where each fact comes from) and `faces.json` (the sentences that need a face; name at least the one with the limit of the story, `"limit": true`, and the one that says the condition of the hit, `"condition": true`).
+This makes `news/work/days/2026-01-31/robot-washes-dishes/`. Read `story.json`: move the markers to the words at which the picture should change (one place for a sentence, 2.5 to 5 seconds a picture), and write the other languages with the same markers. Only one language? Take the others out of `languages` in `news/config.json`. Fill in `PICTURES.md` (what is seen at each marker), `proof.md` (where each fact comes from) and `faces.json` (the sentences that need a face; name at least the one with the limit of the story, `"limit": true`, and the one that says the condition of the hit, `"condition": true`).
 
 **2. Real pictures** (free). Every piece gets its own folder in `material/` with a `credit.json`, and one entry in `material.json`. [team/orders/material.md](team/orders/material.md) shows both. A public post of X makes its folder itself:
 
@@ -135,7 +135,7 @@ npm run news -- shop w1
 npm run news -- begin w1 2026-01-31/robot-washes-dishes
 ```
 
-`begin` writes `film.json`, finds every word in the sound, chooses the presenter's blocks, writes the cards of the last sentence, lays a quiet music bed under the film ("music" in `film.json`) and writes the orders for their clips. Read its table; a line "LOOK" says what to change.
+`begin` writes `film.json`, finds every word in the sound, makes the pauses after the sentences longer (0.8 seconds, so that the viewer has time to look; no word changes; `--breath 0` leaves them), chooses the presenter's blocks, writes the cards of the last sentence, lays a quiet music bed under the film ("music" in `film.json`) and writes the orders for their clips. Read its table; a line "LOOK" says what to change.
 
 **6. The presenter's clips** (the card costs money). At the same time as step 7: a grey figure stands in the film until they come.
 
@@ -166,8 +166,9 @@ npm run news -- look w1 robot-washes-dishes en
 - **`plate`**: the name of the film, a dot, the `id` of the piece in `material.json`.
 - **`box`**: `[left, top, width, height]` in px of the piece itself, as large as it is after `bring` (`bring` prints it).
 - **`id`**: a name of its own for every shot. The effects of step 8 find their shots by it.
-- **Every picture fills its place** ([RULES.md](RULES.md), section 21): the whole screen, or the upper half above the presenter. Without a `crop` the middle of a wide picture is taken; `plan` names these: look, and give the box. A piece that is too small is refused.
+- **Every picture fills its place** ([RULES.md](RULES.md), section 21): the whole screen, or the upper 60 percent of it above the presenter, where the box is a little higher than wide (about 960 x 1080 of a video of 1920 x 1080). Without a `crop` the middle of a wide picture is taken; `plan` names these: look, and give the box. A piece that is too small is refused.
 - **The way back to the beginning**: behind the cards of the last sentence, which `begin` wrote, comes one more shot, the first video of the film again. `npm run news -- last robot-washes-dishes` makes it from your first shot and sets it so that its last picture leads into picture 0; give it again when the first shot has changed. It needs room: let the first shot of the film begin about 1.5 seconds into its piece (`"from": 1.5`).
+- **Slow** ([RULES.md](RULES.md), section 5): one place and one event for a sentence, a picture 2.5 to 5 seconds, about 24 places in a film of 78 seconds, never two pages one after the other.
 - **Music**: `begin` wrote `"music": {"bpm": 100, "level": -20, "parts": [...]}` at the top of `film.json`: `news` for the story, `soft` for the last sentence. [example/film.json](example/film.json) has another one.
 
 The manual is [kit/KIT.md](kit/KIT.md); the example film shows a whole one in twenty lines.
@@ -181,21 +182,26 @@ npm run news -- check robot-washes-dishes en         # measures the pictures: "a
 npm run news -- subtitles robot-washes-dishes en     # before drawing: captions and spoken words are the same
 ```
 
-**8. The effects** (free; they need a film that is finished with ordinary cuts). Letters behind a head, flights, light on a word, over the real pictures of your story: 30 to 45 seconds of the film, the opening first. For a first film you may leave this step out.
+**8. The effects** (free; they need a film that is finished with ordinary cuts). Letters behind a head, flights, light on a word, over the real pictures of your story: 45 to 60 seconds of the film, the opening first, every movement slow. For a first film you may leave this step out.
 
 ```bash
 npm run news -- vfx example                          # once: what an effect looks like, from pictures the program draws itself
 npm run news -- vfx cuts robot-washes-dishes         # freezes the cuts: from now on no shot moves
 npm run news -- vfx mattes robot-washes-dishes 03-robot-a   # cuts a person out: letters can stand behind them
 npm run news -- vfx times robot-washes-dishes hook   # every word with its picture in the shot
-npm run news -- vfx test robot-washes-dishes hook en 0,12,40
+npm run news -- vfx test robot-washes-dishes hook en 0,12,40     # judge here; a changed program makes all drawn pictures old
 npm run news -- vfx draw robot-washes-dishes hook en
+npm run news -- vfx keep robot-washes-dishes hook en 40-60       # after a small change: draw paints only these again
 npm run news -- vfx lay robot-washes-dishes          # the finished pieces take the place of their shots
+npm run news -- sounds                               # once for all films: 28 sounds out of free recordings, 67 MB
+npm run news -- kit w1 mix robot-washes-dishes en    # does the voice stay on top?
 ```
+
+Five of the 40 packs of `sounds` are .7z archives: `sudo apt install 7zip` first (a Mac can open them already). Without it 17 of the 28 sounds are made and the other 11 stay calculated.
 
 How a shot is written, what makes it look real and what is never allowed: [vfx/README.md](vfx/README.md) and [RULES.md](RULES.md), section 22. Afterwards `plan`, `stills` and `check` once more. `npm run news -- vfx off robot-washes-dishes` gives the ordinary film back; do that before you change anything in `film.json`, then `lay` again.
 
-**Before you draw**, look at all stills for the eleven faults in [RULES.md](RULES.md), section 19. Found now, they cost nothing. A program counts what can be counted (length, real seconds, pictures that were seen before, the opening, the ending):
+**Before you draw**, look at all stills for the eleven faults in [RULES.md](RULES.md), section 19. Found now, they cost nothing. A program counts what can be counted (length, real seconds, pictures that stand too short or too long or were seen before, the voice over the effects, the opening, the ending):
 
 ```bash
 npm run news -- measure robot-washes-dishes en
@@ -207,6 +213,7 @@ npm run news -- measure robot-washes-dishes en
 npm run news -- finish robot-washes-dishes en --hd                # 1080 only: quicker, enough for a first film
 npm run news -- finish robot-washes-dishes en --tabs 2            # 4K and a 1080 copy; about 1 GB of memory for each tab
 npm run news -- watch robot-washes-dishes en                      # one picture for every caption and every shot, with the words
+python3 news/tools/motion.py robot-washes-dishes en               # how calm is it? CALM, or the seconds that move too fast
 ```
 
 Let somebody look who has never seen it, and grade the film with the ten checks of [RULES.md](RULES.md), section 19: 10 points each, and only 100 is finished. A small change afterwards:
@@ -287,6 +294,7 @@ Put the photograph into `news/work/` first, as here: in any other folder of the 
 | Finished films, real videos, photographs, posts | you collect them for each story, with their sources |
 | The kit's photographs of laptops, phones and servers | only their measures are here; a simple drawing stands in their place. [kit/KIT.md](kit/KIT.md), "Your own photographs" |
 | Satellite maps and borders | `maps` fetches them from NASA, EOX, Copernicus, USGS and Natural Earth |
+| The recordings behind 28 sounds | `sounds` fetches them from opengameart.org, all in the public domain (CC0); their makers stand in [kit/audio/sounds/CREDITS.md](kit/audio/sounds/CREDITS.md) |
 | Models and their weights | the setup programs download them from their makers' pages; their licences stand in [presenter/README.md](presenter/README.md) |
 | Keys, accounts, addresses | yours, in the environment and in `news/config.json` |
 
@@ -314,6 +322,7 @@ news/work/           everything that is made (never in git)
   <workshop>/vfx/<film>/   the effects: their plan, programs and pieces
   clips/<date>/<work>/     the presenter's clips and what was measured on them
   presenter/<you>/         your portrait, clothes, finished sentences
+  sounds/                  the recorded sounds, once fetched
   finished/<date>/<lang>/  what you publish
 ```
 
@@ -335,7 +344,7 @@ Honest and as of the end of December 2026:
 
 - **Linux is where we work.** macOS and Windows through WSL are prepared but were not tried. Drawing on rented computers works only from Linux on x86-64.
 - **Languages of the kit: English and Telugu.** Another one needs its font measured and its labels written ([kit/KIT.md](kit/KIT.md), "Setup"). The voice tools also know Hindi.
-- **These are cleaned-up copies of the tools we use every day.** The form of 29 December 2026 was run from `new` to `deliver`, in 1080 and in 4K, with a made-up voice and the drawn presenter, on Linux with Python 3.13; what came after it (the whole screen as the usual look, the effects, the new beginning and ending) was tested in parts. The recording (real ElevenLabs), a real portrait (`face new`, `lay`), the programs on the graphics card, everything in a real Azure or Databricks account, and the teams of agents were not yet run in this form (the teams for the effects, the doubt and the grades are new here), only their older versions or stand-ins. Begin with one short order and watch it.
+- **These are cleaned-up copies of the tools we use every day.** The form of 29 December 2026 was run from `new` to `deliver`, in 1080 and in 4K, with a made-up voice and the drawn presenter, on Linux with Python 3.13; what came after it (the whole screen as the usual look with the presenter on its lower 40 percent, the effects and what goes over their edge, the longer pauses, the recorded sounds, the new beginning and ending) was tested in parts. The recording (real ElevenLabs), a real portrait (`face new`, `lay`), the programs on the graphics card, everything in a real Azure or Databricks account, and the teams of agents were not yet run in this form (the teams for the effects, the doubt and the grades are new here), only their older versions or stand-ins. Begin with one short order and watch it.
 - The computed face is good, not perfect: 84 percent of the lips that should close did so before our repair, and people see it.
 - The training of your own mouth is a recipe with numbers, not a button.
 - `check` finds much, not everything. In our films the last faults were found by a stranger who looked.
@@ -347,4 +356,4 @@ The code is under the [MIT licence](../LICENSE): you may use, change and pass it
 
 What it uses:
 
-[Remotion](https://www.remotion.dev) draws the films: free for individuals and small companies, larger ones need a paid licence. Fonts: SIL Open Font License. The projects behind the presenter are listed in [presenter/README.md](presenter/README.md), the makers of the maps in [kit/KIT.md](kit/KIT.md). What the effects can use is listed in [vfx/README.md](vfx/README.md#licences): nothing there is needed under the GPL; the one net that has this licence is only fetched when you ask for it. The signs of YouTube, Instagram and LinkedIn are drawn from simple-icons (CC0) and stay trade marks of these companies: use them only to say where your own account is.
+[Remotion](https://www.remotion.dev) draws the films: free for individuals and small companies, larger ones need a paid licence. Fonts: SIL Open Font License. The projects behind the presenter are listed in [presenter/README.md](presenter/README.md), the makers of the maps in [kit/KIT.md](kit/KIT.md), the makers of the recorded sounds (CC0) in [kit/audio/sounds/CREDITS.md](kit/audio/sounds/CREDITS.md). To open five of their packs you need [7-Zip](https://www.7-zip.org) or [py7zr](https://github.com/miurahr/py7zr), both under the LGPL (parts of 7-Zip under BSD licences and the unRAR restriction, which forbids only to build a RAR packer out of them); they are not part of this repository. What the effects can use is listed in [vfx/README.md](vfx/README.md#licences): nothing there is needed under the GPL; the one net that has this licence is only fetched when you ask for it. The signs of YouTube, Instagram and LinkedIn are drawn from simple-icons (CC0) and stay trade marks of these companies: use them only to say where your own account is.

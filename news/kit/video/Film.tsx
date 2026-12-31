@@ -2,11 +2,14 @@
 import {Img, staticFile, useCurrentFrame} from 'remotion';
 import {actsOf} from '../core/acts';
 import {setLook} from '../core/look';
+import {shaken, type Hit} from '../core/shake';
 import type {Photos, Plan, PlannedShot} from '../core/types';
 import {END_SCREEN, FPS, PRESENTER, setStage, W, WIDE, placeOf} from '../core/zones';
 import {Crossing} from './Crossing';
 import {isEnd, sideOf, wideZone} from './wide';
 import {SHOTS} from '../shots';
+import {pictureOf} from '../shots/clip';
+import {itemsOf} from '../shots/real';
 import {easeOut, prog} from '../ui/time';
 import {CaptionBoard} from './CaptionBoard';
 import {Captions} from './Captions';
@@ -35,6 +38,14 @@ export type FilmProps = {
   presenter?: boolean;
 };
 const WHIP = 6;
+/** The effects of a piece that go over the edge of its own picture: see-through pictures in front of the presenter or behind them, and hits that shake everything but the caption and the name. */
+type Over = {front?: string; behind?: string; shake?: Hit[]};
+const Layer = ({shot, f, which}: {shot: PlannedShot; f: number; which: 'front' | 'behind'}) => {
+  const id = (shot.extra as Over)[which];
+  const file = id ? itemsOf(id)[0]?.real.files?.[pictureOf(shot, f)] : undefined;
+  // a picture with nothing in it is the file "none.webp": it is not laid down at all
+  return file && !file.endsWith('/none.webp') ? <Img src={staticFile(file)} style={FULL} /> : null;
+};
 
 export const Film = ({
   plan,
@@ -49,7 +60,7 @@ export const Film = ({
   captionsOnly,
   presenter,
 }: FilmProps) => {
-  setStage(plan.format, plan.form);
+  setStage(plan.format, plan.form, plan.upper);
   setPhotos(photos);
   setLook({gold: plan.gold, ...(plan.clock ? {clock: plan.clock} : {}), motto: '', ...channel});
   const f = useCurrentFrame();
@@ -105,8 +116,8 @@ export const Film = ({
       ))}
     </div>
   );
-  return (
-    <div style={{...FULL, overflow: 'hidden', background: '#05070B'}}>
+  const world = (
+    <>
       <div key={shot.id} style={FULL}>
         {leaving || landing ? (
           <Smear t={t} samples={10} shutter={0.9} soften={[14, 0]}>
@@ -117,7 +128,20 @@ export const Film = ({
         )}
       </div>
       {inRoom && <Behind {...inRoom} />}
+      <Layer shot={shot} f={f} which="behind" />
       {inRoom && (style === 'split' ? <Split {...inRoom} /> : <Alone {...inRoom} />)}
+      <Layer shot={shot} f={f} which="front" />
+    </>
+  );
+  const hits = (shot.extra as Over).shake;
+  const hit = hits && shaken(hits, pictureOf(shot, f));
+  return (
+    <div style={{...FULL, overflow: 'hidden', background: '#05070B'}}>
+      {hit ? (
+        <div style={{...FULL, transform: `translate(${hit.x}px, ${hit.y}px) scale(${hit.scale})`}}>{world}</div>
+      ) : (
+        world
+      )}
       <div
         style={{
           ...FULL,

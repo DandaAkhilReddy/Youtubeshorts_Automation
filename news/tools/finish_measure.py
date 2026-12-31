@@ -11,12 +11,17 @@ What it knows (the numbers are the checks of RULES.md, section 19):
   4      the real seconds, counted strictly: by what a piece is, and an effect by its label. Drawings and maps that we drew count
          as ours; the cards of the last clip do not count at all
   5      is the presenter on the screen at the limit of the story and at the condition of the hit (faces.json)?
-  6      pictures over 3 and under 1.2 seconds; videos that run out and then stand still; how much of ONE video is shown (at
-         most 8 pieces, 20 seconds, 6 seconds in one go; the loop is no piece); and from the what-if question on every picture
-         that the film has shown before, also another second of the same take
+  6      pictures over 5 (an effect 7) and under 2 seconds; how many places a minute; two pages in a row; videos that run out and
+         then stand still; how much of ONE video is shown (at most 8 pieces, 20 seconds, 6 seconds in one go; the loop is no
+         piece); and from the what-if question on every picture that the film has shown before, also another second of the same
+         take. How calm the finished picture is says motion.py
   9      captions under 8 pictures; calls of an older ending in the voice, titles, notes and labels (pattern.py)
   10     length; the effects: how many seconds, in the opening, at how many more moments; the title of the what-if question; the
-         last clip; the cards in the order of news/config.json; the buttons; the loop
+         last clip; the cards in the order of news/config.json; the buttons; the loop; is the voice always on top (the mix of the
+         film: kit mix)?
+
+A film without "upper": 60 was begun when films were cut faster and the presenter had half of the screen: its pictures are held
+to 3 and 1.2 seconds, its effects to 30 to 45 seconds. How far its voice stands over the rest is only told: its mix is the older one.
 
 Makes: WORK/<workshop>/data/<film>/<lang>/out/measured.md, the same text with a table of every picture. Exit code 0 also with
 LOOK lines: they are for a person or for the team that grades. Needs nothing but Python. Free, one second."""
@@ -43,11 +48,17 @@ REAL_SAID = re.compile(
     r"video|photo|letter|post|page|headline|film|archive|satellite|వీడియో|ఫోటో|లేఖ|పోస్ట్|పేజీ", re.I
 )
 PIECES, SECONDS, ONE_GO = 8, 20.0, 6.0
+LONGEST, SHORTEST, EFFECT = 5, 2, 7  # seconds of a picture, and of a place that an effect moves gently all the time
+PLACES = 24 / 78  # places a second: more, and nobody can listen beside looking
+LEAD, TIGHTEST, APART = 17, 9, 0.95  # dB of the voice over all the rest, also in its tightest 5 percent; seconds between two sounds
 
 extra = lambda s: s.get("extra") or {}
 long = lambda s: (s["to"] - s["from"]) / FPS
 is_effect = lambda s: ".vfx-" in str(s.get("plate"))
 at = lambda frame: f"{frame / FPS:.1f}"
+PAGE = re.compile(r"post|letter|page|headline|పోస్ట్|లేఖ|పేజీ", re.I)
+# the label of an effect names what is real in it
+is_page = lambda s: s["use"] == "post" or is_effect(s) and bool(PAGE.search(str(extra(s).get("label"))))
 
 
 class Film:
@@ -77,6 +88,10 @@ class Film:
                 self.cuts[x.get("id") or f'{s["id"]}.{n + 1}'] = own
         self.shots = self.plan["shots"]
         self.blocks = [(m["from"], m["to"], m["id"]) for m in self.plan["moments"]]
+        data = read(folder + "/film.json", {})
+        self.reel = "reel" in (self.plan.get("form"), data.get("form"))
+        self.slow = 60 in (self.plan.get("upper"), data.get("upper"))
+        self.mix = read(f["data"] + "/mix.json", None)
 
     def cut(self, s):
         """The ordinary cut that an effect stands for; the shot itself when it is none."""
@@ -164,13 +179,7 @@ def beginning(m):
         out.append(
             "LOOK: no date in the first 10 seconds (what happened, who did it, when; a date in the source line alone does not count)"
         )
-    # the label of an effect names what is real in it
-    is_post = (
-        lambda s: s["use"] == "post"
-        or is_effect(s)
-        and re.search(r"post|letter|page|headline|పోస్ట్|లేఖ|పేజీ", str(extra(s).get("label")), re.I)
-    )
-    post = next((s for s in m.shots if is_post(s)), None)
+    post = next((s for s in m.shots if is_page(s)), None)
     out.append(
         f'10 the first real post or page: {post["id"]} at {at(post["from"])} s, {post.get("about", "")}'
         if post
@@ -226,17 +235,29 @@ def rhythm(m):
     out = []
     cards = lambda s: s["use"] == "follow"
     loop = m.shots[-1] if m.shots[-1]["scene"] == "outro" and not cards(m.shots[-1]) else None
-    slow = [s for s in m.shots if long(s) > 3.05 and not cards(s) and not (s["use"] == "map" and long(s) <= 7)]
-    quick = [s for s in m.shots if long(s) < 1.15 and s is not loop]
+    most, least = (LONGEST, SHORTEST) if m.slow else (3, 1.2)
+    may = lambda s: EFFECT if s["use"] == "map" or m.slow and is_effect(s) else most
+    slow = [s for s in m.shots if long(s) > may(s) + 0.05 and not cards(s)]
+    quick = [s for s in m.shots if long(s) < least - 0.05 and s is not loop]
     named = lambda row: ", ".join(
         f'{s["id"]} {long(s):.1f} s'
-        + (" (an effect: does something new come in it every 1.5 to 3 s?)" if is_effect(s) else "")
+        + (f" (an effect: does something new come in it every {least:g} to {most} s?)" if is_effect(s) else "")
         for s in row
     )
     if slow:
-        out.append("LOOK: over 3.0 s: " + named(slow))
+        out.append(f"LOOK: over {most} s{f' (an effect {EFFECT})' if m.slow else ''}: " + named(slow))
     if quick:
-        out.append("LOOK: under 1.2 s: " + named(quick))
+        out.append(f"LOOK: under {least:g} s: " + named(quick))
+    # "closer" is the same place; the last clip with its cards and the loop is as it is
+    count = [s for s in m.shots if s["scene"] != "outro" and s.get("enter") != "closer"]
+    seconds = max([s["to"] for s in count], default=0) / FPS
+    if m.slow and len(count) > PLACES * seconds + 1:
+        out.append(
+            f"LOOK: {len(count)} places in {seconds:.0f} s before the last clip: about {PLACES * seconds:.0f} at most, or nobody can listen"
+        )
+    for a, b in zip(m.shots, m.shots[1:]):
+        if is_page(a) and is_page(b) and a.get("plate") != b.get("plate"):
+            out.append(f'LOOK: {a["id"]} and {b["id"]} are two pages in a row: a real video belongs between them')
     for s in m.shots:
         real = (m.plates.get(str(s.get("plate"))) or {}).get("real") or {}
         if s["use"] != "clip" or not real.get("frames"):
@@ -330,6 +351,12 @@ def words(m):
 def end(m):
     out, total = [], m.plan["frames"] / FPS
     out.append(f"10 length: {total:.1f} s")
+    if m.reel:
+        out.append(
+            "10 the presenter has the lower 40 percent of the screen"
+            if m.slow
+            else '10 begun in the older way, half and half: a new film has "upper": 60'
+        )
     if not 65 <= total <= 90:
         out.append("LOOK: 65 to 90 seconds are asked for, 65 to 80 are best")
     effects = {}
@@ -345,7 +372,9 @@ def end(m):
     if not effects:
         out.append("LOOK: no effects are laid in yet")
     else:
-        if not 28 <= seconds <= 47:
+        if m.slow and seconds < 43:
+            out.append("LOOK: 45 to 60 seconds of effects are asked for (more is no fault when the film is calm: motion.py)")
+        if not m.slow and not 28 <= seconds <= 47:
             out.append("LOOK: 30 to 45 seconds of effects are asked for")
         if not all(map(is_effect, opening)):
             out.append(
@@ -395,6 +424,27 @@ def end(m):
     return out
 
 
+def voice(m):
+    """The voice is always on top: counted by the kit's mix, before the film is drawn."""
+    if not m.mix:
+        return ["10 there is no mix yet: news.mjs kit <workshop> mix <film> <lang> says how far the voice stands over the rest"]
+    lead = (m.mix.get("report") or m.mix).get("voiceLeadDb")
+    if not lead:
+        return []
+    middle, tight = lead["median"], lead["lowest5percent"]
+    if not m.slow:  # its mix is the older one, which lets the effects come nearer: nothing could bring it to these numbers
+        return [f"10 the voice stands {middle:g} dB over everything else in the middle, {tight:g} in its tightest 5 percent"]
+    out = [
+        f"{'10' if middle >= LEAD and tight >= TIGHTEST else 'LOOK: the effects are too loud:'} the voice stands {middle:g} dB over "
+        f"everything else in the middle ({LEAD} are asked for), {tight:g} in its tightest 5 percent ({TIGHTEST})"
+    ]
+    heard = sorted(x["frame"] for x in m.mix.get("sounds") or [] if "frame" in x)
+    close = [at(b) for a, b in zip(heard, heard[1:]) if 0 < b - a < APART * FPS - 1]
+    if m.slow and close:
+        out.append(f"LOOK: two sounds within {APART} s, at " + ", ".join(close[:12]) + " s")
+    return out
+
+
 def table(m):
     rows = [
         "| shot | from-to s | s | kind | real | label | title | presenter | words |",
@@ -419,7 +469,7 @@ def measure(f):
     m = Film(f)
     if not m.shots or not m.words:
         raise Fault("the film has no shots or no words yet: npm run news -- plan comes first")
-    return [x for part in (beginning, real_share, on_the_screen, rhythm, words, end) for x in part(m)], table(m)
+    return [x for part in (beginning, real_share, on_the_screen, rhythm, words, end, voice) for x in part(m)], table(m)
 
 
 def tool(argv):

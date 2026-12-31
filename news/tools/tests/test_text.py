@@ -169,7 +169,7 @@ class Checks(unittest.TestCase):
         def change(scenes):
             scenes[2]["narration"] = {x: "{one}" + "word " * 40 + "end." for x in ("en", "te")}
 
-        self.assertIn("no marker for more than 3 seconds", self.after(change))
+        self.assertIn("no marker for more than 5 seconds", self.after(change))
 
     def test_no_last_scene(self):
         self.assertIn('"outro"', self.after(lambda scenes: scenes.pop()))

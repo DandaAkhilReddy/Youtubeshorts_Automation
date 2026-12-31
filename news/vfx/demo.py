@@ -32,7 +32,7 @@ import same_spot as ss  # noqa: E402
 import word_lies as wl  # noqa: E402
 import words_out as wo  # noqa: E402
 
-SPLIT, FULL = (1080, 1000), (1080, 1920)
+SPLIT, FULL = (1080, 1214), (1080, 1920)
 once = functools.lru_cache(None)
 
 
@@ -62,7 +62,7 @@ def page_turn(f):
 @once
 def paper():
     whole, cut, boxes = made_up.article()
-    places = (((330, 420), 1.05, -3.0), ((790, 470), 1.15, 2.4), ((540, 733), 1.45, -1.4))
+    places = (((330, 480), 1.15, -3.0), ((780, 540), 1.25, 2.4), ((540, 810), 1.5, -1.4))
     words = [wo.Word(b, on, *q) for b, on, q in zip(boxes, (36, 53, 77), places)]
     layer, x0, y0 = fx.small('THE EXAMPLE, 31 January 2026', 30)
     return wo.Page(cut), words, fx.place(layer, SPLIT, 80 - x0, 236 - y0)
@@ -71,7 +71,7 @@ def paper():
 def words_out(f):
     """Three words step out of the page: "plates" on 36, "cups" on 53, "pan" on 77."""
     sheet, words, line = paper()
-    return wo.words_out(f, sheet, words, S=SPLIT, centre=(540, 556), wide=860, year=line)
+    return wo.words_out(f, sheet, words, S=SPLIT, centre=(540, 640), wide=940, year=line)
 
 
 @once
@@ -83,7 +83,7 @@ def hall():
 def number_stands(f, info=None):
     """A number counts up on the floor of a hall and stands on picture 33; a dark robot rolls past in front of it."""
     size = dict(tall=0.44, room=0.80, pool=0.92, cast=(0.5, 0.14, 0.4), info=info)
-    return ns.number_stands(f, hall(), 400, '', 33, (500, 625), lambda t: 8 + 0.5 * t, (700, 400), **size, **ns.RED)
+    return ns.number_stands(f, hall(), 400, '', 33, (500, 600), lambda t: 8 + 0.5 * t, (700, 400), **size, **ns.RED)
 
 
 @once

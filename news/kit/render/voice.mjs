@@ -3,6 +3,7 @@ import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync} from 'node:fs';
 import {dirname, isAbsolute, join, resolve} from 'node:path';
+import {WORK as NEWS_WORK} from '../../tools/where.mjs';
 import {config, core, filmDir, json, KIT, langDir, PYTHON, readFilm, WORK, writeJson} from './lib.mjs';
 
 const python = (file, ...list) => {
@@ -174,6 +175,14 @@ export function mixOf(plan, {force = false, stems = false} = {}) {
     .update(voice ? readFileSync(voice) : 'no voice');
   for (const f of ['mix.py', 'instruments.py', ...(plan.music ? ['music.py'] : [])])
     h.update(readFileSync(join(KIT, 'audio', f)));
+  const names = json(join(KIT, 'audio/names.json'));
+  // a film with a recorded sound is mixed again when the recordings are fetched, or made anew
+  if (plan.sounds.some((s) => /^RECORDED/.test(names[s.sound] ?? ''))) {
+    const samples = join(NEWS_WORK, 'sounds/samples.json');
+    h.update(readFileSync(join(KIT, 'audio/recorded.py'))).update(existsSync(samples) ? readFileSync(samples) : 'none');
+  }
+  // with "upper" the voice is always on top
+  if (plan.upper) h.update(`upper ${plan.upper}`);
   const made = h.digest('hex').slice(0, 20);
   const [wav, note] = [join(dir, 'mix.wav'), join(dir, 'mix.json')];
   if (!force && !stems && existsSync(wav) && existsSync(note) && json(note).made === made && json(note).good)

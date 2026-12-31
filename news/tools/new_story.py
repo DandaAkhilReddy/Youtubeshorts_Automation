@@ -8,10 +8,10 @@
   --script your text; without it an empty script.txt waits for you. Then write it and call "draft"
 
 "draft" cuts script.txt into story.json: a paragraph becomes a scene, a marker {like_this} stands before every sentence
-and, in a long sentence, about every three seconds inside it. It also writes the empty rows of PICTURES.md, one for
-each marker. The words are never changed; only a call to comment, follow or share is left out, and named. Read the result and move what does not fit: a marker belongs before the word
-at which the picture should change. The other languages stay empty until you write them, with the SAME markers in each
-scene. --again writes over a story.json that is there already.
+and, in a sentence of more than five seconds, inside it too. It also writes the empty rows of PICTURES.md, one for each
+marker. The words are never changed; only a call to comment, follow or share is left out, and named. Read the result and
+move what does not fit: a marker belongs before the word at which the picture should change. The other languages stay
+empty until you write them, with the SAME markers in each scene. --again writes over a story.json that is there already.
 
 A good script: 160 to 220 English words (65 to 90 seconds, never over 176). It begins with two short sentences, the hit and
 then the famous name with the proven fact (RULES.md section 4), says one thing at a time, writes every number the way it is
@@ -31,7 +31,7 @@ import pattern  # noqa: E402
 import story as st  # noqa: E402
 import where  # noqa: E402
 
-LONG = 2.7  # seconds of voice after which a new picture is due (3 at most; other languages are often slower)
+LONG = 4.4  # seconds of voice after which a new picture is due (5 at most; other languages are often slower, and a pause follows)
 LETTERS = 17.0  # letters a second, as in whole.py
 SMALL = set("the and but for you your are was with that this from they them its it's has have not all who how".split())
 
@@ -68,10 +68,10 @@ def with_markers(text):
     for i in range(1, len(words) + 1):
         if i < len(words) and not st.ends_sentence(words[i - 1]):
             continue
-        # one sentence from start to i: cut it, best after a comma, into parts of 1.3 to LONG seconds
+        # one sentence from start to i: cut it, best after a comma, into parts of 2 to LONG seconds
         a = start
         while seconds(a, i) > LONG + 0.1:
-            fit = [k for k in range(a + 1, i) if 1.3 <= seconds(a, k) <= LONG and seconds(k, i) >= 1.3]
+            fit = [k for k in range(a + 1, i) if 2 <= seconds(a, k) <= LONG and seconds(k, i) >= 2]
             if not fit:
                 break
             comma = [k for k in fit if words[k - 1][-1] in ",;:"]
@@ -149,8 +149,9 @@ def write_pictures(folder, title, rows):
         print(f"PICTURES.md is kept as it is; the new rows are in {path}")
     text = f"""# Pictures: {title}
 
-One row for each marker: a new picture every 1.5 to 3 seconds. "where" is
-- with: with the presenter below. The thing has to be large in the upper half
+One row for each picture: a new one every 2.5 to 5 seconds, one place and one event for a sentence, about 24 in a film of 78
+seconds. A picture may stand over several markers. "where" is
+- with: with the presenter below. The thing has to be large in the upper 60 percent of the screen
 - alone: the picture has the whole screen: choose the upright part of it that is seen
 - effect: our effects over the real picture (the opening, the real post, four to six more moments, the way back at the end)
 - either

@@ -6,7 +6,7 @@ everything around them jumps. Then it stops: one picture moves, a little too bri
 still on the same spot when the head turns.
 HOW MANY PICTURES. FOUR OR FIVE GOOD FACES ARE BETTER THAN EIGHT. The first one stands 12 to 16 pictures (under the
 words before), the others 4 each (things 3), the whole chain 32 at most; different people who are counted ("six
-cooks") 10 to 14 each, with a name strap. The last one begins on the first picture of its word and stands 36 or more.
+cooks") 10 to 14 each, with a name strap. The last one begins on the first picture of its word and stands 45 or more.
 WHICH PICTURES. Sharp ones: chain(...) refuses a picture that would be enlarged more than 2.1 times or does not fill
 the screen. Both eyes free and open, no hair over a pupil. At least every second picture is bright or has a strong
 colour: five dark ones one after the other are a hole.
@@ -21,8 +21,8 @@ with its own source.
 SORT FROM BRIGHT TO DARK (order(...) does it): then the light of the whole picture jumps once, not at every cut. More
 than three flashes in a second are dangerous for people who are sensitive to light; flashes(...) counts them.
 NEVER. People who only look alike or are in the same story by chance: the chain says "these belong together". A face
-under 4 pictures. Directly before or after another fast place. The chain counts as ONE picture for the rule of the 36
-pictures.
+under 4 pictures. Directly before or after another fast place. The chain counts as ONE picture: it is the only fast place that
+a calm film may have.
 SOUND. relay_tick on every change except the last, bigline where it stops.
 
     import ground, same_spot as ss
@@ -40,10 +40,14 @@ import cv2
 import numpy as np
 
 import fx
-from ground import FULL, LUM, SPLIT, Slow
+from ground import FULL, LUM, SPLIT, SPLIT_OLD, Slow
 
 # where both pupils stand: the whole face from the hair to the chin, chin above the captions
-EYES = {SPLIT: ((440, 400), (640, 400)), FULL: ((420, 700), (660, 700))}
+EYES = {
+    SPLIT: ((430, 500), (650, 500)),
+    SPLIT_OLD: ((440, 400), (640, 400)),
+    FULL: ((420, 700), (660, 700)),
+}
 
 
 def on_spot(a, b, size=SPLIT, spot=None, turn=19):

@@ -21,8 +21,8 @@ pictures (54 of its pictures with page.ramp): it may never stand still. Letters 
 them outside until the flight, `line` takes them out as long as the edge would cut them, page.Slow(still=...) keeps
 them from shaking.
 WHERE. full: wide 1010, top 262 (paper from y 250 to 1154, the caption stands under it on the mirror). split, where it
-is strongest: S=page.SPLIT, wide=810, top=172 and only head, one line, video (rows until y + h + 14, no date): its foot
-ends at y 858. An upright video (9:16) in a post was not tried: test the first and the last picture before you draw.
+is strongest: S=T.size, wide=940, top=172 and only head, one line, video (rows until y + h + 14, no date): its foot has
+to end above y 990 (in the older split of 1000 px: wide=810, above y 860). An upright video (9:16) in a post was not tried: test the first and the last picture before you draw.
 NEVER. With another post than the one that holds this video: a forged source. Not when name and date cannot be read for
 a second. Not directly before or after another page. Once in a film, and not together with page_turn.
 SOUND. whoosh_in 10 pictures before the fastest picture (start + 7), tag_tick when it stands (start + n), marker on the

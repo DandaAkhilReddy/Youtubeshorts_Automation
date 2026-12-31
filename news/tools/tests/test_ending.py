@@ -279,6 +279,7 @@ class OtherLook(Settings):
         st.write(where.FILMS, {**where.films(), "look": {"home": "old", "date": "2026-01-31"}})
         said = quiet(other_look.go, "look", "new")[1]
         film = st.read(b + "/look/film.json")
+        self.assertEqual(film["upper"], 60)
         self.assertEqual((film["form"], film["scenes"][0]["moments"][0]["style"]), ("reel", "split"))
         self.assertNotIn("big", film["scenes"][0]["moments"][0])
         self.assertIn("S1 (en, 2.7 s)", said)

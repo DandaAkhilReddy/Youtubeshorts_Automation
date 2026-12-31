@@ -634,8 +634,9 @@ class Effects(unittest.TestCase):
         # a Python that lies behind a link in /dev/shm: that folder is a new one over there
         way = b.Files()
         way.real(b.PY)
-        for p, x in way.L.items():
-            if p.startswith('/dev/shm/') and not os.path.lexists(low + p):
+        # and the links of the call itself, such as a node_modules that lies elsewhere
+        for p, x in [*way.L.items(), *f.L.items()]:
+            if (p in f.L or p.startswith('/dev/shm/')) and not os.path.lexists(low + p):
                 os.makedirs(low + os.path.dirname(p), exist_ok=True)
                 os.symlink(x, low + p)
         env = {k: os.environ[k] for k in ('PATH', 'NEWS_WORK')}
@@ -663,6 +664,7 @@ class Effects(unittest.TestCase):
         )
         with open(f'{ups[0]}{i["folder"]}/0040.png', 'rb') as x, open(i['folder'] + '/0040.png', 'rb') as y:
             self.assertEqual(x.read(), y.read())
+        self.assertTrue(os.path.exists(f'{ups[0]}{i["folder"]}/front/0040.webp'), 'what goes over the edge came along')
         self.assertLessEqual(before, set(os.listdir(T0)))
 
 

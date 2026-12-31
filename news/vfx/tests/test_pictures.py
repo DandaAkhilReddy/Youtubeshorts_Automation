@@ -28,7 +28,7 @@ import word_lies as wl  # noqa: E402
 import words_out as wo  # noqa: E402
 
 S = (270, 480)
-SPLIT = (1080, 1000)
+SPLIT = (1080, 1214)
 
 
 def tearDownModule():
@@ -54,6 +54,18 @@ class Library(Case):
         cls.picture, cls.matte = next(made_up.robot_film(S, 1, 135, 250, 0.14))
         cls.other = made_up.shelf((270, 480))
         cls.clean = fx.out8(made_up.wall(S))
+
+    def test_a_calm_movement_begins_and_ends_softly(self):
+        way = [fx.go(f, 10, 20) for f in range(41)]
+        self.assertEqual((way[0], way[10], way[20], way[30], way[40]), (0, 0, 0.5, 1, 1))
+        steps = np.diff(way)
+        self.assertTrue((steps >= 0).all() and steps[10] < 0.002 and steps[29] < 0.002)
+
+    def test_a_pool_of_light_has_no_cover_and_begins_under_its_line(self):
+        z = fx.pool(540, 1300, 400, 300, (0.1, 0.5, 1.0), 0.2, top=(1130, 1230))
+        self.assertEqual((z.shape, z.dtype, float(z[..., 3].max())), ((1920, 1080, 4), np.float32, 0.0))
+        self.assertEqual(float(z[:1120].max()), 0.0)
+        self.assertAlmostEqual(float(z[1300, 540, 2]), 0.2, 2)
 
     def test_light_goes_there_and_back(self):
         x = np.arange(256, dtype=np.uint8).reshape(16, 16)
@@ -136,7 +148,7 @@ class Moves(Case):
         sheet = wo.Page(cut)
         places = (((330, 420), 1.05, -3.0), ((790, 470), 1.15, 2.4), ((540, 733), 1.45, -1.4))
         words = [wo.Word(b, on, *q) for b, on, q in zip(boxes, (36, 53, 77), places)]
-        where = dict(S=SPLIT, centre=(540, 556), wide=860)
+        where = dict(S=SPLIT, centre=(540, 640), wide=940)
         self.same_again(lambda f: wo.words_out(f, sheet, words, **where), 55, 90)
         hidden, _ = wo.covered(sheet, words, 102, step=8, **where)
         self.assertEqual([h[0] for h in hidden], [0, 0, 0])
@@ -149,7 +161,7 @@ class Moves(Case):
         self.assertEqual(floor.good, (0, 19))
         places = []
         draw = lambda f: ns.number_stands(
-            f, floor, 40, 'KG', 33, (520, 610), lambda t: 0.4 * t, (680, 400), tall=0.4, info=places, **ns.RED
+            f, floor, 40, 'KG', 33, (520, 585), lambda t: 0.4 * t, (680, 400), tall=0.4, info=places, **ns.RED
         )
         self.same_again(draw, 40, 25)
         self.assertEqual(ns.margins(places), '')

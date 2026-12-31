@@ -22,7 +22,8 @@ import numpy as np
 import fx
 import where
 
-FULL, SPLIT = (1080, 1920), (1080, 1000)
+# above the presenter: in a film with "upper": 60, and in an older one. A program says T.size
+FULL, SPLIT, SPLIT_OLD = (1080, 1920), (1080, 1214), (1080, 1000)
 # white paper ends at 235 of 255: whiter, and a fifth of the picture is burnt while a page stands
 PAPER = 0.83
 

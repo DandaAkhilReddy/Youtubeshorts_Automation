@@ -171,9 +171,10 @@ export function newsChecks(plan: Plan): void {
   if (plan.form === 'split') return; // its pictures and moments have rules of their own (split.ts)
   if (plan.share) {
     // the daily films: the blocks are chosen and paid, how many there are is the business of news/tools/whole.py
-    if (pace < SHARE.pace[0] || pace > SHARE.pace[1])
+    const [least, most] = plan.upper ? SHARE.slow : SHARE.pace;
+    if (pace < least || pace > most)
       plan.notes.push(
-        `${plan.lang}: ${pace.toFixed(0)} shots a minute; a new picture every 1.5 to 3 seconds is ${SHARE.pace[0]} to ${SHARE.pace[1]}`,
+        `${plan.lang}: ${pace.toFixed(0)} shots a minute; a new picture every ${60 / most} to ${60 / least} seconds is ${least} to ${most}`,
       );
     return presenterShare(plan);
   }

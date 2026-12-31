@@ -70,7 +70,7 @@ class Film(unittest.TestCase):
         kept, said, film, moments = self.choose()
         self.assertTrue(kept, said)
         self.assertEqual((film["version"], film["format"], film["share"]), (2, "news", 40))
-        self.assertEqual(film["form"], "reel")
+        self.assertEqual((film["form"], film["upper"]), ("reel", 60))
         self.assertEqual([m["id"] for _, m in moments], [f"S{n + 1}" for n in range(len(moments))])
         for lang in ("en", "te"):
             blocks, end = self.frames(lang, moments)
@@ -112,10 +112,19 @@ class Film(unittest.TestCase):
         _, said, film, moments = self.choose(look="A")
         self.assertIn(("part7", "almost", "part7.she"), [(s, m["from"], m["to"]) for s, m in moments], said)
         self.assertNotIn("form", film)
+        self.assertNotIn("upper", film)
         film["scenes"][0]["shots"] = [{"at": "@start", "use": "clip"}]
         st.write(os.path.join(self.folder, "film.json"), film)
         with self.assertRaises(SystemExit):
             self.choose()
+
+    def test_a_film_that_was_begun_half_and_half_stays_so(self):
+        begun = {"scenes": [{"shots": [{"use": "clip"}]}], "form": "reel"}
+        st.give_look(begun, "B")
+        self.assertNotIn("upper", begun)
+        begun["scenes"][0]["shots"] = []
+        st.give_look(begun, "B")
+        self.assertEqual(begun["upper"], 60)
 
     def test_the_limit_is_always_on_the_screen(self):
         faces = os.path.join(self.story, "faces.json")
@@ -151,6 +160,10 @@ class Place(unittest.TestCase):
         orders = [{"id": "S1", "from": -12, "frames": 90}, {"id": "S2", "from": 200, "frames": 60}]
         st.write(folder + "/orders.json", {"moments": orders})
         self.assertEqual(order.place(folder + "/orders.json", folder + "/host"), {"S1": -12, "S2": 194, "S9": None})
+        # an order that knows its place in the recorded voice: the film may have moved since then
+        moments = [{"id": "S1", "from": -12, "frames": 90, "raw": -12}, {"id": "S2", "from": 200, "frames": 60, "raw": 188}]
+        st.write(folder + "/orders.json", {"moments": moments})
+        self.assertEqual(order.place(folder + "/orders.json", folder + "/host")["S2"], 188)
         orders[1]["frames"] = 61
         st.write(folder + "/orders.json", {"moments": orders})
         with self.assertRaises(SystemExit):

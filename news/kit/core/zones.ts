@@ -31,8 +31,8 @@ export let TYPE = {
 // ---- the layouts with the presenter beside the layer: "split" (the picture above, they below it) and "alone" (they fill the screen)
 export type Style = 'split' | 'alone';
 /** Split: where the picture ends, and where its subject and the caption (on the seam) have their place. */
-export const SEAM = 1000;
-export const ABOVE_SEAM: Zone = [60, 170, 1020, 905];
+export let SEAM = 1000;
+export let ABOVE_SEAM: Zone = [60, 170, 1020, 905];
 export let CAPTION_SEAM: Zone = [56, 918, 936, 1062];
 export const NAME_SPLIT: Zone = [380, 1746, 700, 1792];
 /** Size (stage px per px of their canvas) and the height at which their hair begins. */
@@ -117,16 +117,28 @@ const REEL = {
   CAPTION: [136, LINE - 82, 944, LINE + 82] as Zone,
   NAME: NAME_SPLIT,
 };
+/** film.json "upper": 60, how every new film begins: while the presenter is there, the story has the upper 60 percent of the screen and they the lower 40. The caption lies on the story's lowest part, so that their hair can begin right under the seam; they stand a little smaller, the chin above YouTube's rows. Without it: about half and half. */
+const SIXTY = {
+  SEAM: 1152,
+  ABOVE_SEAM: [60, 170, 1020, 992] as Zone,
+  CAPTION_SEAM: [136, 1004, 944, 1168] as Zone,
+  PLACE: {...PLACE, split: {k: 0.74, head: 1192}},
+};
+const HALF = {SEAM, ABOVE_SEAM};
+export let UPPER: 60 | undefined;
 /** Where the row with label and source begins, in both layouts. */
 export const HEAD = 104;
 /** Every second moment is this much nearer; all the while the picture comes nearer by `drift`. */
 export const JUMP = {near: 1.11, drift: 0.012};
 /** Which stage is drawn on or planned for: "wide", anything else is upright. Said at the start of a film (Film.tsx, index.tsx, the wide planner); it goes both ways. */
-export const setStage = (format?: string, form?: string): void => {
+export const setStage = (format?: string, form?: string, upper?: number): void => {
   WIDE = format === 'wide';
   apply(WIDE ? STAGES.wide : STAGES.tall);
   FORM = (form === 'split' || form === 'reel') && !WIDE ? form : undefined;
   ({CAPTION_SEAM, PLACE} = FORM ? FORMS : USUAL);
+  UPPER = upper === 60 && FORM === 'reel' ? 60 : undefined;
+  ({SEAM, ABOVE_SEAM} = UPPER ? SIXTY : HALF);
+  if (UPPER) ({CAPTION_SEAM, PLACE} = SIXTY);
   if (FORM) TYPE = FORMS.TYPE;
   if (FORM === 'reel') ({SUBJECT, CAPTION, NAME} = REEL);
 };

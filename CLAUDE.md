@@ -58,7 +58,7 @@ Look at rendered frames with the Read tool before calling a visual change done. 
 
 ## The news videos (news/)
 
-Vertical films of 65 to 90 seconds: real videos, photographs, documents and map flights that fill the screen, our own effects over them, a talking presenter below for part of the time, captions word by word. Read `news/README.md` first (the whole way), `news/RULES.md` before you write, direct or judge a film, `news/kit/KIT.md` before you touch a `film.json`, `news/vfx/README.md` before you make an effect, `news/DAY.md` for a day with several films. The orders for teams of agents are `news/team/`.
+Vertical films of 65 to 90 seconds: real videos, photographs, documents and map flights that fill the screen, our own slow effects over them, a talking presenter on the lower 40 percent for part of the time, captions word by word. Read `news/README.md` first (the whole way), `news/RULES.md` before you write, direct or judge a film, `news/kit/KIT.md` before you touch a `film.json`, `news/vfx/README.md` before you make an effect, `news/DAY.md` for a day with several films. The orders for teams of agents are `news/team/`.
 
 ```bash
 npm run news -- help                                 # every command in the order of a film; "help <command>" prints a tool's own description
@@ -71,8 +71,10 @@ npm run news -- record <date>/<slug>                 # the price of the voice; w
 npm run news -- record <date>/<slug> --pretend       # a free trial voice (a murmur with word times): the whole way without an account
 npm run news -- shop w1                              # a workshop; then: begin w1 <date>/<slug>
 npm run news -- plan <film> en                       # then: stills <film> en all, check <film> en
-npm run news -- vfx example                          # a clip of 5 seconds made only of our effects, free ("vfx" alone lists its commands)
+npm run news -- vfx example                          # a clip of 8 seconds made only of our effects, free ("vfx" alone lists its commands)
 npm run news -- vfx draw <film> <shot> en            # one effect as a finished piece, free; "vfx lay <film>" puts the pieces into the film, "vfx off" takes them out
+npm run news -- vfx keep <film> <shot> en 40-62      # after a small change of a drawn shot: draw paints only these pictures again
+npm run news -- sounds                               # once: 28 sounds out of free recordings (CC0); without them calculated ones stand in
 npm run news -- last <film>                          # the end: the finished last sentence, the cards, the loop into the first picture
 npm run news -- cloud clips <orders>                 # the plan for the graphics card; with --go it SPENDS
 npm run news -- cloud running                        # what is rented at this moment; "cloud down" ends it all
@@ -89,6 +91,7 @@ Rules that are easy to break:
 - **The presenter's blocks (S1, S2, ...) are paid.** After `begin` has ordered clips, `id`, `from`, `to` and the markers they name never change. After the recording no word changes; markers may be added.
 - **All paths come from `news/tools/where.py`, `where.sh`, `where.mjs`.** No tool has a path of its own, and a workshop never holds a copy of the kit.
 - **An effect belongs to the story's own real pictures** and says so in its label ("Real video, our effects"). It never puts a real person into a place, among people or beside things where they were not, and never changes a face. Effects come after the ordinary cuts are good: a shot without a finished effect keeps its ordinary cut.
+- **Slow, forty and sixty, the voice on top.** One place and one event for a sentence, a picture 2.5 to 5 seconds, movements of 16 to 40 frames, no flash; new films have `"upper": 60` (the presenter on the lower 40 percent of the screen); the mix keeps the voice 17 dB over everything else. A film that has begun without `"upper"` keeps its look.
 - **The kit draws every frame from its number alone**, and so does every effect: no clock, no chance, no memory of the frame before. A film's picture is judged by eye on `stills`, never only by `check`.
 - **Nothing in `news/` posts anything.** A person watches the film once with sound and publishes it, with the label for synthetic content.
 

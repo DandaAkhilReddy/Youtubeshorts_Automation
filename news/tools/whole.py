@@ -3,9 +3,10 @@ ones in every language.
 
   python3 news/tools/whole.py check <story folder | date/slug> [--share 40] [--faces <file>] [--look A]
       BEFORE anything is recorded (free, no voice needed). Does every sentence begin with a marker, are the markers the
-      same in every language, does the picture change every 3 seconds, is the film short enough, do the wishes of
+      same in every language, can the picture change every 5 seconds (look A: 3), is the film short enough, do the wishes of
       faces.json name places that exist? Does the film begin and end as RULES.md asks (pattern.py; only lines LOOK)? Then it
-      shows the blocks as they will about lie, from estimated times, with what they cost on the graphics card.
+      shows the blocks as they will about lie, from estimated times (with the longer pauses of breathe.py), with what they
+      cost on the graphics card.
       Exit code 0 = it may be recorded.
 
   python3 news/tools/whole.py choose <workshop> <film> [--share 40] [--faces <file>] [--look A] [--again]
@@ -44,7 +45,8 @@ THE LAST BLOCK is the scene "outro", the sentence that is the same in every film
 finished line (news/presenter, "lines") it costs nothing; otherwise a clip is ordered for it like for any other block.
 
 THE LOOK. Each block is written as "style": "split": the presenter below, a picture above. B, the usual look, also writes
-"form": "reel": between the blocks the pictures fill the whole screen, and "split" is the only style. In look A (--look A, or
+"form": "reel": between the blocks the pictures fill the whole screen, and "split" is the only style; and "upper": 60: in a
+block the story has the upper 60 percent of the screen, the presenter the lower 40. In look A (--look A, or
 "look": "A" in news/config.json) the director may change the style later without another clip: "alone" with a big line for a
 short block, or a layer in front of the map. Never id, from and to: they are paid. A film with shots keeps the look it has.
 """
@@ -56,6 +58,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # also with "python3 -I"
+import breathe  # noqa: E402
 import outfit_of_day  # noqa: E402
 import pattern  # noqa: E402
 import story as st  # noqa: E402
@@ -95,6 +98,8 @@ BLOCK, FIRST, GAP = (105, 255), (120, 210), (90, 390)
 FIRST_HIT = (120, 255)  # the first block of a film that begins with a hit: two sentences belong together
 ALONE = 135  # the longest block for the presenter alone with a big line
 MOST = 176  # seconds; the recorder and YouTube's Shorts end a little later
+# seconds: the shortest picture that is understood, the longest that holds the eye (RULES.md, section 5). Look A is cut faster
+PICTURE = {"B": (2, 5), "A": (1.2, 3)}
 
 
 def off(n, limit):
@@ -402,7 +407,8 @@ def table(points, frames, blocks, wishes, share, finished, look="B", guess=False
         print("  wishes without a block: " + " | ".join(left))
     if look == "B":
         print(
-            "  look B: the presenter stands below in every block; between the blocks the pictures have the whole screen"
+            "  look B: in every block the presenter has the lower 40 percent of the screen; between the blocks the pictures have "
+            "all of it"
         )
     else:
         short = [
@@ -453,8 +459,9 @@ def pace_of(lang):
     return own[len(own) // 2] if own else PACE.get(lang, 14.9)
 
 
-def estimate(scenes, lang, commas):
-    """The markers of one language with the second at which each will about be spoken."""
+def estimate(scenes, lang, commas, breath=0.0):
+    """The markers of one language with the second at which each will about be spoken. breath: how many seconds longer the pause
+    after a sentence gets when the film is begun."""
     pace = pace_of(lang)
     at, new, after_comma = 0.0, True, False
     marks, naked, seen = [], [], {}
@@ -479,7 +486,7 @@ def estimate(scenes, lang, commas):
                     after_comma = w.rstrip(st.QUOTES)[-1:] in tuple(",;:—–-")
                 if st.ends_sentence(w):
                     new = True
-                    at += 0.15
+                    at += 0.15 + breath
     return marks, at, naked, seen
 
 
@@ -512,15 +519,20 @@ def check(folder, share, look=None, faces_file=None):
     if st.LEAD not in written:
         print("NOT RIGHT YET")
         return bad + 1
-    times, sets = {}, {}
+    times, sets, (shortest, longest) = {}, {}, PICTURE[look]
+    sentences = lambda x: sum(st.ends_sentence(w) for s in scenes for w in pattern.plain(s["narration"][x]).split())
     for x in written:
         marks, end, naked, seen = estimate(scenes, x, commas)
+        if look == "B" and end < breathe.MOST:
+            # a recorded pause is about 12 pictures shorter than breathe.py makes it; it stops where the film gets too long
+            breath = min((breathe.TO - 12) / st.FPS, (breathe.MOST - end) / max(1, sentences(x)))
+            marks, end, naked, seen = estimate(scenes, x, commas, breath)
         times[x] = (marks, end)
         sets[x] = {k: sorted(v) for k, v in seen.items()}
         at = [m["at"] for m in marks] + [end]
         lengths = [(m["names"][0], b - a) for m, a, b in zip(marks, at, at[1:])]
-        long = [(k, n) for k, n in lengths if n > 3.4 and not k.startswith("outro.")]
-        tiny = [k for k, n in lengths if n < 1.2 and not k.startswith("outro.")]
+        long = [(k, n) for k, n in lengths if n > longest + 0.4 and not k.startswith("outro.")]
+        tiny = [k for k, n in lengths if n < shortest and not k.startswith("outro.")]
         double = [f"{k}.{m}" for k, v in seen.items() for m in sorted(set(v)) if v.count(m) > 1]
         odd = [f"{k}.{m}" for k, v in seen.items() for m in v if not re.fullmatch(r"[a-z][a-z0-9_-]{0,23}", m)]
         print(f"{x}: about {end:.0f} s, {len(marks)} markers ({len(marks) / max(end, 1) * 60:.0f} a minute)")
@@ -531,7 +543,7 @@ def check(folder, share, look=None, faces_file=None):
             ),
             (
                 long,
-                "no marker for more than 3 seconds, one more is needed inside: "
+                f"no marker for more than {longest} seconds, one more is needed inside: "
                 + " | ".join(f"{k} {n:.1f} s" for k, n in long),
             ),
             (double, "a marker stands twice in one scene: " + ", ".join(double)),
@@ -546,8 +558,8 @@ def check(folder, share, look=None, faces_file=None):
             print("  note: the films this setup is made for last 65 to 90 s, best 65 to 80")
         if tiny:
             print(
-                f"  note: {len(tiny)} markers stand under 1.2 s: they get no picture of their own, the one before or "
-                f'after them goes on: {", ".join(tiny)}'
+                f"  note: {len(tiny)} markers stand under {shortest} s: they get no picture of their own, the one before or "
+                f'after them goes on (a marker for a ring or an effect is fine there): {", ".join(tiny)}'
             )
     for x in written[1:]:
         for k in sets[st.LEAD]:
@@ -764,7 +776,7 @@ def choose_film(workshop, name, share, look=None, faces_file=None, again=False):
     settings = st.read(os.path.join(where.shop(workshop), "kit.local.json"), {})
     finished = finished_lines(film, langs, settings.get("lines"))
     print(
-        f'  look {look}: {"the pictures fill the whole screen" if look == "B" else "wide pieces stand as cards on their ground"}'
+        f'  look {look}: {"the pictures fill the whole screen, the upper 60 percent of it above the presenter" if look == "B" else "wide pieces stand as cards on their ground"}'
     )
     table(points, frames, blocks, wishes, share, finished, look, False, always, faces)
     if beyond:
@@ -824,10 +836,8 @@ def write_blocks(film, points, blocks, langs, finished, share, look):
     ]
     for s in film["scenes"]:
         s["moments"] = by[s["id"]]
-    film.pop("form", None)
     film.update(version=2, format="news", share=int(share) if share == int(share) else share)
-    if look == "B":
-        film["form"] = "reel"
+    st.give_look(film, look)
 
 
 def main(args):

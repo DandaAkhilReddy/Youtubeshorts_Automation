@@ -21,7 +21,8 @@ import numpy as np
 
 import fx
 
-SPLIT, FULL = (1080, 1000), (1080, 1920)
+# above the presenter: in a film with "upper": 60, and in an older one. A program says T.size
+SPLIT, SPLIT_OLD, FULL = (1080, 1214), (1080, 1000), (1080, 1920)
 LUM = np.float32([0.0722, 0.7152, 0.2126])
 
 

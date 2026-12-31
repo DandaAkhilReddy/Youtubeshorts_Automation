@@ -1,6 +1,6 @@
 """cut_words.py: takes spoken sentences out of a film without a new recording, in every language. Free.
 
-  python3 news/tools/cut_words.py <film> <scene>.<marker>[-<marker>] [...] [--check] [--pause 20]
+  python3 news/tools/cut_words.py <film> <scene>.<marker>[-<marker>] [...] [--check] [--pause 24]
 
   proof.maybe            everything from {maybe} to the end of the scene "proof"
   proof.maybe-numbers    only from {maybe} up to the word before {numbers}
@@ -209,7 +209,7 @@ def out_of_film(film, cuts, langs):
 def main(args):
     check = "--check" in args
     args = [x for x in args if x != "--check"]
-    pause = 20
+    pause = 24
     if "--pause" in args[:-1]:
         i = args.index("--pause")
         pause = int(args[i + 1])

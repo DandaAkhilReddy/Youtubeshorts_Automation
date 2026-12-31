@@ -9,8 +9,22 @@ import {Img, staticFile} from 'remotion';
 import {indicWidth, scriptOf} from '../../../src/video/kit/scripts';
 import {PAST} from '../core/acts';
 import type {Acts, ActSpec, Crop, PlannedAct, PlannedShot, PlateData, ShotProps} from '../core/types';
-import {EMPTY, fillsAbove, HIGH, SPLIT} from '../core/split';
-import {ABOVE, ABOVE_SEAM, CAPTION, CAPTION_SEAM, FORM, H, HEAD, SUBJECT, W, WIDE, type Zone} from '../core/zones';
+import {EMPTY, fillsAbove, high, SPLIT} from '../core/split';
+import {
+  ABOVE,
+  ABOVE_SEAM,
+  CAPTION,
+  CAPTION_SEAM,
+  FORM,
+  H,
+  HEAD,
+  SEAM,
+  SUBJECT,
+  UPPER,
+  W,
+  WIDE,
+  type Zone,
+} from '../core/zones';
 import {BOTH} from '../ui/fonts';
 import {MarkerStroke, type Box} from '../ui/Marker';
 import {anekWidth, exactText} from '../ui/text';
@@ -147,7 +161,7 @@ const placeFor = (zone: Zone): Place =>
   WIDE
     ? {area: [zone[0], 40, zone[2], 900], mid: 470, split: false}
     : same(zone, ABOVE_SEAM)
-      ? {area: [0, 104, W, 902], mid: 530, split: true}
+      ? {area: [0, 104, W, UPPER ? CAPTION_SEAM[1] : 902], mid: UPPER ? 584 : 530, split: true}
       : FORM && same(zone, SUBJECT)
         ? {area: [0, HEAD, W, CAPTION[1] - 14], mid: (zone[1] + zone[3]) / 2, split: false, whole: true}
         : same(zone, ABOVE)
@@ -208,7 +222,7 @@ export const fillsIt = ([w, h]: Pt, x: Extra): boolean =>
 export type Shape = {s: number; focus: Pt; at: Pt};
 /** The room of the picture when it fills: the whole stage, or down to the seam. */
 const roomOf = (place: Place, x: Extra, fills: boolean, label: string, look: Look): B4 => {
-  if (fills) return [0, 0, W, place.split ? 1062 : H];
+  if (fills) return [0, 0, W, place.split ? high() : H];
   const [x0, y0, x1, y1] = place.area;
   return [
     x0,
@@ -1385,7 +1399,7 @@ export const settleOf = (
     if (x.fill !== undefined || fillsIt(plate.size, x)) return {};
     if (fillsAbove(plate, shot.crop)) return {extra: {fill: true}};
     if (strip) return {strip};
-    const times = 2 * Math.max(W / plate.size[0], HIGH / plate.size[1]);
+    const times = 2 * Math.max(W / plate.size[0], high() / plate.size[1]);
     const most = plate.real.kind === 'clip' ? CLIP_ABOVE : MOST.photo;
     return times <= most
       ? {extra: {fill: true}, middle: typeof shot.crop !== 'object'}
