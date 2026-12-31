@@ -8,7 +8,7 @@ python3 news/presenter/works.py lips <work>               # all three, in this o
 #   setlate.py     how early are the lips of each clip? -> "late" in job.json
 #   lipclose.py    closes open lips
 #   lipjudge.py    LIKE REAL / GOOD / NOT GOOD ENOUGH
-python3 news/presenter/lips/lipjudge.py film film.mp4 plan.json     # the finished film, with its own sound
+python3 news/presenter/lips/lipjudge.py film film.mp4 plan.json     # the finished film, with its voice track
 python3 news/presenter/lips/lipjudge.py look clip.mp4 voice.wav mouths.jpg
 python3 news/presenter/lips/lipclose.py strip <work> S2 1.32 strip.jpg      # one sound: before, after, and the loudness under it
 ```
@@ -51,6 +51,8 @@ In brackets the middle 80 percent. The limits come from the real pieces and noth
 The same words fail again, so a second take is not worth its money for open lips; `lipclose.py` is. Its first eleven clips went from conf 7.26 to 7.43, and eight of them became LIKE REAL. A second take does help when conf and dist are weak: `takes.py`.
 
 ## Closed has to be closed
+
+In the finished film the judge follows the presenter when they come up from below or go down (`"upper": 60`), and it listens to the voice track that lies beside the plan instead of the mix: a boom under a sentence sounds to the network like a wrong mouth. It proves each time that the track lies exactly under the sound of the film (12 ms at most), otherwise it takes the film's own sound. Before that, sentences whose clips were LIKE REAL came out as NOT GOOD ENOUGH.
 
 The judge forgives a gap of 0.045 of the distance of the eyes, because the most open m, b, p of real videos had that. `lipclose.py` does not: it closes everything over **0.015**. Two sounds at 0.042 and 0.045 had passed as closed in the clip and stood visibly open in the finished film (0.099 there); a b at 0.019 was 0.053. In the film the face is smaller and has 30 pictures a second, so a gap of a few pixels grows. After the change the first two came to 0.009 and 0.004, and SyncNet, which still decides about every closing, liked the clip better than before (conf 8.8 to 9.1).
 

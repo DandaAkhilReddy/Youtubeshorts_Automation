@@ -1,6 +1,7 @@
 """Timing, closing, judging and the voice for the model's ear, with made-up measures. No network, no model."""
 
 import shutil
+import tempfile
 import unittest
 
 import made_up
@@ -59,6 +60,52 @@ class Timing(unittest.TestCase):
 
     def test_sound_features(self):
         self.assertEqual(S.mfcc(np.zeros(16000)).shape, (99, 13))
+
+
+class Film(unittest.TestCase):
+    """Sixty up, forty the presenter: they come up from below, and the measure goes with them."""
+
+    def faces_that_move(self, tops):
+        real, S.faces = S.faces, lambda img, long: np.array([[300.0, tops[int(img[0, 0, 0])], 500.0, tops[int(img[0, 0, 0])] + 240, 0.99]])
+        self.addCleanup(setattr, S, 'faces', real)
+        f = np.zeros((len(tops), 4, 4, 3), np.uint8)
+        f[:, 0, 0, 0] = np.arange(len(tops))
+        return f
+
+    def test_the_crop_follows_the_rise(self):
+        lift = [round(760 * max(0, 1 - (i * 1.2 + 4) / 12) ** 5) for i in range(60)]  # Layouts.tsx: Person, from picture 3 on
+        f = self.faces_that_move([200 + v for v in lift])
+        still = np.abs(S.boxes(f)[:, 1] - (np.array(lift) + 320)).max()
+        self.assertGreater(still, 40)  # looked at every 24th picture: far beside the mouth
+        with_them = np.abs(S.boxes(f, moves=(10, 6))[:, 1] - (np.array(lift) + 320)).max()
+        self.assertLess(with_them, 1)
+
+    def test_what_is_measured(self):
+        moments = [
+            dict(id='S1', **{'from': 0, 'to': 150}, sink=True),
+            dict(id='S2', **{'from': 300, 'to': 420}, rise=True, sink=True),
+        ]
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        C.write_json(f'{d}/plan.json', dict(upper=60, frames=600, moments=moments))
+        real, S.probe = S.probe, lambda film: (2160, 3840)
+        self.addCleanup(setattr, S, 'probe', real)
+        one, two = lipjudge.moments('film.mp4', f'{d}/plan.json')
+        self.assertEqual((one[1] * 30, round(one[2] * 30), one[4]), (0, 147, (0, 6)))
+        self.assertEqual((round(two[1] * 30), round(two[2] * 30), two[4]), (303, 114, (10, 6)))
+        self.assertEqual(two[3], [408, 2200, 1344, 1624])  # nothing of the story's picture above them
+
+    def test_the_voice_track_has_to_lie_under_the_film(self):
+        r = np.random.default_rng(5)
+        voice = (np.convolve(r.normal(0, 1, S.SR * 6), np.ones(4) / 4, 'same') * 3000).astype(np.int16)
+        boom = (np.sin(np.arange(len(voice)) * 2 * np.pi * 60 / S.SR) * 9000).astype(np.int16)  # an effect under the voice
+        late = np.concatenate([np.zeros(S.SR // 10, np.int16), voice])[: len(voice)]
+        real, S.sound = S.sound, {'voice': voice, 'film': voice + boom, 'late': late}.get
+        self.addCleanup(setattr, S, 'sound', real)
+        ms, alike = S.same_clock('film', 'voice')
+        self.assertAlmostEqual(ms, 0, delta=1)
+        self.assertGreater(alike, 0.9)
+        self.assertAlmostEqual(S.same_clock('late', 'voice')[0], 100, delta=1)
 
 
 class Closing(unittest.TestCase):

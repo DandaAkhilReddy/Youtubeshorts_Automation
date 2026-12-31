@@ -1,7 +1,7 @@
 """lipjudge.py: is the lip sync of a clip as good as in real videos of a real person?
 
   python3 lipjudge.py work <folder> [<folder> ...]       all clips of a work, as the film will show them ("late" in job.json)
-  python3 lipjudge.py film <film.mp4> <plan.json>        the presenter's moments of a finished film, with the film's sound
+  python3 lipjudge.py film <film.mp4> <plan.json>        the presenter's moments of a finished film, with its voice track
   python3 lipjudge.py clip <clip.mp4> <voice.wav> [--late 0]      one clip; 0 for a video that is right by itself
   python3 lipjudge.py look <clip.mp4> <voice.wav> <out.jpg>       every mouth in rows with the sounds that belong to it
   python3 lipjudge.py real <list.json>                   measures real videos of YOU and writes your own limits
@@ -112,21 +112,46 @@ def line(n, r, G):
 HEAD = {None: (520, 280, 960), 'split': (620, 230, 1000), 'alone': (860, 110, 800)}
 
 
+UPPER = (204, 1100, 672, 812)  # with "upper": 60 (left, top, width, height): from the edge of the story down, nobody else's face
+
+
 def moments(film, plan):
-    """-> name, start and length in seconds, the part of the picture; without the pictures in which they slide in or out"""
+    """-> name, start and length in seconds, the part of the picture, the pictures at both ends in which the presenter moves.
+    Without the pictures in which their mouth is not to be seen"""
     p = C.read_json(plan)
     W, H = S.probe(film)
     wide = p.get('format') == 'wide' or W > H
     q = W / (1920 if wide else 1080)
     for m in p['moments']:
         a, b, style = m['from'], m['to'], m.get('style')
+        if p.get('upper') and not wide:
+            # they come up in 12 pictures and go down in 8 (kit/video/Layouts.tsx: Person); in the first and the last three the
+            # mouth lies below the edge of the screen, everything else is measured
+            up, down = bool(m.get('rise')), bool(m.get('sink'))
+            a, b = a + 3 * up, b - 3 * down
+            moves = (10 * up, 6 * down) if up or down else None
+            yield m['id'], a / 30, (b - a) / 30, [int(v * q) // 2 * 2 for v in UPPER], moves
+            continue
         a += 0 if a == 0 or style else 8
         b -= 0 if style or b >= p['frames'] else 7
         s, x, y = (430, 62 if m.get('side') == 'left' else 1508, 345) if wide else HEAD.get(style, HEAD[None])
         g = 0.3 * s
         x0, y0 = max(0, (x - g) * q), max(0, (y - g) * q)
         x1, y1 = min(W, (x + s + g) * q), min(H, (y + s + g) * q)
-        yield m['id'], a / 30, (b - a) / 30, [int(v) // 2 * 2 for v in (x0, y0, x1 - x0, y1 - y0)]
+        yield m['id'], a / 30, (b - a) / 30, [int(v) // 2 * 2 for v in (x0, y0, x1 - x0, y1 - y0)], None
+
+
+def ear(film, plan):
+    """Which sound the lips of a finished film are compared with -> (file, words for the reader). The voice track beside the
+    plan, when it lies exactly under the sound of the film: a boom or a riser under a sentence is heard by the network as if
+    the mouth were wrong, and the limits come from real videos without effects. Its place is proven every time."""
+    v = os.path.join(os.path.dirname(os.path.abspath(plan)), 'voice.wav')
+    if not os.path.exists(v):
+        return film, 'the sound of the film'
+    ms, alike = S.same_clock(film, v)
+    if abs(ms) <= 12 and alike > 0.5:
+        return v, f'the voice track of the film ({ms:+.0f} ms beside its sound, alike {alike:.2f})'
+    return film, f'the sound of the film (voice.wav lies {ms:+.0f} ms beside it, alike {alike:.2f})'
 
 
 def group(title, L, G):
@@ -256,7 +281,9 @@ def main(a):
         R.append(group('clip-' + n, [(n, a[1], a[2], late, {})], limits()))
     elif a[:1] == ['film'] and len(a) == 3:
         n = os.path.basename(a[1])[:-4]
-        L = [(i, a[1], a[1], None, dict(at=t, seconds=d, crop=c)) for i, t, d, c in moments(a[1], a[2])]
+        voice, how = ear(a[1], a[2])
+        print('compared with ' + how, flush=True)
+        L = [(i, a[1], voice, None, dict(at=t, seconds=d, crop=c, moves=v)) for i, t, d, c, v in moments(a[1], a[2])]
         R.append(group('film-' + n, L, limits()))
     elif a[:1] == ['work'] and len(a) > 1:
         R += [judge_work(w, late) for w in a[1:]]
