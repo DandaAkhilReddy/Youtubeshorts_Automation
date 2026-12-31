@@ -9,8 +9,22 @@ import {Img, staticFile} from 'remotion';
 import {indicWidth, scriptOf} from '../../../src/video/kit/scripts';
 import {PAST} from '../core/acts';
 import type {Acts, ActSpec, Crop, PlannedAct, PlannedShot, PlateData, ShotProps} from '../core/types';
-import {fillsAbove, SPLIT} from '../core/split';
-import {ABOVE, ABOVE_SEAM, CAPTION, CAPTION_SEAM, FORM, H, HEAD, SUBJECT, W, WIDE, type Zone} from '../core/zones';
+import {EMPTY, fillsAbove, high, SPLIT} from '../core/split';
+import {
+  ABOVE,
+  ABOVE_SEAM,
+  CAPTION,
+  CAPTION_SEAM,
+  FORM,
+  H,
+  HEAD,
+  SEAM,
+  SUBJECT,
+  UPPER,
+  W,
+  WIDE,
+  type Zone,
+} from '../core/zones';
 import {BOTH} from '../ui/fonts';
 import {MarkerStroke, type Box} from '../ui/Marker';
 import {anekWidth, exactText} from '../ui/text';
@@ -43,12 +57,22 @@ export type Real = Labelled & {
   /** A video: the first picture of every other scene in it. */ cuts?: number[];
 };
 export type Item = {size: Pt; photo: string; real: Real};
+/** Is there a real piece of this name? */
+export const isReal = (name: string): boolean => {
+  try {
+    return Boolean((plateOf(name) as unknown as Item).real);
+  } catch {
+    return false;
+  }
+};
 /** The pieces of a shot: one, or all of its set. */
 export const itemsOf = (plate: string): Item[] => {
   const p = plateOf(plate) as unknown as Item;
   return p.real?.of ?? [p];
 };
 export type Extra = {
+  /** How strong the dark at the top of a picture that fills is, 0 to 1 (usual 1). */ fade?: number;
+  /** "reel": why this one piece may stand as a strip. */ strip?: string;
   /** Set by the plan in a film of "version": 2. */ rules?: number;
   note?: string;
   title?: string;
@@ -137,7 +161,7 @@ const placeFor = (zone: Zone): Place =>
   WIDE
     ? {area: [zone[0], 40, zone[2], 900], mid: 470, split: false}
     : same(zone, ABOVE_SEAM)
-      ? {area: [0, 104, W, 902], mid: 530, split: true}
+      ? {area: [0, 104, W, UPPER ? CAPTION_SEAM[1] : 902], mid: UPPER ? 624 : 530, split: true}
       : FORM && same(zone, SUBJECT)
         ? {area: [0, HEAD, W, CAPTION[1] - 14], mid: (zone[1] + zone[3]) / 2, split: false, whole: true}
         : same(zone, ABOVE)
@@ -198,7 +222,7 @@ export const fillsIt = ([w, h]: Pt, x: Extra): boolean =>
 export type Shape = {s: number; focus: Pt; at: Pt};
 /** The room of the picture when it fills: the whole stage, or down to the seam. */
 const roomOf = (place: Place, x: Extra, fills: boolean, label: string, look: Look): B4 => {
-  if (fills) return [0, 0, W, place.split ? 1062 : H];
+  if (fills) return [0, 0, W, place.split ? high() : H];
   const [x0, y0, x1, y1] = place.area;
   return [
     x0,
@@ -792,6 +816,7 @@ export const Round = ({
   const deep = place.split ? 420 : 520;
   const end = WIDE ? 850 : place.split ? 850 : same(zone, ABOVE) ? 930 : place.whole ? CAPTION[1] - 58 : 1262;
   const headline = place.whole || label ? LABEL : 0; // the source has that row also without a label
+  const fade = x.fade ?? 1;
   const at = frame.fills
     ? footing(
         item,
@@ -803,7 +828,8 @@ export const Round = ({
           [W - 60 - wide, end],
         ],
         (y) =>
-          y > deep ? 0 : y < 0.55 * deep ? 0.62 - (0.26 * y) / (0.55 * deep) : (0.36 * (deep - y)) / (0.45 * deep),
+          fade *
+          (y > deep ? 0 : y < 0.55 * deep ? 0.62 - (0.26 * y) / (0.55 * deep) : (0.36 * (deep - y)) / (0.45 * deep)),
       )
     : {x: left + row, y: usual, plate: false};
   return (
@@ -814,6 +840,7 @@ export const Round = ({
             ...FULL,
             height: place.split ? 420 : 520,
             background: 'linear-gradient(180deg, rgba(4,6,12,.62) 0%, rgba(4,6,12,.36) 55%, rgba(4,6,12,0) 100%)',
+            opacity: fade,
           }}
         />
       )}
@@ -1117,7 +1144,10 @@ export const FIELDS = {
     'the small label; usual: what the piece is by its "kind" in material.json ("Real video, still", "Company chart", "Our drawing"); "" for none',
   source: 'who made it, without the word Source; usual: the credit of the piece',
   when: 'its date behind the source: "April 2022"',
-  fill: 'true: from edge to edge, cut to the shape of the film (an upright picture does that by itself; false: never)',
+  fade: 'how strong the dark at the top of a picture that fills is, 0 to 1 (usual 1); 0 for a picture that has its title inside',
+  fill: 'true: from edge to edge, cut to the shape of the film (an upright picture does that by itself; false: never, refused in a "reel" film)',
+  strip:
+    'only in a "reel" film, for one single piece: why it may stand as a strip with a soft copy of itself above and below (the only proof, and no larger copy anywhere)',
   count:
     'a number under it that counts up: {to: 2400000, what: "views", when: "24 Dec 2026", from: 0, short: true ("2.4M"), lakh: true (24,00,000), before, after}',
 };
@@ -1173,7 +1203,7 @@ export const POINT_ACTS: Record<string, ActSpec> = {
   count: {does: 'the number of "count" comes and counts up, "until" a cue', sound: 'pop@-24', args: {}, frames: 33},
 };
 const NOT_HERE = ['lamp', 'glow', 'run', 'only', 'dark', 'piece', 'swap'];
-const TEXT = /^[\x20-\x7e·’‘“”…–—\u00a0-\u00ff\u0c00-\u0c7f\u200c]*$/;
+const TEXT = /^[\x20-\x7e·’‘“”…–—\u00a0-\u00ff\u0c00-\u0c7f\u200c\u2003]*$/;
 /** Enlarged more than this in 4K a picture looks bad; letters sooner. */
 export const MOST = {clip: 3.4, photo: 3.4, post: 2.6};
 /** In the daily forms a small video (television, 480 px) may be as wide as the screen: a small card on dark ground is worse than a soft video for two seconds. */
@@ -1206,7 +1236,11 @@ export const problemsOf = (
   };
   say('title', x.title, 46);
   say('note', x.note, 52);
-  say('label', x.label, 22, true);
+  say('label', x.label, 28, true); // "Company video, our effects"
+  if (x.fade !== undefined && !(typeof x.fade === 'number' && x.fade >= 0 && x.fade <= 1)) out.push('"fade" is 0 to 1');
+  if (x.strip !== undefined && FORM !== 'reel') out.push('"strip" belongs to a "reel" film');
+  else if (x.strip !== undefined && !whyStrip(x))
+    out.push('"strip" says in some words why this one piece may stand with empty space above and below');
   const pieces = (p.real.of ?? [p]).map((i) => i.real);
   if (label) {
     // the plan has written the label of its kind already: none here means a set of several kinds
@@ -1296,7 +1330,7 @@ export const enlargedIn = (
   return {
     times: 2 * shapeOf(item.size, x, shot.crop, zone, look, label, about).s,
     most: kind === 'clip' && FORM ? (placeFor(zone).whole ? CLIP_WHOLE : CLIP_ABOVE) : MOST[kind],
-    wider: `A wider "crop"${fillsIt(p.size, x) ? ', "fill": false' : ''} or a larger picture`,
+    wider: `A wider "crop"${fillsIt(p.size, x) && FORM !== 'reel' ? ', "fill": false' : ''} or a larger picture`,
   };
 };
 /** What the plan gives a shot by itself: the true label and source in its language, and the rules of its film. */
@@ -1324,25 +1358,53 @@ export const ownOf = (
 };
 /** Does this shot stand on the whole screen of a "reel" film? */
 export const onWhole = (zone: Zone): boolean => Boolean(placeFor(zone).whole);
+/** A "reel" film: this one piece may stand as a strip, and its author says why. */
+const whyStrip = (x: Extra): boolean => typeof x.strip === 'string' && x.strip.trim().length > 7;
 /** At least this share of a crop {"box"}, from its top, has to stand over the caption, or a wide piece is not cut to the shape of the screen (the rest goes on under the caption, as legs do). */
 const SEEN = 0.5;
 /**
- * What a shot of a "reel" film is when its layout is known. Below the presenter's seam: as in a "split" film. On the whole screen a
- * video or photograph fills it from edge to edge when it is upright, or large enough and not more than half of it is cut away,
- * or when what the author wants to see ("crop": {"box"}) fits; else it stands as wide as the screen on a soft copy of itself (`band`).
+ * What a shot of a "reel" film is when its layout is known: no empty space above or below a picture, because a strip in the middle of
+ * a dark screen looks small and is scrolled past. In both layouts a video, photograph or drawing fills its place from edge to edge. A
+ * wide one without a box is cut out of its middle (`middle`); of a box that is too large its middle is seen (`band`: how large it may be);
+ * a piece that is too small for it is refused. Only "strip": "<why>" lets one single piece of a film stand as wide as the screen on a
+ * soft copy of itself.
  */
 export const settleOf = (
   shot: PlannedShot,
   zone: Zone,
   look: Look,
   label: string,
-): {extra?: Record<string, unknown>; problems?: string[]; band?: string; low?: number} => {
+): {
+  extra?: Record<string, unknown>;
+  problems?: string[];
+  band?: string;
+  low?: number;
+  middle?: boolean;
+  strip?: boolean;
+} => {
   const plate = plateOf(shot.plate) as unknown as PlateData & Item;
   if (!plate?.real) return {}; // a photograph of the library: problemsOf says it
   const place = placeFor(zone);
   const x = extraOf(shot);
-  if (!place.whole)
-    return x.fill === undefined && !x.count && fillsAbove(plate, shot.crop) ? {extra: {fill: true}} : {};
+  const strip = whyStrip(x);
+  const kinds = ['clip', 'photo', 'still', 'illustration'];
+  const filling =
+    (plate.real.of ?? [plate]).every((i) => [...kinds, 'drawing'].includes(i.real.is ?? '')) && !look.page;
+  const small = (times: number, most: number) =>
+    `${EMPTY}: ${plate.size.join(' x ')} px would be ${times.toFixed(1)} times as large in 4K, ${most} at most. Another piece, a larger copy of this one, or (one in a film at most, when it is the only proof) "strip": "<why>"`;
+  const bare = `${EMPTY} ("fill": false): every picture fills its place. "crop": {"box"} says what has to be seen; "strip": "<why>" only for one single piece of a film`;
+  if (!place.whole) {
+    if (x.count || !filling) return {};
+    if (x.fill === false) return strip ? {strip} : {problems: [bare]};
+    if (x.fill !== undefined || fillsIt(plate.size, x)) return {};
+    if (fillsAbove(plate, shot.crop)) return {extra: {fill: true}};
+    if (strip) return {strip};
+    const times = 2 * Math.max(W / plate.size[0], high() / plate.size[1]);
+    const most = plate.real.kind === 'clip' ? CLIP_ABOVE : MOST.photo;
+    return times <= most
+      ? {extra: {fill: true}, middle: typeof shot.crop !== 'object'}
+      : {problems: [small(times, most)]};
+  }
   const problems: string[] = [];
   const {title} = headsOf(x, place, label, look);
   if (title && title.size < LEAST)
@@ -1367,7 +1429,7 @@ export const settleOf = (
     return fills ? clamp((c.box.y + c.y + (box[1] + box[3]) * c.s - CAPTION[1]) / (box[3] * c.s)) : 0;
   };
   const full = {...x, fill: true};
-  const real = pieces.every((i) => ['clip', 'photo', 'still', 'illustration'].includes(i.real.is ?? ''));
+  const real = pieces.every((i) => kinds.includes(i.real.is ?? ''));
   const fits = box
     ? box[2] * cover <= W + 10 && lowOf(full) <= 1 - SEEN
     : 1 - Math.min(W / (w * cover), H / (h * cover)) <= SPLIT.gone;
@@ -1384,12 +1446,30 @@ export const settleOf = (
           ? 0 /* an upright part as high as the screen: chosen as the whole screen, the caption lies on it */
           : lowOf(now),
     };
-  // what a box may be so that the piece would fill the screen
+  if (x.count || !filling) return {problems, band: ''};
+  if (strip) return {problems, strip};
+  if (x.fill === false) return {problems: [...problems, bare]};
+  if (can)
+    return {
+      extra: {fill: true},
+      problems,
+      middle: !box,
+      low: lowOf(full),
+      // what a box may be so that all of it is seen
+      ...(box
+        ? {
+            band: `up to ${Math.floor((W + 10) / cover)} px wide, its middle at y ${Math.floor(CAPTION[1] / cover)} or higher`,
+          }
+        : {}),
+    };
+  const most = plate.real.kind === 'clip' ? CLIP_WHOLE : MOST.photo;
   return {
-    problems,
-    band: can
-      ? `up to ${Math.floor((W + 10) / cover)} px wide, its middle at y ${Math.floor(CAPTION[1] / cover)} or higher`
-      : '',
+    problems: [
+      ...problems,
+      real
+        ? small(2 * cover, most)
+        : `${EMPTY}: a drawing of ours is made upright, 1080 x 1920 px, then it fills the screen`,
+    ],
   };
 };
 /** Names a crop, `keep` and `check` may use. */

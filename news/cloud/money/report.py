@@ -1,7 +1,8 @@
 """report.py [<day> ...]: what Azure really charges for the films, per UTC day, as a table (Markdown), from Azure's own records.
 
-Without a day: yesterday and today. Reads Azure once (fetch.py, read-only) and gives the numbers to guard.py, which counts
-with them from then on. A day is final about one day after it ended.
+Without a day: the whole month until today, the last four days as rows, the days before them as one (in the first days of a
+month also the last days of the old one). Reads Azure once (fetch.py, read-only) and gives the numbers to guard.py, which counts
+with them from then on: call it every morning. A day is final about one day after it ended.
 """
 
 import collections, importlib.util, json, os, subprocess, sys, time
@@ -13,7 +14,8 @@ import settings
 settings.need_azure()
 ONLY = {x['name']: x.get('only', '') for x in settings.BILL_GROUPS if not isinstance(x, str)}
 D = lambda n: time.strftime('%F', time.gmtime(time.time() - n * 86400))
-days = sorted(sys.argv[1:] or [D(1), D(0)])
+ALL = not sys.argv[1:]
+days = sorted(sys.argv[1:] or [d for d in map(D, range(34)) if d >= min(D(0)[:8] + '01', D(3))])
 r = subprocess.run([sys.executable, '-I', H + '/fetch.py', days[0], days[-1]], capture_output=True, text=True)
 o = json.load(open(settings.folder('bill') + '/raw.json'))
 if 'FAILED' in r.stdout or r.returncode or o['from'] != days[0] or o['to'] != days[-1]:
@@ -23,7 +25,7 @@ KIND = lambda x: (
     if x['Meter'].startswith('Image ')
     else (
         'Graphics cards'
-        if 'DBU' in x['Meter'] or ' NC' in x['Meter'] or 'A100' in x['Meter']
+        if 'DBU' in x['Meter'] or 'NC' in x['Meter'] or 'A100' in x['Meter']
         else (
             'Network'
             if x['ServiceName'] in ('NAT Gateway', 'Bandwidth', 'Virtual Network')
@@ -50,18 +52,30 @@ sp = importlib.util.spec_from_file_location('guard', H + '/guard.py')
 G = importlib.util.module_from_spec(sp)
 sp.loader.exec_module(G)
 print("| Azure, by day (UTC) | " + ' | '.join(C) + ' | Total |\n|' + '---|' * (len(C) + 2))
+
+
+def row(name, c, bold='**'):
+    print(f'| {name} | ' + ' | '.join(f'{c[k]:.2f}' for k in C) + f' | {bold}{sum(c.values()):.2f}{bold} |')
+
+
+total = lambda some: sum((t[d] for d in some), collections.Counter())
+old = days[:-4] if ALL else []
+if old:
+    row(f'{old[0]} to {old[-1]}', total(old))
 for d in days:
-    print(
-        f'| {d}'
-        + ('' if d < D(1) else ', so far')
-        + ' | '
-        + ' | '.join(f'{t[d][c]:.2f}' for c in C)
-        + f' | **{sum(t[d].values()):.2f}** |'
-    )
+    if d not in old:
+        row(d + ('' if d < D(1) else ', so far'), t[d])
     G.keep(d, o['at'], lines[d])
-print(
-    f"\nread {o['at']} UTC"
-    + ''.join(
-        f'\n!!! {d} is over your limit of {G.DAY:.0f} dollars for one day' for d in days if sum(t[d].values()) > G.DAY
+month = days[-1][:7]
+if ALL:
+    row(f'**{month} until now**', total(d for d in days if d[:7] == month))
+    top = G.limits(days[-1])[2]
+    print(
+        ''
+        if top == float('inf')
+        else f'\nyour limit for {month}: {top:.0f} dollars and a sixtieth that is never planned'
     )
+over = [d for d in days[-4:] if sum(t[d].values()) > max(G.DAY, G.yes('day', d))]
+print(
+    f"\nread {o['at']} UTC" + ''.join(f'\n!!! {d} is over your limit of {G.DAY:.0f} dollars for one day' for d in over)
 )

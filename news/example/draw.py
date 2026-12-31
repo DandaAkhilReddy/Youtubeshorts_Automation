@@ -1,7 +1,10 @@
 """The pictures of the example film, drawn by code: what would be real videos and photographs in a film of yours.
 
-    draw.py material <folder>                      orbit.mp4, ways.mp4, morning.png
+    draw.py material <folder>                      sun.mp4, orbit.mp4, ways.mp4, dark.mp4
     draw.py presenter <plan.json> <words.json> <folder of the moments> [<moments that stay as they are>]
+
+All of them are upright, 1080 x 1920, because every picture of a film fills the screen. What matters in them stands between y 480
+and 1200: over it stand label and title, under it the caption.
 
 "presenter" draws a friendly figure whose mouth follows the times of the words. It lies in the film exactly as a real cut-out does
 (news/presenter/ makes those from your own portrait): one folder for each moment with f-0000.webp, f-0001.webp ..., one picture for
@@ -229,10 +232,10 @@ def sky(w, h, seed, stars):
 
 def orbit(to):
     """The Earth, and a point of light that runs seven and a half times round it."""
-    size, frames, R, half = 1200, 150, 330, 340
+    size, middle, frames, R, half = (1080, 1920), (540, 800), 150, 330, 340
     map_ = land()
     # the ball is worked out only where it is: a square round the middle
-    box = (size // 2 - half, size // 2 - half, size // 2 + half, size // 2 + half)
+    box = (middle[0] - half, middle[1] - half, middle[0] + half, middle[1] + half)
     yy, xx = ((np.mgrid[0 : 2 * half, 0 : 2 * half] - half) / R).astype(np.float32)
     rr = xx**2 + yy**2
     inside = np.clip((1 - np.sqrt(rr)) * R + 0.5, 0, 1)
@@ -249,13 +252,13 @@ def orbit(to):
     air = blue * (1 - z[..., None]) ** 2.4 * 0.55
     mask = Image.fromarray(np.uint8(inside * 255))
     # the night behind it, with a halo of air
-    gy, gx = ((np.mgrid[0:size, 0:size] - size / 2) / R).astype(np.float32)
-    far = np.hypot(gx, gy)
+    gy, gx = np.mgrid[0 : size[1], 0 : size[0]].astype(np.float32)
+    far = np.hypot(gx - middle[0], gy - middle[1]) / R
     halo = (np.exp(-np.clip(far - 1, 0, None) / 0.075) * (far > 0.98))[..., None]
-    night = Image.fromarray(np.uint8(np.clip(sky(size, size, 3, 420) + blue * halo * 0.62, 0, 255)))
-    hidden = Image.new("L", (size, size))
+    night = Image.fromarray(np.uint8(np.clip(sky(*size, 3, 560) + blue * halo * 0.62, 0, 255)))
+    hidden = Image.new("L", size)
     hidden.paste(mask, box[:2])
-    black = Image.new("RGB", (size, size))
+    black = Image.new("RGB", size)
 
     def draw(k):
         col = ((lon + 258 + k * 0.5) / 360 * map_.shape[1]).astype(int) % map_.shape[1]
@@ -271,7 +274,7 @@ def orbit(to):
         for i in range(210, -1, -1):
             q = turn - i * 0.0113
             x, y = math.cos(q) * R * 1.32, math.sin(q) * R * 0.42
-            px, py = size / 2 + x * 0.94 - y * 0.34, size / 2 + y * 0.94 + x * 0.34
+            px, py = middle[0] + x * 0.94 - y * 0.34, middle[1] + y * 0.94 + x * 0.34
             v = (1 - i / 211) ** 1.6
             r = 4 + 10 * v
             on = df if math.sin(q) > 0 else db
@@ -279,11 +282,11 @@ def orbit(to):
             if i == 0:
                 on.ellipse([px - 13, py - 13, px + 13, py + 13], fill=(255, 250, 226))
         for layer in (Image.composite(black, behind, hidden), front):
-            glow = layer.resize((size // 4, size // 4)).filter(ImageFilter.GaussianBlur(5)).resize(im.size)
+            glow = layer.resize((size[0] // 4, size[1] // 4)).filter(ImageFilter.GaussianBlur(5)).resize(im.size)
             im = ImageChops.screen(ImageChops.screen(im, ImageChops.add(glow, glow, 1.4)), layer)
         return im
 
-    video(to, (size, size), frames, draw)
+    video(to, size, frames, draw)
 
 
 def soft(im, xy, r, colour, blur):
@@ -294,14 +297,14 @@ def soft(im, xy, r, colour, blur):
 
 
 def ways(to):
-    """Two ways at one scale: 1.3 seconds of light to the Moon are two px high, 499 seconds to the Sun are 770."""
-    w, h, frames, foot, high = 1080, 1920, 150, 1190, 770
+    """Two ways at one scale: 1.3 seconds of light to the Moon are two px high, 499 seconds to the Sun are 640."""
+    w, h, frames, foot, high = 1080, 1920, 150, 1190, 640
     moon, sun = 300, 740  # where the two bars stand
     base = Image.fromarray(sky(w, h, 5, 500).astype(np.uint8))
     for r, c, blur in ((190, (255, 176, 74), 60), (132, (255, 226, 150), 14), (112, (255, 247, 218), 4)):
         soft(base, (sun, foot - high - 60), r, c, blur)
     d = ImageDraw.Draw(base)
-    for y in range(foot - 77, foot - high, -77):  # a tenth of the way to the Sun each
+    for y in range(foot - 64, foot - high, -64):  # a tenth of the way to the Sun each
         d.line([(moon - 120, y), (sun + 150, y)], fill=(38, 50, 96), width=2)
     d.rounded_rectangle([110, foot, 970, foot + 8], 4, fill=(150, 170, 226))
     d.rectangle([moon - 34, foot - 2, moon + 34, foot], fill=(255, 206, 92))
@@ -323,42 +326,78 @@ def ways(to):
     video(to, (w, h), frames, draw)
 
 
-def morning(to):
-    w, h = 1900, 1700
-    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
-    at = (980, 630)
-    v = (y / h)[..., None]
-    a = np.float32([52, 92, 172]) * (1 - v) + np.float32([255, 178, 112]) * v
-    r = np.hypot(x - at[0], y - at[1])[..., None]
-    q = np.arctan2(y - at[1], x - at[0])
-    rays = (0.5 + 0.5 * np.cos(q * 18))[..., None] * np.exp(-r / 560) * 0.3
-    a = a + np.float32([255, 214, 140]) * (np.exp(-r / 170) * 0.85 + rays)
-    disc = np.clip((118 - r) / 3, 0, 1)
-    a = a * (1 - disc) + np.float32([255, 252, 236]) * disc
-    rng = np.random.default_rng(4)
-    for k, (top, c) in enumerate(
-        ((890, (196, 118, 124)), (1010, (132, 82, 118)), (1130, (74, 58, 104)), (1290, (34, 36, 72)))
-    ):
+def hills(w, h):
+    """Four rows of hills and the trees on the nearest one -> [(outline 0 to 1, colour)], the trees last. The same ones every time."""
+    rng, x, y = np.random.default_rng(4), np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32)[:, None]
+    rows = []
+    for top, c in ((1150, (196, 118, 124)), (1240, (132, 82, 118)), (1340, (74, 58, 104)), (1480, (34, 36, 72))):
         p = rng.uniform(0, 6, 4)
-        line = top + 70 * np.sin(x[0] / 210 + p[0]) + 36 * np.sin(x[0] / 93 + p[1]) + 12 * np.sin(x[0] / 37 + p[2])
-        m = np.clip(y - line[None], 0, 1)[..., None]
-        near = np.exp(-r / 420) * 0.55 * (1 - k * 0.2)
-        a = a * (1 - m) + (np.float32(c) + np.float32([255, 190, 120]) * near) * m
-    im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
-    d = ImageDraw.Draw(im)
-    for _ in range(46):  # trees on the nearest hill
-        tx, ty, s = rng.uniform(0, w), rng.uniform(1340, 1560), rng.uniform(26, 60)
-        c = tuple(round(v * rng.uniform(0.5, 0.8)) for v in (34, 40, 74))
+        line = top + 62 * np.sin(x / 190 + p[0]) + 32 * np.sin(x / 84 + p[1]) + 10 * np.sin(x / 34 + p[2])
+        rows.append((np.clip(y - line[None], 0, 1)[..., None], np.float32(c)))
+    trees = Image.new("L", (w, h))
+    d = ImageDraw.Draw(trees)
+    for _ in range(40):
+        tx, ty, s = rng.uniform(0, w), rng.uniform(1530, 1860), rng.uniform(26, 64)
         for k in range(3):
+            half = s * (0.5 - k * 0.1)
             d.polygon(
-                [
-                    (tx - s * (0.5 - k * 0.1), ty - s * 0.5 * k),
-                    (tx + s * (0.5 - k * 0.1), ty - s * 0.5 * k),
-                    (tx, ty - s * (0.9 + 0.5 * k)),
-                ],
-                fill=c,
+                [(tx - half, ty - s * k / 2), (tx + half, ty - s * k / 2), (tx, ty - s * (0.9 + 0.5 * k))], fill=255
             )
-    im.save(to)
+    rows.append((np.asarray(trees, np.float32)[..., None] / 255, np.float32([22, 24, 52])))
+    return rows
+
+
+def sun(to, goes_out=False):
+    """The Sun over the hills, its rays turn slowly. goes_out: the same place, but its light dies and the stars come."""
+    w, h, frames, at, R = 1080, 1920, 180, (540, 880), 190
+    # sky, glow and rays are soft: half the size is enough, and four times quicker
+    y, x = np.mgrid[0:h:2, 0:w:2].astype(np.float32)
+    v = (y / h)[..., None]
+    day = np.float32([44, 84, 170]) * (1 - v) + np.float32([255, 172, 104]) * v
+    night = np.asarray(Image.fromarray(np.uint8(sky(w, h, 9, 900))).resize((w // 2, h // 2), Image.LANCZOS), np.float32)
+    far = np.hypot(x - at[0], y - at[1])[..., None]
+    angle = np.arctan2(y - at[1], x - at[0])[..., None]
+    glow, reach = np.exp(-far / 260), np.exp(-far / 620) * 0.34
+    # the ball itself, in full size, only where it is; a few soft stains wander across it
+    half = R + 40
+    by, bx = np.mgrid[-half:half, -half:half].astype(np.float32)
+    near = np.hypot(bx, by)[..., None]
+    disc = Image.fromarray(np.uint8(np.clip((R - near[..., 0]) / 2 + 0.5, 0, 1) * 255))
+    rim = np.exp(-np.abs(near - R + 6) / 7)
+    rng = np.random.default_rng(2)
+    spots = [(rng.uniform(-0.8, 0.8), rng.uniform(-0.6, 0.6), rng.uniform(16, 34)) for _ in range(4)]
+    # the hills by day and by night, and where they are
+    fy, fx = np.mgrid[0:h, 0:w].astype(np.float32)
+    warm = np.exp(-np.hypot(fx - at[0], fy - at[1]) / 520)[..., None] * np.float32([255, 190, 120]) * 0.5
+    bright, dim, where_ = (
+        np.zeros((h, w, 3), np.float32),
+        np.zeros((h, w, 3), np.float32),
+        np.zeros((h, w, 1), np.float32),
+    )
+    for n, (m, c) in enumerate(hills(w, h)):
+        bright = bright * (1 - m) + (c + warm * (1 - n * 0.2)) * m
+        dim = dim * (1 - m) + c * 0.16 * m
+        where_ = np.maximum(where_, m)
+    bright, dim = (Image.fromarray(np.uint8(np.clip(a, 0, 255))) for a in (bright, dim))
+    ground = Image.fromarray(np.uint8(where_[..., 0] * 255))
+
+    def draw(k):
+        u = min(1, max(0, (k - 18) / 46)) if goes_out else 0
+        light = 1 - u * u * (3 - 2 * u)
+        rays = 0.5 + 0.5 * np.cos(angle * 16 + k * 0.02)
+        a = night * (1 - light) + day * light + np.float32([255, 214, 140]) * (glow * 0.95 + rays * reach) * light
+        im = Image.fromarray(np.uint8(np.clip(a, 0, 255))).resize((w, h), Image.BICUBIC)
+        ball = np.float32([255, 246, 208]) * light + np.float32([30, 14, 22]) * (1 - light)
+        ball = ball + np.float32([255, 96, 40]) * rim * 0.75 * (1 - light)  # what is left: a thin red edge
+        for sx, sy, s in spots:
+            px = (((sx + k / 420 + 1) % 2) - 1) * R
+            stain = np.exp(-((bx - px) ** 2 + (by - sy * R) ** 2) / s**2)[..., None]
+            ball = ball - np.float32([10, 36, 62]) * stain * light
+        im.paste(Image.fromarray(np.uint8(np.clip(ball, 0, 255))), (at[0] - half, at[1] - half), disc)
+        im.paste(Image.blend(dim, bright, light), (0, 0), ground)
+        return im
+
+    video(to, (w, h), frames, draw)
 
 
 # ---------------------------------------------------------------- the presenter
@@ -559,9 +598,10 @@ if __name__ == "__main__":
     what, *rest = sys.argv[1:] or [""]
     if what == "material":
         os.makedirs(rest[0], exist_ok=True)
+        sun(os.path.join(rest[0], "sun.mp4"))
         orbit(os.path.join(rest[0], "orbit.mp4"))
         ways(os.path.join(rest[0], "ways.mp4"))
-        morning(os.path.join(rest[0], "morning.png"))
+        sun(os.path.join(rest[0], "dark.mp4"), goes_out=True)
     elif what == "presenter":
         presenter(*rest)
     else:

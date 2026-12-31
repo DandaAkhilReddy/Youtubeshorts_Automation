@@ -117,6 +117,18 @@ async function doctor() {
     'npm install, once more: it brings the package playwright-core',
   );
   later(
+    existsSync(join(WORK, 'fonts/anton-latin-400-normal.woff2')),
+    'the giant letters of the effects',
+    'the fonts Anton and Archivo Black',
+    'npm run news -- vfx fetch fonts. Without them other letters are used',
+  );
+  later(
+    existsSync(join(WORK, 'sounds/samples.json')),
+    'the recorded sounds',
+    'news/work/sounds',
+    'npm run news -- sounds. Without them calculated ones stand in',
+  );
+  later(
     process.env.ELEVENLABS_API_KEY && voices,
     'the voice',
     'ELEVENLABS_API_KEY is set, "voices" is filled in',
@@ -184,6 +196,9 @@ async function setup([more]) {
     const {browserPath} = await import('./kit/render/browser.mjs');
     await browserPath().catch((e) => console.log(`The browser could not be fetched: ${e.message}`));
   }
+  // the letters of the effects; without them others are used, so this is no reason to stop
+  if (!bad && run(python(), ['-B', join(NEWS, 'vfx/fetch.py'), 'fonts']))
+    console.log('Without these two fonts the effects use Anek Latin. Later: npm run news -- vfx fetch fonts');
   if (more && !bad) {
     console.log('the small models for face and lips, from their own places (460 MB, once) ...');
     bad = run('bash', [join(NEWS, 'presenter/lips/setup.sh')]);
@@ -331,6 +346,14 @@ const CLOUD = {
 const cloud = ([what, ...rest]) =>
   tool(`cloud/${CLOUD[what] ?? 'cloud.py'}`)(CLOUD[what] ? works(rest) : [what, ...rest].filter(Boolean));
 
+/** "vfx" alone: its commands. A word behind it that is no command of its own ends here too. */
+const vfx = ([word]) => {
+  if (word) console.error(`There is no command "vfx ${word}".\n`);
+  for (const [k, found] of Object.entries(COMMANDS)) if (k.startsWith('vfx ')) row(k, found);
+  console.log('\nWhat an effect is, where it belongs and how it is made: news/vfx/README.md');
+  return word ? 1 : 0;
+};
+
 /**
  * Every test under news/ (not in news/work): *.test.mjs with Node, test_*.py and *_test.py with Python. Two files at a time at
  * most, so that a laptop stays usable. A name picks files: "test kit", "test tools", "test presenter". Those of news/cloud
@@ -390,6 +413,7 @@ const COMMANDS = {
   ),
   pauses: T("<slug> <lang> [--want '{...}']", 'other pauses in a recorded voice', 'tools/pauses.py'),
   'THE FILM (free)': null,
+  outfit: T('[<date> | --list]', 'what the presenter wears on a day', 'tools/outfit_of_day.py'),
   shop: T('<workshop> [--outfit blazer]', 'a workshop for the films of a day, such as w1', 'tools/new_workshop.py'),
   begin: T(
     '<workshop> <date>/<slug>',
@@ -406,14 +430,70 @@ const COMMANDS = {
   plan: ['<film> [en|te]', 'sets every picture, says in plain words what to change', film('plan')],
   stills: ['<film> [en|te] <all | scene | shot>', 'preview pictures on sheets', film('stills')],
   'check ': ['<film> <en|te>', 'measures the drawn pictures and names every fault', check],
+  sounds: T(
+    '[check | make]',
+    'once: 28 sounds made of real recordings (public domain), for all films',
+    'kit/audio/sounds/fetch.py',
+  ),
   render: ['<film> [en|te] [--half]', 'the film in 1080 (--half: a fast look)', film('render')],
   kit: ['<workshop> <command ...>', 'everything else of the film kit ("kit w1 help"; news/kit/KIT.md)', kit],
+  last: T(
+    '<film> [--dry]',
+    'the end: the finished last sentence, the cards, the loop into the first picture',
+    'tools/last_line.py',
+  ),
+  measure: T(
+    '<film> <lang>',
+    'counts what can be counted: opening, real seconds, effects, end',
+    'tools/finish_measure.py',
+  ),
+  'cut-words': T(
+    '<film> <scene>.<marker> [--check]',
+    'takes a spoken sentence out without a new recording',
+    'tools/cut_words.py',
+  ),
+  'other-look': T(
+    '<film> <new workshop>',
+    'a film of the older look, to be made again over the whole screen',
+    'tools/other_look.py',
+  ),
   figure: [
     '<film> <en|te>',
     'a drawn presenter whose mouth follows the voice: free, when you have no face yet',
     figure,
     'example/draw.py',
   ],
+  'EFFECTS OVER THE REAL PICTURES, when the ordinary cuts are good (free; news/vfx/README.md)': null,
+  'vfx example': T('[en|te]', 'a clip of 8 seconds made only of effects: free, no account', 'vfx/example.py'),
+  'vfx demo': T('[<move>] [--film]', 'the six finished moves, over pictures that a program draws', 'vfx/demo.py'),
+  'vfx cuts': T('<film>', 'freezes where every shot begins and ends', 'vfx/run.py', 'cuts'),
+  'vfx mattes': T('<film> <piece> [...]', 'cuts a person out: letters can stand behind them', 'vfx/mattes.py'),
+  'vfx times': T('<film> <shot> [en|te]', 'every word and marker with its picture in the shot', 'vfx/run.py', 'times'),
+  'vfx test': T(
+    '<film> <shot> <en|te> [0,12,40]',
+    'only these pictures, on sheets: the whole screen first',
+    'vfx/run.py',
+    'test',
+  ),
+  'vfx draw': T('<film> <shot> <en|te>', 'the whole shot, as a finished piece', 'vfx/run.py', 'draw'),
+  'vfx keep': T(
+    '<film> <shot> <en|te> 40-62',
+    'after a small change: draw paints only these pictures again',
+    'vfx/run.py',
+    'keep',
+  ),
+  'vfx calm': T('<film> [<shot>] [en|te]', 'does calm() make something solid half transparent?', 'vfx/run.py', 'calm'),
+  'vfx read': T('<film> [en|te]', 'does every small line stand long enough to be read?', 'vfx/run.py', 'read'),
+  'vfx turns': T('<film> [en|te]', 'does the label change where the picture changes?', 'vfx/run.py', 'turns'),
+  'vfx lay': T(
+    '<film> [en|te] [--without <shot>]',
+    'the finished pieces take the place of their shots',
+    'vfx/lay.py',
+    'lay',
+  ),
+  'vfx off': T('<film>', 'the ordinary cuts are back, to the last byte', 'vfx/lay.py', 'off'),
+  'vfx status': T('<film>', 'what is laid in, what is ready', 'vfx/lay.py', 'status'),
+  'vfx fetch': T('<fonts|modnet|rvm>', 'letters and nets of others, with their licences', 'vfx/fetch.py'),
   'YOUR OWN TALKING FACE (free here; the graphics card costs money)': null,
   face: T(
     'new <photo> ... | clothes <id> <photo> ...',
@@ -510,24 +590,33 @@ function describe(command) {
   }
   return 0;
 }
-function help([command] = []) {
-  if (command) return describe(command);
+/** One line of the list. */
+function row(k, found) {
+  const left = `${k.trim()} ${found[0]}`.trim();
+  console.log(left.length > 46 ? `  ${left}\n${' '.repeat(50)}${found[1]}` : `  ${left.padEnd(48)}${found[1]}`);
+}
+function help(words = []) {
+  if (words[0] === 'vfx' && !words[1]) return vfx([]);
+  if (words[0]) return describe(nameOf(words));
   console.log('npm run news -- <command>          the way of a film, from top to bottom');
   for (const [k, found] of Object.entries(COMMANDS))
     if (!found) console.log(`\n${k}`);
-    else {
-      const left = `${k.trim()} ${found[0]}`.trim();
-      console.log(left.length > 46 ? `  ${left}\n${' '.repeat(50)}${found[1]}` : `  ${left.padEnd(48)}${found[1]}`);
-    }
+    else row(k, found);
   console.log(`
 New here? setup, then example, then news/README.md. "help <command>" says everything about one of them.
 Everything that is made lies in ${short(WORK)}. What a tool needs and spends stands in its description.`);
   return 0;
 }
 
-const [command = 'help', ...rest] = process.argv.slice(2);
-const found = COMMANDS[command.replace(/^--/, '')];
-if (found) process.exitCode = (await found[2](rest)) ?? 0;
+/** The command that these words begin with: "vfx lay" is one of two words, "check" one of one. */
+const nameOf = (words) => {
+  const two = words.slice(0, 2).join(' ');
+  return COMMANDS[two]?.[2] && !two.endsWith(' ') ? two : (words[0] ?? 'help').replace(/^--/, '');
+};
+const words = process.argv.slice(2);
+const command = nameOf(words);
+const found = command === 'vfx' ? ['', '', vfx] : COMMANDS[command];
+if (found) process.exitCode = (await found[2](words.slice(command.split(' ').length))) ?? 0;
 else {
   console.error(`There is no command "${command}".\n`);
   help();

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""ending.py: sentences that are used in every video, above all the last one ("Please follow and subscribe ...").
+"""ending.py: sentences that are used in every video, above all the last one ("Thank you for subscribing to ...!").
 
-They are made once in every outfit, with more care than any other clip, and then cost nothing: a "finished line".
+They are made once in every outfit and language, with more care than any other clip, and then cost nothing: a "finished line".
   WORK/presenter/<you>/lines/<lang>/<name>/     voice.wav, line.json (text, words, frames): the voice for ALL clothes, and the
                                                 cut-out pictures in the clothes of the portrait (cut/)
   WORK/presenter/<you>/outfits/<id>/lines/...   the pictures in other clothes
@@ -26,13 +26,22 @@ STEP BY STEP (README.md, "The sentence at the end of every video", says why)
      ending.py mouths <out.jpg> <from> <to> <clip.mp4> ...        the mouths of several clips between two seconds
   7  ending.py finish <work> <moment> <lang>/<name>               the chosen take becomes the finished line. It refuses when a
                                                                   sound m, b, p is not closed; --anyway takes it all the same
-All of it is free but the card in step 3.
+  8  ending.py ready [<name>]                                     which outfit has its last sentence finished, and what is missing
+     ending.py no <outfit | -> <lang>/<name> "<why>"              somebody saw a fault: it is not used; "yes" takes that back
+ALSO
+     ending.py short <lang>/<long> <new name> <second> [--early 1]     a short sentence out of a longer finished line, for every
+                      outfit that has it: voice, words, clip and cut-out pictures from that second on, without a new recording and
+                      without a card. The second lies in the pause before the short sentence and is a multiple of 0.2 (a whole
+                      picture of the film, 30 a second, and of the clip, 25). --early 1: the pictures run one picture of the
+                      film earlier than in the long line, when lipjudge.py calls the short one too late
+All of it is free but the card in step 3. "-" is the clothes of the portrait.
 """
 
 import hashlib
 import os
 import random
 import re
+import shutil
 import subprocess
 import sys
 
@@ -258,13 +267,117 @@ def finish(work, moment, name, anyway=False):
             'not every m, b, p is closed: another take, another ear, or works.py lips --sure. --anyway takes it all the same'
         )
     make.line(work, moment, name)
+    f = C.line_folder(name, make.job(work).get('outfit')) + '/line.json'
+    C.write_json(f, dict(C.read_json(f), judged=' '.join(m[0].split())))
+
+
+# ---- 8
+
+
+def outfits():
+    d = C.where.PRESENTER + '/outfits'
+    return [None, *sorted(o for o in (os.listdir(d) if os.path.isdir(d) else []) if os.path.isdir(f'{d}/{o}'))]
+
+
+def fault(name, outfit):
+    """Why this line cannot be used in these clothes, or None"""
+    import story  # news/tools
+
+    lang, own = name.split('/')
+    if not os.path.exists(C.line_folder(name) + '/line.json'):
+        return 'not recorded yet'
+    why = story.line_fault(C.outfit_folder(outfit) + '/lines', lang, own)
+    if why == 'not recorded yet':
+        return 'no finished clip yet'
+    voices = [C.line_folder(name, o) + '/voice.wav' for o in (None, outfit)]
+    if not why and (not os.path.exists(voices[1]) or C.sha256(voices[0]) != C.sha256(voices[1])):
+        return 'another voice than the one of all outfits: at the seam it would be heard'
+    return why
+
+
+def ready(name='thanks'):
+    lost = 0
+    for o in outfits():
+        for lang in C.where.LANGUAGES:
+            why = fault(f'{lang}/{name}', o)
+            judged = '' if why else C.read_json(C.line_folder(f'{lang}/{name}', o) + '/line.json').get('judged', '')
+            print(f'{o or "the portrait":18} {lang}  {"READY  " + judged[:90] if not why else why}')
+            lost += bool(why)
+    return lost
+
+
+def verdict(outfit, name, why=None):
+    """why: this line is not used in these clothes; None: it is used (again)"""
+    folder(name)
+    f = C.line_folder(name, None if outfit == '-' else outfit) + '/line.json'
+    if not os.path.exists(f):
+        C.stop(f'there is no finished line {name} of {outfit}')
+    j = C.read_json(f)
+    j.pop('refused', None)
+    C.write_json(f, {**j, 'refused': why} if why else j)
+    print(f'{outfit} {name}: ' + (f'refused: {why}' if why else 'may be used'))
+
+
+def short(name, new_name, second, early=0):
+    """A short sentence out of a longer finished line, for every outfit. Everything stays together picture for picture."""
+    long, target = known(name)[1], f'{name.split("/")[0]}/{new_name}'
+    folder(target)
+    first, first25 = round(second * 30), round(second * 25)
+    if abs(second * 30 - first) > 1e-6 or abs(second * 25 - first25) > 1e-6:
+        C.stop(f'{second} is no multiple of 0.2 seconds: the film and the clip have no picture there together')
+    words = [w for w in long['words'] if w['start'] >= second]
+    if not words or any(w['start'] < second < w['end'] for w in long['words']):
+        C.stop(f'at {second} s a word is spoken: take a second in the pause before the short sentence')
+    frames = long['frames'] - first
+    said = [dict(w, start=round(w['start'] - second, 3), end=round(w['end'] - second, 3)) for w in words]
+    for o in outfits():
+        a, b = C.line_folder(name, o), C.line_folder(target, o)
+        finished = os.path.exists(a + '/clip.mp4') and os.path.isdir(a + '/cut')
+        if not finished and o:
+            continue
+        if os.path.exists(b + '/line.json'):
+            print(f'{o or "the portrait"}: {target} is there already')
+            continue
+        part = b + '.new'
+        shutil.rmtree(part, ignore_errors=True)
+        os.makedirs(part)
+        x = C.read_wav(C.line_folder(name) + '/voice.wav', RATE)[first * FILM :].copy()
+        x[:240] *= np.linspace(0, 1, 240)
+        C.write_wav(part + '/voice.wav', x, RATE)
+        if finished:
+            files = C.cut_pictures(a + '/cut')
+            os.makedirs(part + '/cut')
+            for i in range(frames):
+                n = min(first + early + i, len(files) - 1)
+                shutil.copyfile(f'{a}/cut/{files[n]}', f'{part}/cut/f-{i:04d}.webp')
+            cut = ['-an', '-vf', f'trim=start_frame={first25 + early},setpts=PTS-STARTPTS', '-r', '25']
+            code = ['-c:v', 'libx264', '-preset', 'medium', '-crf', '8', '-pix_fmt', 'yuv420p']
+            subprocess.run(
+                ['ffmpeg', '-v', 'error', '-y', '-i', a + '/clip.mp4', *cut, *code, part + '/clip.mp4'], check=True
+            )
+        j = {k: v for k, v in C.read_json(a + '/line.json').items() if k not in ('judged', 'refused', 'ear_of')}
+        made = f'{j.get("made", "")}; from {second} s of {name}'.strip('; ')
+        C.write_json(
+            part + '/line.json', dict(j, text=' '.join(w['text'] for w in said), frames=frames, words=said, made=made)
+        )
+        os.replace(part, b)
+        print(
+            f'{o or "the portrait"}: {target}, {frames} pictures, {frames / 30:.1f} s'
+            + ('' if finished else ', only the voice')
+        )
+    print(' '.join(f'{w["text"]}@{w["start"]:.2f}' for w in said))
 
 
 def main(a):
     anyway = '--anyway' in a
     a = [x for x in a if x != '--anyway']
+    early = 0
+    if '--early' in a[:-1]:
+        i = a.index('--early')
+        early = int(a[i + 1])
+        del a[i : i + 2]
     c, a = (a[0], a[1:]) if a else ('', [])
-    if c in ('new', 'leadoff', 'sheets', 'mouths'):
+    if c in ('new', 'leadoff', 'sheets', 'mouths', 'short'):
         C.need('ffmpeg', 'ffprobe')
     if c == 'new' and len(a) == 6:
         new(a[0], a[1], float(a[2]), float(a[3]), a[4], a[5])
@@ -286,6 +399,14 @@ def main(a):
         mouths(a[0], float(a[1]), float(a[2]), a[3:])
     elif c == 'finish' and len(a) == 3:
         finish(a[0].rstrip('/'), a[1], a[2], anyway)
+    elif c == 'ready' and len(a) < 2:
+        ready(*a)
+    elif c == 'no' and len(a) == 3:
+        verdict(*a)
+    elif c == 'yes' and len(a) == 2:
+        verdict(*a)
+    elif c == 'short' and len(a) == 3:
+        short(a[0], a[1], float(a[2]), early)
     else:
         sys.exit(__doc__)
 

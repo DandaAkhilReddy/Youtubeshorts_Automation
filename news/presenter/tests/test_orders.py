@@ -173,6 +173,29 @@ class Orders(unittest.TestCase):
         finally:
             make.cut_out = soft
         self.assertEqual(len(C.cut_pictures(C.line_folder('en/outro') + '/cut')), j['frames'])
+        self.assertIn('closed 2/2', C.read_json(C.line_folder('en/outro') + '/line.json')['judged'])
+        # somebody who looks at it may refuse it, and take that back
+        self.assertIsNone(ending.fault('en/outro', None))
+        ending.verdict('-', 'en/outro', 'a crooked mouth')
+        self.assertIn('crooked', ending.fault('en/outro', None))
+        ending.verdict('-', 'en/outro')
+        self.assertIsNone(ending.fault('en/outro', None))
+        self.assertEqual(ending.fault('te/outro', None), 'not recorded yet')
+        # a short sentence out of the long one: pictures, clip, voice and words stay together
+        with self.assertRaises(SystemExit):
+            ending.short('en/outro', 'thanks', 0.8)  # a word is spoken there
+        with self.assertRaises(SystemExit):
+            ending.short('en/outro', 'thanks', 0.55)  # no picture of film and clip together
+        ending.short('en/outro', 'thanks', 0.6)
+        y, k = ending.known('en/thanks')
+        self.assertEqual((k['text'], k['frames'], len(y)), ('follow', j['frames'] - 18, (j['frames'] - 18) * 1600))
+        self.assertAlmostEqual(k['words'][0]['start'], 0.01, places=2)
+        self.assertGreater(C.alike(y, x[18 * 1600 :]), 0.99)
+        folder = C.line_folder('en/thanks')
+        self.assertEqual(len(C.cut_pictures(folder + '/cut')), k['frames'])
+        pictures = ending.pictures(C.line_folder('en/outro') + '/clip.mp4')
+        self.assertEqual(ending.pictures(folder + '/clip.mp4'), pictures - 15)
+        self.assertNotIn('judged', k)
         # a film may use it now, but only with this voice
         n = j['frames']
         C.write_wav(W + '/film2.wav', np.concatenate([np.zeros(1600 * 10), x, np.zeros(1600)]), 48000)

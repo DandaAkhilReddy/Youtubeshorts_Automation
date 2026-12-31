@@ -4,6 +4,8 @@
  *   npx tsx news/tools/record_voice.mts <story folder> <lang>          free: says what it would cost
  *   npx tsx news/tools/record_voice.mts <story folder> <lang> --go     records. SPENDS ElevenLabs credits
  *   npx tsx news/tools/record_voice.mts <story folder> <lang> --pretend   free: a trial voice, a murmur (pretend_voice.mts)
+ *   ... --without-last   leaves the last scene "outro" out: its finished sentence is laid behind the voice (last_line.py). When
+ *                        the whole text was recorded or sent before, that take is used all the same: nothing is paid twice
  *
  * It uses the voice code of this repository (src/tts) with the voices of news/config.json:
  *   "voices": {"en": "<voice id>"}    or, when the voice should be played a little faster or slower than it was recorded
@@ -64,10 +66,11 @@ const refused = (error: unknown): boolean => {
 };
 
 type Story = Parameters<typeof narrate>[0]['storyboard'];
-function storyOf(folder: string): {slug: string; story: Story} {
+function storyOf(folder: string, withoutLast = false): {slug: string; story: Story} {
   const {persona: _persona, ...story} = JSON.parse(fs.readFileSync(path.join(folder, 'story.json'), 'utf8'));
   const slug = path.basename(path.resolve(folder));
-  return {slug, story: {...story, topicId: slug, schemaVersion: 2, format: 'short3'}};
+  const scenes = withoutLast ? story.scenes.filter((s: {id: string}) => s.id !== 'outro') : story.scenes;
+  return {slug, story: {...story, scenes, topicId: slug, schemaVersion: 2, format: 'short3'}};
 }
 
 export async function record(
@@ -75,14 +78,19 @@ export async function record(
   lang: string,
   go: boolean,
   service: Partial<VoiceService> = {},
+  withoutLast = false,
 ): Promise<void> {
   if (!isLanguage(lang))
     throw new Error(`"${lang}": the voice code of this repository knows en, hi and te (src/core/languages.ts)`);
-  const {slug, story} = storyOf(folder);
   const voice = voiceOf(lang);
   if (!voice && go)
     throw new Error(`voices.${lang} in news/config.json is not filled in: the id of your voice at ElevenLabs`);
   const config = configFor(lang, voice ?? {id: 'none'});
+  let {slug, story} = storyOf(folder);
+  // The whole text was sent and never arrived: that take is brought back, not left behind for a shorter one.
+  const sent = fs.existsSync(path.join(OPEN, `${narrationTakeKey(story, lang, config)}.json`));
+  if (withoutLast && !sent && !narrationCost(story, lang, config, TAKES).recorded)
+    ({story} = storyOf(folder, true));
   const key = narrationTakeKey(story, lang, config)!;
   const cost = narrationCost(story, lang, config, TAKES);
   const free = cost.recorded
@@ -116,9 +124,9 @@ export async function record(
 }
 
 /** The trial voice of one language: free, and never over a real recording. */
-export async function recordPretend(folder: string, lang: string): Promise<void> {
+export async function recordPretend(folder: string, lang: string, withoutLast = false): Promise<void> {
   if (!isLanguage(lang)) throw new Error(`"${lang}": the voice code of this repository knows en, hi and te`);
-  const {slug, story} = storyOf(folder);
+  const {slug, story} = storyOf(folder, withoutLast);
   const there = path.join(VOICES, slug, lang, 'timing.json');
   if (fs.existsSync(there) && !JSON.parse(fs.readFileSync(there, 'utf8')).pretend)
     throw new Error(`${path.dirname(there)} holds a real recording: the trial voice is not laid over it`);
@@ -171,13 +179,19 @@ async function lay(
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [folder, lang, go] = process.argv.slice(2);
+  const all = process.argv.slice(2);
+  const withoutLast = all.includes('--without-last');
+  const [folder, lang, go] = all.filter((x) => x !== '--without-last');
   if (!folder || !lang || (go !== undefined && go !== '--go' && go !== '--pretend')) {
-    console.error('npx tsx news/tools/record_voice.mts <story folder> <lang> [--go | --pretend]');
+    console.error('npx tsx news/tools/record_voice.mts <story folder> <lang> [--go | --pretend] [--without-last]');
     process.exit(2);
   }
   ensureProxyAwareNode();
-  (go === '--pretend' ? recordPretend(folder, lang) : record(folder, lang, go === '--go')).catch((error: Error) => {
+  const done =
+    go === '--pretend'
+      ? recordPretend(folder, lang, withoutLast)
+      : record(folder, lang, go === '--go', {}, withoutLast);
+  done.catch((error: Error) => {
     console.error(`NOT RECORDED: ${error.message}`);
     process.exit(1);
   });

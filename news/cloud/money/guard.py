@@ -1,13 +1,20 @@
 """guard.py: the money book of everything that is rented: graphics cards, computers, downloads, bought pictures.
 
 Every tool of news/cloud writes its order in here BEFORE it orders anything, with the most it can cost, and books the
-real cost when the machine is gone. So nothing is forgotten, and your limit for one day (news/config.json,
-cloud.limit_a_day; null: none) holds for all tools and all computers together.
+real cost when the machine is gone. So nothing is forgotten, and your limits (news/config.json, cloud.limit_a_day and
+cloud.limit_a_month; null: none) hold for all tools and all computers together. Three rules stand in front of every order:
+  the day     never more than limit_a_day on one UTC day;
+  the month   never more than limit_a_month, and a sixtieth of it (5 of 300) is never planned, because Azure's records come
+              one or two days late;
+  the pace    (only with a limit for the month; "pace": false switches it off) the sum since the 1st may not run ahead of the
+              same share for every day. So the money cannot be gone before the month is over, and what a cheap day leaves
+              over is there for a dearer one, up to the limit of the day (without one: up to one more share).
 
   guard.py today [YYYY-MM-DD]                what was spent or is reserved on a day, and what Azure may bill at most
   guard.py rest                              only the number of dollars that may still be reserved today
   guard.py bill [YYYY-MM-DD]                 Azure's own bill for that day next to this count (it runs some hours behind)
-  guard.py allow <dollars> --day YYYY-MM-DD --why "..."      this one day may cost more than your limit
+  guard.py allow <dollars> --day YYYY-MM-DD --why "..."      this one day may cost more than your limit; --month YYYY-MM:
+                                             this one month. A day never opens the month
   guard.py ask picture <n> --what "..."      notes n bought pictures; ends with 1 when your limit refuses them
   guard.py ask download <GB> --what "..."    the same for a big download by a rented graphics card
 
@@ -16,7 +23,9 @@ How it counts, always on the safe side, because Azure's own bill has to stay ins
     0.80 a day for storage, addresses, disks and data, and 0.50 that is never planned;
   - a run that crosses midnight (UTC) counts on both days, with the part that can lie there. A Databricks job may wait
     90 minutes for its machine; once it has ended, its real hours count;
-  - where Azure's bill knows more than this book, the difference is added and stays added.
+  - where Azure's bill knows more than this book, the difference is added and stays added;
+  - a day that has been over for more than 24 hours counts as Azure billed it. A bill far below this book is not
+    believed: its lines may still be missing (our finished days were 74 to 93 % of this count).
 Also without a limit nothing may be ordered while a machine is past its time and not booked (it may still cost money),
 while an entry makes no sense, or while a stored bill cannot be read.
 
@@ -35,7 +44,7 @@ import settings
 B = os.environ.get('VM_MONEY') or settings.MONEY
 M, L, Y = B + '/money.json', B + '/ledger.json', B + '/allow.json'
 DAY = 1e6 if settings.LIMIT is None else float(settings.LIMIT)
-AVERAGE = MONTH = math.inf  # numbers here would also hold an average (dollars a day) and a month
+MONTH, PACE = math.inf if settings.MONTH is None else float(settings.MONTH), settings.PACE
 BEGAN = None  # the first day that counts; None: the day of the first entry
 PICTURE, GB = 0.27, 0.045
 MORE, FIX, KEEP, LONG = 1.05, 0.80, 0.50, 4 * 3600  # LONG: no run is longer
@@ -184,7 +193,7 @@ def kind(meter):
                 ('picture', r'^Image '),
                 ('gpu', r'DBU'),
                 ('download', r'Data Processed|Gateway'),
-                ('computer', r' v\d+\b|Disk|IP Address|Public IP|Data Transfer'),
+                ('computer', r'[ _]v\d+\b|^NC\d|Disk|IP Address|Public IP|Data Transfer'),
             )
             if re.search(r, meter)
         ),
@@ -244,7 +253,7 @@ def until(d, a):
 
 def cost(d, now):
     """what a day cost: Azure's own bill once it was read a day after the end of the day, else this count on the safe
-    side"""
+    side. A bill far below the book is not believed"""
     try:
         b = real(d)
     except ValueError:
@@ -255,7 +264,9 @@ def cost(d, now):
     except ValueError:
         late_enough = False
     if late_enough:
-        return sum(x[0] for x in b['lines'])
+        since = calendar.timegm(time.strptime(b['at'], '%Y-%m-%d %H:%M')) - end
+        booked = sum(counted(d, now)[0].values()) - FIX
+        return max(sum(x[0] for x in b['lines']), booked * (0.7 if since < 3 * 86400 else 0.5))
     return most(d, now) if d >= min(began(), day(now)) or b or any(day(p[1]) == d for p in parts(now)) else 0.0
 
 
@@ -263,30 +274,40 @@ def began():
     return BEGAN or min([day(r[0]) for r in rows()] or ['9999-12-31'])
 
 
+def limits(d):
+    """what may be spent without asking: dollars for the day d, for a day on average (the pace), for its month"""
+    if MONTH == math.inf:
+        return DAY, math.inf, math.inf
+    top = max(MONTH, yes('month', d[:7]))
+    top -= top / 60
+    days_ = calendar.monthrange(int(d[:4]), int(d[5:7]))[1]
+    return DAY, top / days_ if PACE else math.inf, top
+
+
 def rooms(d, now=None):
-    """your limits for a day: (what, dollars so far, dollars allowed). Only the day itself, unless AVERAGE or MONTH
-    is a number"""
+    """your limits for a day: (what, dollars so far, dollars allowed): the day itself, its month, and the pace"""
     now = now or time.time()
+    one, average, top = limits(d)
     m = d[:7]
     first = max(min(began(), day(now)), m + '-01')
     y = yes('day', d)
-    have = {x: cost(x, now) for x in (until(d, m + '-01') if min(AVERAGE, MONTH) < math.inf else [d])}
-    since = [x for x in have if x >= first]
-    r = [(f'the day {d} (UTC)', have[d], max(DAY, y))] + (
-        [(f'the month {m}', sum(have.values()), max(MONTH, yes('month', m)))] if MONTH < math.inf else []
-    )
-    if AVERAGE < math.inf and since and not y:
+    have = {x: cost(x, now) for x in (until(d, m + '-01') if top < math.inf else [d])}
+    r = [(f'the day {d} (UTC)', have[d], max(one, y))]
+    if top < math.inf:
+        r.append((f'the month {m}', sum(have.values()), top))
+    if average < math.inf:
+        # what the days before have left over; a day that was allowed to cost more does not take it from the others
+        left = sum(max(average, min(yes('day', x), have[x])) - have[x] for x in have if first <= x != d)
         r.append(
             (
-                f'the {len(since)} days since {first} (on average)',
-                sum(have[x] for x in since),
-                sum(yes('day', x) or AVERAGE for x in since) + DAY - AVERAGE,
+                f'the day {d} by the pace ({average:.2f} a day on average since {first}, so that the money lasts)',
+                have[d],
+                max(left + (one if one < 1e6 else average), y),
             )
         )
     return r
 
 
-# only to know; it stops nothing
 def month(d, now=None):
     return sum(cost(x, now or time.time()) for x in until(d, d[:7] + '-01'))
 
@@ -372,8 +393,11 @@ def over(now=None, dollars=0.0):
         (h + dollars * MORE + KEEP - t, w, h, t, d) for d in days(now) for w, h, t in rooms(d, now)
     )
     if n > 1e-6:
+        need = have + dollars * MORE + KEEP
+        if name.startswith('the month'):
+            need *= 60 / 59  # what is never planned of a month comes on top
         return (
-            f'OVER YOUR LIMIT (nothing was ordered): {name} could already cost {have:.2f} dollars, this could cost {dollars * MORE:.2f} more, and {KEEP:.2f} is never planned; the limit is {top:.0f} ({rest(now):.2f} may still be reserved). To allow it for this once: guard.py allow {math.ceil(have + dollars * MORE + KEEP)} '
+            f'OVER YOUR LIMIT (nothing was ordered): {name} could already cost {have:.2f} dollars, this could cost {dollars * MORE:.2f} more, and {KEEP:.2f} is never planned; the limit is {top:.0f} ({rest(now):.2f} may still be reserved). To allow it for this once: guard.py allow {math.ceil(need)} '
             + (f'--month {d[:7]}' if name.startswith('the month') else f'--day {d}')
             + ' --why "..."'
         )
@@ -603,6 +627,9 @@ def bill(d):
 
 
 def main(a):
+    if a[:1] in (['help'], ['--help'], ['-h']):
+        print(__doc__)
+        return 0
     if a[:1] == ['allow'] and len(a) >= 2:
         o = lambda k: a[a.index(k) + 1] if k in a else None
         why = allow(float(a[1]), o('--why') or '', o('--day'), o('--month'))
@@ -640,10 +667,10 @@ def main(a):
     for r in sorted(r for r in rows() if day(r[0]) == d):
         print(time.strftime('%H:%M', time.gmtime(r[0])), f'{r[2]:7.2f}', r[1], r[3])
     print(
-        f'{d}: {spent(d):.2f} dollars spent or reserved; Azure may bill at most {most(d):.2f}; the month until then {month(d):.2f} (only to know); '
+        f'{d}: {spent(d):.2f} dollars spent or reserved; Azure may bill at most {most(d):.2f}; the month until then {month(d):.2f}; '
         + (
             'no limit'
-            if DAY >= 1e6
+            if DAY >= 1e6 and MONTH == math.inf
             else 'your limit: '
             + ', '.join(f'{w} {h:.2f} of {t:.0f}' for w, h, t in rooms(d))
             + (f'; {rest():.2f} may still be reserved today' if d == day(time.time()) else '')

@@ -46,6 +46,11 @@ if s.startswith('deployment group show'):
         out({'properties': {'provisioningState': w['deployments'][n]}})
     else:
         no('(DeploymentNotFound)')
+if s.startswith('deployment group validate'):
+    if w.get('factor'):
+        no('AADSTS50076: you must use a second factor')
+    json.dump(json.load(open(a[a.index('-p') + 1][1:]))['parameters'], open(F + '/asked.json', 'w'))
+    out({'properties': {'provisioningState': 'Succeeded'}})
 if s.startswith('deployment group create'):
     n = a[a.index('-n') + 1]
     if n.startswith('presenter-gpu-base'):

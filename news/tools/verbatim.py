@@ -12,10 +12,16 @@ ALLOWED: numbers, units and abbreviations written the way they are spoken. The V
 "eighty-three", never "thirty-eight". (These rules are for English. In another first language the words themselves are
 compared, and a number has to be written in script.txt as it is spoken.)
 
+LEFT OUT BY ITSELF: a sentence of the script that asks the viewer to comment, follow, share, save or name the next topic, or
+that thanks for subscribing (pattern.py knows them). The film ends with its what-if question and the finished last sentence.
+When the story says such a sentence all the same, it has to be the script's, word for word.
+
 A sentence that turned out to be FALSE is spoken with its smallest correction, and the correction is written down in
 corrections.json, so that it is never a secret:
   [{"original": "the words of the script", "spoken": "the words said instead", "why": "...", "source": "https://..."}]
 "original" has to stand exactly once in the script (name more words when it stands twice).
+The same file holds a new opening: "original" is the first sentence of the script, or its first two, "spoken" the hit and the
+famous name with the fact (RULES.md section 4).
 """
 
 import difflib
@@ -25,6 +31,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # also with "python3 -I"
+import pattern  # noqa: E402
 import story as st  # noqa: E402
 
 ONE = (
@@ -274,7 +281,13 @@ def same(a, b):
 def compare(script_text, scenes, corrections=()):
     """Prints every difference. -> how many there are"""
     said = words_of(" ".join(s["narration"][st.LEAD] for s in scenes if s["id"] != "outro"))
-    script = words_of(script_text)
+    # the calls of an older ending are left out, unless the story says them
+    row = lambda words: " " + " ".join(words) + " "
+    out = [x for x, _ in pattern.calls(script_text) if row(words_of(x)) not in row(said)]
+    kept = [x for x in pattern.sentences(script_text) if x not in out]
+    script = words_of(" ".join(kept) if out else script_text)
+    for x in out:
+        print(f'left out, as always: "{x}"')
     if not script:
         print("the script is empty: there is nothing to compare with")
         return 1

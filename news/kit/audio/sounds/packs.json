@@ -1,0 +1,687 @@
+{
+ "10-book-page-flips": {
+  "page": "https://opengameart.org/content/10-book-page-flips",
+  "author": "StarNinjas",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/book_flips_-_starninjas.zip",
+    "bytes": 136291,
+    "sha256": "0ff49c3677ea0e64544aeda3a0aa2ce71ee5d42b266da9e54421252a5ca5f20f",
+    "take": {
+     "book_flip_10": "book_flip.10.ogg",
+     "book_flip_7": "book_flip.7.ogg"
+    }
+   }
+  ]
+ },
+ "100-cc0-metal-and-wood-sfx": {
+  "page": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+  "author": "rubberduck",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/100-CC0-wood-metal-SFX.zip",
+    "bytes": 1990361,
+    "sha256": "be6eba63b03409ac0c77787a956b1503a7c186403d04aef9725c52644a4b7878",
+    "take": {
+     "metal_falling_02": "metal_falling_02.ogg",
+     "metal_sheet_03": "metal_sheet_03.ogg",
+     "metal_sheet_06": "metal_sheet_06.ogg",
+     "metal_slam_01": "metal_slam_01.ogg",
+     "wood_hammer_02": "wood_hammer_02.ogg",
+     "wood_hit_08": "wood_hit_08.ogg",
+     "wood_hit_09": "wood_hit_09.ogg",
+     "wood_slam_04": "wood_slam_04.ogg"
+    }
+   }
+  ]
+ },
+ "100-cc0-sfx": {
+  "page": "https://opengameart.org/content/100-cc0-sfx",
+  "author": "rubberduck",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/100-CC0-SFX_0.zip",
+    "bytes": 2921904,
+    "sha256": "a5c135878c132f1c59cca54e60061c296cd0ac27ad031ca2c41b8cd5cab3c706",
+    "take": {
+     "door_01": "door_01.ogg",
+     "gong_01": "gong_01.ogg",
+     "gong_02": "gong_02.ogg",
+     "metal_03": "metal_03.ogg",
+     "metal_08": "metal_08.ogg",
+     "metal_09": "metal_09.ogg",
+     "metal_12": "metal_12.ogg",
+     "shot_01": "shot_01.ogg",
+     "slam_03": "slam_03.ogg",
+     "slam_05": "slam_05.ogg",
+     "slam_07": "slam_07.ogg",
+     "spring_01": "spring_01.ogg",
+     "spring_05": "spring_05.ogg",
+     "switch_01": "switch_01.ogg"
+    }
+   }
+  ]
+ },
+ "100-cc0-sfx-2": {
+  "page": "https://opengameart.org/content/100-cc0-sfx-2",
+  "author": "rubberduck",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/sfx_100_v2.zip",
+    "bytes": 2367871,
+    "sha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b",
+    "take": {
+     "v2_air_01": "sfx100v2_air_01.ogg",
+     "v2_air_02": "sfx100v2_air_02.ogg",
+     "v2_air_03": "sfx100v2_air_03.ogg",
+     "v2_footstep_wood_03": "sfx100v2_footstep_wood_03.ogg",
+     "v2_footstep_wood_04": "sfx100v2_footstep_wood_04.ogg",
+     "v2_hit_01": "sfx100v2_hit_01.ogg",
+     "v2_hit_02": "sfx100v2_hit_02.ogg",
+     "v2_loop_highway": "sfx100v2_loop_highway.ogg",
+     "v2_loop_machine_04": "sfx100v2_loop_machine_04.ogg",
+     "v2_metal_05": "sfx100v2_metal_05.ogg",
+     "v2_metal_hit_01": "sfx100v2_metal_hit_01.ogg",
+     "v2_misc_37": "sfx100v2_misc_37.ogg",
+     "v2_stones_01": "sfx100v2_stones_01.ogg",
+     "v2_stones_02": "sfx100v2_stones_02.ogg",
+     "v2_stones_03": "sfx100v2_stones_03.ogg",
+     "v2_thunder_01": "sfx100v2_thunder_01.ogg",
+     "v2_wood_hit_01": "sfx100v2_wood_hit_01.ogg",
+     "v2_wood_hit_03": "sfx100v2_wood_hit_03.ogg"
+    }
+   }
+  ]
+ },
+ "33-metal-clang-sounds-cast-iron-pans": {
+  "page": "https://opengameart.org/content/33-metal-clang-sounds-cast-iron-pans",
+  "author": "bart",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/cast_iron_clangs.7z",
+    "bytes": 4949898,
+    "sha256": "dcbf7d0873b580ba6fda03e9ab96188f4ceb8d8f40ce7abe30ce150932b979aa",
+    "take": {
+     "pan_11": "cast iron clangs - Marker #11.wav",
+     "pan_18": "cast iron clangs - Marker #18.wav",
+     "pan_19": "cast iron clangs - Marker #19.wav",
+     "pan_22": "cast iron clangs - Marker #22.wav",
+     "pan_24": "cast iron clangs - Marker #24.wav",
+     "pan_30": "cast iron clangs - Marker #30.wav",
+     "pan_32": "cast iron clangs - Marker #32.wav",
+     "pan_33": "cast iron clangs - Marker #33.wav"
+    }
+   }
+  ]
+ },
+ "50-rpg-sound-effects": {
+  "page": "https://opengameart.org/content/50-rpg-sound-effects",
+  "author": "Kenney",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip",
+    "bytes": 690952,
+    "sha256": "3ae398ad63e293f9c450bda22d5d81c3af69c74df66fc1400f33c012c0bbc231",
+    "take": {
+     "bookclose": "OGG/bookClose.ogg",
+     "cloth4": "OGG/cloth4.ogg",
+     "knifeslice": "OGG/knifeSlice.ogg",
+     "knifeslice2": "OGG/knifeSlice2.ogg",
+     "metallatch": "OGG/metalLatch.ogg",
+     "metalpot3": "OGG/metalPot3.ogg"
+    }
+   }
+  ]
+ },
+ "75-cc0-breaking-falling-hit-sfx": {
+  "page": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx",
+  "author": "rubberduck",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/sfx_breaking_and_falling.zip",
+    "bytes": 1624406,
+    "sha256": "e6ee04d91c5f4d30cfda1260d2c9d1faf96fda36319287215fbd07bcb1a80451",
+    "take": {
+     "bfh1_breaking_01": "bfh1_breaking_01.ogg",
+     "bfh1_falling_04": "bfh1_falling_04.ogg",
+     "bfh1_falling_05": "bfh1_falling_05.ogg",
+     "bfh1_glass_breaking_01": "bfh1_glass_breaking_01.ogg",
+     "bfh1_glass_breaking_04": "bfh1_glass_breaking_04.ogg",
+     "bfh1_glass_breaking_06": "bfh1_glass_breaking_06.ogg",
+     "bfh1_glass_falling_02": "bfh1_glass_falling_02.ogg",
+     "bfh1_glass_falling_04": "bfh1_glass_falling_04.ogg",
+     "bfh1_hit_02": "bfh1_hit_02.ogg",
+     "bfh1_hit_07": "bfh1_hit_07.ogg",
+     "bfh1_hit_08": "bfh1_hit_08.ogg",
+     "bfh1_metal_falling_01": "bfh1_metal_falling_01.ogg",
+     "bfh1_metal_hit_04": "bfh1_metal_hit_04.ogg",
+     "bfh1_metal_hit_05": "bfh1_metal_hit_05.ogg",
+     "bfh1_rock_breaking_01": "bfh1_rock_breaking_01.ogg",
+     "bfh1_rock_breaking_02": "bfh1_rock_breaking_02.ogg",
+     "bfh1_rock_breaking_03": "bfh1_rock_breaking_03.ogg",
+     "bfh1_rock_falling_01": "bfh1_rock_falling_01.ogg",
+     "bfh1_rock_falling_02": "bfh1_rock_falling_02.ogg",
+     "bfh1_rock_falling_03": "bfh1_rock_falling_03.ogg",
+     "bfh1_rock_falling_04": "bfh1_rock_falling_04.ogg",
+     "bfh1_rock_falling_07": "bfh1_rock_falling_07.ogg",
+     "bfh1_rock_falling_08": "bfh1_rock_falling_08.ogg",
+     "bfh1_wood_breaking_03": "bfh1_wood_breaking_03.ogg",
+     "bfh1_wood_hit_02": "bfh1_wood_hit_02.ogg",
+     "bfh1_wood_hit_03": "bfh1_wood_hit_03.ogg"
+    }
+   }
+  ]
+ },
+ "book-flip-sounds": {
+  "page": "https://opengameart.org/content/book-flip-sounds",
+  "author": "Voltiment555",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/BookFlip_SFX.zip",
+    "bytes": 3677801,
+    "sha256": "aa59a4f7a1f0aa1d1cbcb9561cf1120f2cc66a07ff49b7cc7dc8810ccb9646fe",
+    "take": {
+     "bookflip13": "BookFlip13.wav",
+     "bookflip9": "BookFlip9.wav"
+    }
+   }
+  ]
+ },
+ "breathing-tired": {
+  "page": "https://opengameart.org/content/breathing-tired",
+  "author": "mikeask",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/breathing%20tired.wav",
+    "bytes": 559292,
+    "sha256": "08d9c9e15426f0cd889b63867a3bc68bafd985e8d39fd57f805d4372b23aeeca",
+    "take": "breathing_tired"
+   }
+  ]
+ },
+ "car-engine-start-01": {
+  "page": "https://opengameart.org/content/car-engine-start-01",
+  "author": "looneybits",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/generic_car_startengine.wav",
+    "bytes": 291074,
+    "sha256": "fa9c199daf6b06a53267f32d764fb19522fc364304ad009bf8b6e392adbe5654",
+    "take": "generic_car_startengine"
+   }
+  ]
+ },
+ "car-engine-start-up-02": {
+  "page": "https://opengameart.org/content/car-engine-start-up-02",
+  "author": "looneybits",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/engine_start_up_01.wav",
+    "bytes": 634438,
+    "sha256": "026311134479a4bb21f7f9a4a64c2b47791373c6e3613d36045387eee0fa0b23",
+    "take": "engine_start_up_01"
+   }
+  ]
+ },
+ "cave-in": {
+  "page": "https://opengameart.org/content/cave-in",
+  "author": "StarNinjas",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/cave_in_-_starninjas_0.ogg",
+    "bytes": 33161,
+    "sha256": "345472d1ebf1517018463b9e314b9d99290881d587e543e7bb08219eb3a007b8",
+    "take": "cave_in"
+   }
+  ]
+ },
+ "chunky-explosion": {
+  "page": "https://opengameart.org/content/chunky-explosion",
+  "author": "Joth",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/Chunky%20Explosion.mp3",
+    "bytes": 116422,
+    "sha256": "4de53bffac187e59d3f5b43096df2f8fcb4160076b65b71a67074947950e025f",
+    "take": "chunky_explosion"
+   }
+  ]
+ },
+ "dull-explosion": {
+  "page": "https://opengameart.org/content/dull-explosion",
+  "author": "qubodup",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/explosion_dull.flac",
+    "bytes": 59673,
+    "sha256": "a463ff6b4cc37321f646ddbe9ff326aef244dea33d3951bc2a833a27cc611bf9",
+    "take": "explosion_dull"
+   }
+  ]
+ },
+ "earthquake-and-open-sesame": {
+  "page": "https://opengameart.org/content/earthquake-and-open-sesame",
+  "author": "mieki256",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/shake.flac",
+    "bytes": 485127,
+    "sha256": "344a5703ac9ee0b7cf28e007f522d6ec24426447c4ff3cae8e57dec48eda1ba9",
+    "take": "shake"
+   }
+  ]
+ },
+ "electricity-game-sound-pack": {
+  "page": "https://opengameart.org/content/electricity-game-sound-pack",
+  "author": "faxcorp",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/crackleelectricityloop.wav",
+    "bytes": 88300,
+    "sha256": "c872ff9719f9bdf503e5d87fe9b1b128255fe2f9506e3a380ff022b83e0b7be8",
+    "take": "crackleelectricityloop"
+   },
+   {
+    "address": "https://opengameart.org/sites/default/files/killconfirmed.wav",
+    "bytes": 364960,
+    "sha256": "d445a13e03d500b52c49be508955be2c0c97633d7b3ce8cdad53dff24513164f",
+    "take": "killconfirmed"
+   },
+   {
+    "address": "https://opengameart.org/sites/default/files/recharge.wav",
+    "bytes": 1167048,
+    "sha256": "d79959002eae63aa86b506b3e1a3ef87f802d88a34227ae3ed19cf1211556f73",
+    "take": "recharge"
+   }
+  ]
+ },
+ "electricity-sound-effects-0": {
+  "page": "https://opengameart.org/content/electricity-sound-effects-0",
+  "author": "BMacZero",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/continuousspark.wav",
+    "bytes": 19244,
+    "sha256": "4ec24045b4fb6a88b958d00f16cc39b8aa992cd6e6a5edb4ecb0f34b36ddb18b",
+    "take": "continuousspark"
+   },
+   {
+    "address": "https://opengameart.org/sites/default/files/spark.wav",
+    "bytes": 29740,
+    "sha256": "9a3d987bdf7f405570aa015f6da42596ce84c5073c18c0561be7cd3ae401bc97",
+    "take": "spark"
+   }
+  ]
+ },
+ "generator-loop": {
+  "page": "https://opengameart.org/content/generator-loop",
+  "author": "YCbCr",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/loop_generator_1.mp3",
+    "bytes": 60664,
+    "sha256": "c5989e33550cefb84e7e224c531662d02530e0484caa814a7fa7e7bed39f2062",
+    "take": "loop_generator_1"
+   }
+  ]
+ },
+ "ghost-breath": {
+  "page": "https://opengameart.org/content/ghost-breath",
+  "author": "qubodup",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/ghostbreath.flac",
+    "bytes": 749279,
+    "sha256": "f371839853a5dff7dbd5a8c81368f5cfab587f567df5ba962e981d4392c530bc",
+    "take": "ghostbreath"
+   }
+  ]
+ },
+ "glass-break": {
+  "page": "https://opengameart.org/content/glass-break",
+  "author": "Till Behrend (submitted by TinyWorlds)",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/glass_breaking.wav",
+    "bytes": 230924,
+    "sha256": "37d29069c885afe3f7ca639293fa679fb6511a6a1e54316f0e403e4493f502b3",
+    "take": "glass_breaking"
+   }
+  ]
+ },
+ "heartbeat-single-sound": {
+  "page": "https://opengameart.org/content/heartbeat-single-sound",
+  "author": "Independent.nu (submitted by qubodup)",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/heartbeat.mp3_.flac",
+    "bytes": 68646,
+    "sha256": "7fe0850daa5c92c6a204fbb0a719ee8f8d2979e3416033d796abd6e30f3c118a",
+    "take": "heartbeat"
+   }
+  ]
+ },
+ "impact": {
+  "page": "https://opengameart.org/content/impact",
+  "author": "qubodup",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/qubodupImpact.7z",
+    "bytes": 130980,
+    "sha256": "98d72b55d6f78a32072439ed4d052fc43fdd80b8b409d18a9bb3150fc2ccd97b",
+    "take": {
+     "qubodupimpactmeat02": "qubodupImpact/qubodupImpactMeat02.flac",
+     "qubodupimpactstone": "qubodupImpact/qubodupImpactStone.flac"
+    }
+   }
+  ]
+ },
+ "light-switch-turn-on-and-off-sfx-0": {
+  "page": "https://opengameart.org/content/light-switch-turn-on-and-off-sfx-0",
+  "author": "FunnyDude",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/lightswitch_1.zip",
+    "bytes": 19830,
+    "sha256": "2fccfdf18abab82af7ac2cd0e8bf3406f39eab290a442882d42232543ebbee2e",
+    "take": {
+     "light_switch_turn_off": "light_switch_turn_off.mp3",
+     "light_switch_turn_on": "light_switch_turn_on.mp3"
+    }
+   }
+  ]
+ },
+ "mechanical-sounds": {
+  "page": "https://opengameart.org/content/mechanical-sounds",
+  "author": "BMacZero",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/lightclunk2.wav",
+    "bytes": 26668,
+    "sha256": "987be837a5941ded9a81572c319b9bf8f57d9f89741a5781fc7104adc87d60f5",
+    "take": "lightclunk2"
+   },
+   {
+    "address": "https://opengameart.org/sites/default/files/rattle1.wav",
+    "bytes": 68652,
+    "sha256": "65ae71cd800986e4e4c0c1a180221c0f240f6ffd9e306f8634c0335a5e3f039a",
+    "take": "rattle1"
+   },
+   {
+    "address": "https://opengameart.org/sites/default/files/squeakyclick1.wav",
+    "bytes": 35884,
+    "sha256": "27b9430c35123a6b2e662b4268adb2238c59fa02522b060756d47666c6b0ffe0",
+    "take": "squeakyclick1"
+   },
+   {
+    "address": "https://opengameart.org/sites/default/files/squeakyclick2.wav",
+    "bytes": 48172,
+    "sha256": "33adab3bd231593b4d1a7d3735b869275550e469fa6656ff7f836d8c391e5f0e",
+    "take": "squeakyclick2"
+   }
+  ]
+ },
+ "metal-interactions": {
+  "page": "https://opengameart.org/content/metal-interactions",
+  "author": "qubodup",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/metal_interactions.7z",
+    "bytes": 166271,
+    "sha256": "f9443ead6d1346d89c899e7916494ebc88f050073e1604f1e2f27851dba35a34",
+    "take": {
+     "metal_button_press1": "metal_interactions/metal_button_press1.wav",
+     "metal_button_press2": "metal_interactions/metal_button_press2.wav",
+     "metal_interaction1": "metal_interactions/metal_interaction1.wav",
+     "metal_interaction2": "metal_interactions/metal_interaction2.wav"
+    }
+   }
+  ]
+ },
+ "muffled-distant-explosion": {
+  "page": "https://opengameart.org/content/muffled-distant-explosion",
+  "author": "NenadSimic",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/NenadSimic%20-%20Muffled%20Distant%20Explosion.wav",
+    "bytes": 907518,
+    "sha256": "13a0bf75af94ec6d332bc71cba489b573466e05c4b17288158b3d683b41de39f",
+    "take": "muffled_distant_explosion"
+   }
+  ]
+ },
+ "opening-and-closing-a-map-sounds": {
+  "page": "https://opengameart.org/content/opening-and-closing-a-map-sounds",
+  "author": "Spring Spring",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/snd_use_map.wav",
+    "bytes": 584198,
+    "sha256": "7813465b02f279cb268c80b64ad15ec3749edf7e080c2c219e6fcd971580af10",
+    "take": "snd_use_map"
+   }
+  ]
+ },
+ "rain-long-thunder": {
+  "page": "https://opengameart.org/content/rain-long-thunder",
+  "author": "WuxiaScrub",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/rain-thunder.ogg",
+    "bytes": 875624,
+    "sha256": "9499fd1aefa3b5d8ba3764ea46d15c00ab449be7e19c029290a1f52228f1434c",
+    "take": "rain_thunder"
+   }
+  ]
+ },
+ "sfx-circuit-breaker": {
+  "page": "https://opengameart.org/content/sfx-circuit-breaker",
+  "author": "CleytonKauffman",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/Circuit%20Breaker.zip",
+    "bytes": 189401,
+    "sha256": "d8b0b2b008ce4d1b5286d76ce15974fed69c41fa4746bdeadcfcb8f7a2053bd6",
+    "take": {
+     "switch_off": "switch off.wav",
+     "switch_on": "switch on.wav"
+    }
+   }
+  ]
+ },
+ "short-wind-sound": {
+  "page": "https://opengameart.org/content/short-wind-sound",
+  "author": "remaxim",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/short%20wind%20sound.wav",
+    "bytes": 747196,
+    "sha256": "4435f5ad1baf171f21f876f778d0a8a7447becea0c4955bb2566e0c63ab20f41",
+    "take": "short_wind_sound"
+   }
+  ]
+ },
+ "sirens-and-alarm-noise": {
+  "page": "https://opengameart.org/content/sirens-and-alarm-noise",
+  "author": "aquinn",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/siren_0.mp3",
+    "bytes": 661211,
+    "sha256": "fabe96ad2116d310b38acc143780e1c47c3cb27227deda13f84ce8e3cfb2248b",
+    "take": "siren_0"
+   }
+  ]
+ },
+ "spring-sounds": {
+  "page": "https://opengameart.org/content/spring-sounds",
+  "author": "bart",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/door_springs.7z",
+    "bytes": 3321744,
+    "sha256": "4606976829e679f85790303650fa70da522ed20c5058a0346531c72a7f24ffd3",
+    "take": {
+     "door_spring_4": "door springs/door spring - Region #4.wav"
+    }
+   }
+  ]
+ },
+ "steamboat-engine-sound": {
+  "page": "https://opengameart.org/content/steamboat-engine-sound",
+  "author": "Spring Spring",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/steamboat_engine.wav",
+    "bytes": 2742502,
+    "sha256": "6f96a92170ec7bccffde3236b7ce020b9e692bd607c398441dcbdbaf2db90677",
+    "take": "steamboat_engine"
+   }
+  ]
+ },
+ "stone-door": {
+  "page": "https://opengameart.org/content/stone-door",
+  "author": "bonebrah",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/stone_door.ogg",
+    "bytes": 25433,
+    "sha256": "97e05a01ba45c324094f0f51a5094dc23fbb6f915db6c39154d9cac34939149c",
+    "take": "stone_door"
+   }
+  ]
+ },
+ "storm-arwen-2022": {
+  "page": "https://opengameart.org/content/storm-arwen-2022",
+  "author": "Tsorthan Grove",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/storm_arwen_2022.flac",
+    "bytes": 22791504,
+    "sha256": "ca24175b6ee7e180d64f393988d07c7d48e89714072cd1ffde6af768bbbab1df",
+    "take": "storm_arwen_22"
+   }
+  ]
+ },
+ "swish-bamboo-stick-weapon-swhoshes": {
+  "page": "https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes",
+  "author": "qubodup",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/swoshes.7z",
+    "bytes": 4858146,
+    "sha256": "2d55b26f918a4d8042e2c97a4db81392757195f5aaac9039f5ec2c557b6f11f2",
+    "take": {
+     "swosh_20": "swosh-20.flac",
+     "swosh_26": "swosh-26.flac"
+    }
+   }
+  ]
+ },
+ "swishes-sound-pack": {
+  "page": "https://opengameart.org/content/swishes-sound-pack",
+  "author": "artisticdude",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/swishes.zip",
+    "bytes": 385150,
+    "sha256": "7980215241b739a787dcf26f660ce510bb237900968789395a86911619795693",
+    "take": {
+     "swish_10": "swishes/swish-10.wav",
+     "swish_11": "swishes/swish-11.wav"
+    }
+   }
+  ]
+ },
+ "various-paper-sound-effects": {
+  "page": "https://opengameart.org/content/various-paper-sound-effects",
+  "author": "Luckius",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/paper_sound_-_3.mp3",
+    "bytes": 15212,
+    "sha256": "20dae9f0684f732015e74a01bda408fe516a9b7a1214d187ef8c956eb5c64a3d",
+    "take": "paper_sound_3"
+   }
+  ]
+ },
+ "various-sound-effects": {
+  "page": "https://opengameart.org/content/various-sound-effects",
+  "author": "laleksic",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/sounds_8.zip",
+    "bytes": 2537204,
+    "sha256": "82c945e5f3c97e4d38dbf18fa27bcea78dbed73b4078c5bbafc04ad89b4096db",
+    "take": {
+     "clang_metal": "clang_metal.wav",
+     "lock": "lock.wav"
+    }
+   }
+  ]
+ },
+ "various-sound-effects-0": {
+  "page": "https://opengameart.org/content/various-sound-effects-0",
+  "author": "Spring Spring",
+  "licence": "CC0",
+  "files": [
+   {
+    "address": "https://opengameart.org/sites/default/files/break_stone.wav",
+    "bytes": 931398,
+    "sha256": "8e3ed312e12791be6d6bbcf02a1889fb3913e420b85c796e4236319e23414df2",
+    "take": "break_stone"
+   },
+   {
+    "address": "https://opengameart.org/sites/default/files/dull_explosion.wav",
+    "bytes": 1351866,
+    "sha256": "f79f07a733eb27822fb4567318e38b150a482d340bdabad7a30c099815109588",
+    "take": "dull_explosion"
+   },
+   {
+    "address": "https://opengameart.org/sites/default/files/cannonball_tap.wav",
+    "bytes": 188210,
+    "sha256": "59d86a9936cf36b3f9b7924afe52ee34b86673987fe2e238ea63d4366a199cfc",
+    "take": "cannonball_tap"
+   }
+  ]
+ }
+}

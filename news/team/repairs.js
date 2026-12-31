@@ -4,7 +4,7 @@ export const meta = {
     'Small, exact repairs in the data of finished films, each looked at on stills. Nothing is drawn in 4K here.',
   phases: [{title: 'Repair', detail: 'one repairer a film, all languages'}],
 };
-// args: {home, workshop: 'w1', languages?: ['en', 'te'], watch?: 'the same folder as for viewers.js', look?: 'B', work?, films: [{slug, date, todo: ['exact repair', ...]}]}
+// args: {home, workshop: 'w1', languages?: ['en', 'te'], watch?: 'the same folder as for viewers.js', look?: 'A', work?, films: [{slug, date, todo: ['exact repair', ...]}]}
 const NEEDED = ['home', 'workshop', 'films'];
 // ---- the same lines in every team script: a workflow script cannot import or read a file, so the orders are files that each agent reads itself
 const A = typeof args === 'string' ? JSON.parse(args) : (args ?? {});
@@ -14,8 +14,8 @@ const need = (o, what, names) =>
   });
 need(A, 'args', NEEDED);
 if (!/^(\/|[A-Za-z]:)/.test(A.home)) throw new Error('args: "home" has to be the absolute path of the repository');
-const LOOK = A.look ?? 'A';
-if (!['A', 'B'].includes(LOOK)) throw new Error("args: look is 'A' (usual) or 'B'");
+const LOOK = A.look ?? 'B';
+if (!['A', 'B'].includes(LOOK)) throw new Error("args: look is 'B' (usual: the whole screen) or 'A'");
 const WORK = A.work ?? `${A.home}/news/work`;
 const show = (v) => (typeof v === 'string' ? v : JSON.stringify(v, null, 1));
 /** the message for one agent: which order it reads, its values, the reports of those before it */
@@ -60,7 +60,7 @@ return await parallel(
       SLUG: f.slug,
       DATE: f.date,
       LANGUAGES: languages,
-      LOOK: LOOK === 'B' ? 'B: read look-b.md beside your order, it goes before film.md' : undefined,
+      LOOK: LOOK === 'A' ? 'A: read look-a.md beside your order, it goes before film.md' : undefined,
       SHOP,
       FILM: `${SHOP}/data/${f.slug}`,
       STORY: `${WORK}/days/${f.date}/${f.slug}`,

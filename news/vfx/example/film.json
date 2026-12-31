@@ -1,0 +1,18 @@
+{
+ "film": "plates", "version": 2, "format": "news", "form": "reel", "upper": 60,
+ "title": "The example of the effects: made-up words over drawn pictures",
+ "scenes": [
+  {"id": "hook",
+   "narration": {
+    "en": "Four hundred {plates}plates! One {robot}robot.",
+    "te": "నాలుగు వందల {plates}plates! ఒకే {robot}robot."},
+   "shots": [{"at": "@start", "use": "clip", "plate": "plates.robot", "about": "the robot in its kitchen"}]},
+  {"id": "day",
+   "narration": {
+    "en": "In a {day}single day!",
+    "te": "ఒక్క {day}రోజులో!"},
+   "shots": [
+    {"at": "@start", "use": "clip", "plate": "plates.shelf", "about": "the shelf with all the plates"},
+    {"at": "@start", "use": "clip", "plate": "plates.robot", "about": "back to the robot: the loop"}]}
+ ]
+}

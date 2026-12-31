@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import unittest
+import unittest.mock
 import wave
 
 import made_up
@@ -166,7 +167,7 @@ class Recorder(unittest.TestCase):
         cut = os.path.join(where.VOICES, "recorder", "cut-en")
         timing = st.read(os.path.join(cut, "timing.json"))
         words = [w["text"] for s in timing["timing"]["scenes"] for w in s["words"]]
-        self.assertEqual(words[:3], ["Imagine", "a", "lighthouse"])
+        self.assertEqual(words[:3], ["Your", "lighthouse", "knows"])
         with wave.open(os.path.join(cut, "voice.wav")) as f:
             self.assertEqual(f.getnframes(), timing["frames"] * 1600)
 
@@ -193,10 +194,19 @@ class TrialVoice(unittest.TestCase):
     def test_a_film_begins_with_it_and_goes_on_with_the_real_one(self):
         import new_workshop
 
-        folder, _ = quiet(made_up.make, "trial")
+        # two paragraphs shorter: a film of 92 seconds has no room for longer pauses
+        short = [x for x in made_up.SCRIPT.split("\n\n") if not x.startswith(("The first captain", "Now 83"))]
+        with unittest.mock.patch.object(made_up, "SCRIPT", "\n\n".join(short)):
+            folder, _ = quiet(made_up.make, "trial")
         quiet(new_workshop.make, "w1")
         self.assertIn("record 2026-01-31/trial --pretend", self.tool("begin_film", "w1", "trial", code=1))
-        self.tool("record", folder, "--pretend")
+        # English has its finished last sentence already: it is not recorded with the story, but laid behind the voice
+        mine = os.path.join(where.PRESENTER, "lines", "en", "thanks")
+        made_up.line(mine, "Thank you for subscribing to Test Channel!")
+        self.addCleanup(shutil.rmtree, mine)
+        self.assertIn("lies behind the voice", self.tool("record", folder, "--pretend"))
+        last = lambda x: st.read(os.path.join(where.VOICES, "trial", x, "script.json"))["scenes"][-1]["id"]
+        self.assertEqual([last(x) for x in ("en", "cut-en", "te", "cut-te")], ["whatif", "outro", "outro", "outro"])
         raw = os.path.join(where.VOICES, "trial", "en", "timing.json")
         self.assertTrue(st.read(raw)["pretend"])
         self.assertTrue(os.listdir(os.path.join(where.WORK, "takes-pretend")))
@@ -207,6 +217,16 @@ class TrialVoice(unittest.TestCase):
         self.assertEqual(st.read(note), ["en", "te"])
         data = st.read(film)
         self.assertEqual(data["music"]["parts"][-1]["mood"], "soft")
+        outro = data["scenes"][-1]
+        self.assertEqual(outro["moments"][0]["line"], {"en": "thanks"})
+        self.assertEqual([x["use"] for x in outro["shots"]], ["follow"])
+        words = st.read(os.path.join(os.path.dirname(film), "en", "words.json"))
+        self.assertEqual(words["frames"], words["lines"][0]["at"] + 100)
+        # longer pauses, before the blocks were chosen; the voice is as long as its words say
+        self.assertTrue(words["breath"])
+        size = os.path.getsize(os.path.join(os.path.dirname(film), "en", "voice.wav"))
+        self.assertAlmostEqual(size / 3200, words["frames"], delta=1)
+        self.assertEqual((data["form"], data["upper"]), ("reel", 60))
         # directed, with a block that got a style of its own
         data["scenes"][0]["shots"] = [{"at": "@start", "use": "picture", "plate": "desk", "about": "mine"}]
         first = data["scenes"][0]["moments"][0]

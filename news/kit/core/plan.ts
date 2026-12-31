@@ -137,7 +137,7 @@ export function inLang(film: FilmData, lang: Lang): FilmData {
 
 export function planFilm(given: FilmData, lang: Lang, file: WordsFile, reg: Registry, photos: Photos): Plan {
   const film = inLang(given, lang);
-  setStage(film.format, film.form); // captions and places are measured on its own stage
+  setStage(film.format, film.form, film.upper); // captions and places are measured on its own stage
   setLook({gold: film.gold ?? '', ...(film.clock ? {clock: film.clock} : {})});
   const problems = checkFilm(film, [lang], reg, photos);
   const notes: string[] = [];
@@ -146,6 +146,7 @@ export function planFilm(given: FilmData, lang: Lang, file: WordsFile, reg: Regi
     film: film.film,
     lang,
     ...(film.form ? {form: film.form} : {}),
+    ...(film.upper ? {upper: film.upper} : {}),
     ...(film.share ? {share: film.share} : {}),
     estimated: !!file.estimated,
     fps: FPS,
@@ -589,8 +590,20 @@ export function planFilm(given: FilmData, lang: Lang, file: WordsFile, reg: Regi
   const turns = film.form === 'reel' ? reelMoments(plan, file.words) : [];
   if (film.form === 'split') splitMoments(plan);
   if (film.form === 'reel')
-    reelPictures(plan, photos.plates, turns, (x) => (reg.shots[x.use] as ShotExtras).settle?.(x, placeOf(x)));
+    reelPictures(
+      plan,
+      photos.plates,
+      turns,
+      (x) => (reg.shots[x.use] as ShotExtras).settle?.(x, placeOf(x)),
+      film.strips,
+    );
   if (film.form) splitPictures(plan, photos.plates);
+  // they come up from below where the picture had the whole screen, and go down again where it gets it back
+  if (film.upper)
+    for (const m of plan.moments) {
+      if (m.from > 0 && !plan.moments.some((o) => o.to === m.from)) m.rise = true;
+      if (m.to < plan.frames && !plan.moments.some((o) => o.from === m.to)) m.sink = true;
+    }
   // where a picture stands is known only now: above the seam or over the presenter's head it is smaller than alone
   for (const x of plan.shots) {
     const big = refusedAlready.has(x.id) ? undefined : (reg.shots[x.use] as ShotExtras).enlarged?.(x, placeOf(x));

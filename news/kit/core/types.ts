@@ -76,14 +76,17 @@ export type CaptionRules = {
   /** Spoken words -> what is written. */ write?: Record<string, string>;
   /** Written word -> colour of its pill. */ tone?: Record<string, 'danger' | 'success'>;
   /** Written words that start a new line, always. */ breakBefore?: string[];
+  /** Written words that stand on one card, "Your Name": looks "reel" and "split". The line shrinks for them if it has to. */ keep?: string[];
 };
 export type FilmData = {
   film: string;
   /** "news": 40 to 180 seconds, faster cuts. */ format?: 'news';
-  /** Without it: look A, the usual one. "reel": look B, the presenter below and the picture on the whole screen in turns. "split" (not used): the presenter below from the first frame to the last. split.ts. */ form?:
+  /** "reel": look B, the usual one: the presenter below and the picture on the whole screen in turns. Without it: look A. "split" (not used): the presenter below from the first frame to the last. split.ts. */ form?:
     | 'split'
     | 'reel';
+  /** "reel", 60: while the presenter is there the story has the upper 60 percent of the screen, they the lower 40 (zones.ts), and the pace is slow. Without it about half and half. */ upper?: 60;
   /** The daily films: the presenter on the screen for about this many percent of the time, most pictures real: share.ts. It changes no picture. */ share?: number;
+  /** "reel", true: an older film, begun when wide and small pieces stood as strips over a soft copy of themselves, keeps every picture as it was. Never in a new film. */ strips?: boolean;
   /** true: no whole film but one piece that is joined to films later (the last seconds with another sentence): the rules about a film's length do not count. */ part?: boolean;
   title?: string;
   gold?: string;
@@ -192,6 +195,8 @@ export type PlannedMoment = {
   /** Wide film: where the presenter stands. */ side?: 'left' | 'right';
   /** Wide film: the last picture, with room for YouTube's end screen. */ end?: boolean;
   stay?: boolean;
+  /** "upper": they come up from below, because the picture had the whole screen before. */ rise?: boolean;
+  /** "upper": they go down again, because it has it afterwards. */ sink?: boolean;
   id: string;
   from: number;
   to: number;
@@ -235,6 +240,7 @@ export type Sound = {
 export type Plan = {
   /** "wide": 1920 x 1080. */ format?: string;
   /** "reel": look B; "split": not used; without it look A. */ form?: 'split' | 'reel';
+  /** 60: the story has the upper 60 percent of the screen. */ upper?: 60;
   /** Only in a film with "share". */ share?: number;
   film: string;
   lang: Lang;

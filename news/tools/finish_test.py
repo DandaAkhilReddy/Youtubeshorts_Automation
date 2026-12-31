@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 TMP = tempfile.mkdtemp(prefix="finish-test-")
 os.environ["NEWS_WORK"] = os.path.join(TMP, "work")
@@ -21,13 +22,16 @@ sys.dont_write_bytecode = True
 import finish_check  # noqa: E402
 import finish_deliver  # noqa: E402
 import finish_ending  # noqa: E402
+import finish_film  # noqa: E402
 import finish_lib as lib  # noqa: E402
+import finish_measure  # noqa: E402
 import finish_read_words  # noqa: E402
 import finish_repair  # noqa: E402
 import finish_sheets  # noqa: E402
 import finish_small  # noqa: E402
 import finish_subtitles  # noqa: E402
 import finish_watch  # noqa: E402
+import where  # noqa: E402
 from finish_lib import Fault  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -362,6 +366,15 @@ class Delivering(unittest.TestCase):
         with open(os.path.join(story, "posting", "en.jpg"), "wb") as t:
             t.write(b"\xff\xd8" + bytes(100))
         self.assertFalse(finish_deliver.deliver("test", "en", None))
+        # a program writes over the finished copy: it is not delivered
+        lib.seal(place)
+        self.assertFalse(finish_deliver.deliver("test", "en", None))
+        with open(place["small"], "ab") as t:
+            t.write(b"x")
+        with self.assertRaisesRegex(Fault, "not the film that was checked"):
+            finish_deliver.deliver("test", "en", None)
+        with open(place["small"], "r+b") as t:
+            t.truncate(os.path.getsize(place["small"]) - 1)
         out = os.path.join(os.environ["NEWS_WORK"], "finished", "2026-01-31", "en")
         self.assertEqual(len(os.listdir(out)), 6)
         with open(os.path.join(out, "1 Robots Wash Dishes - text for posting.md")) as t:
@@ -371,6 +384,151 @@ class Delivering(unittest.TestCase):
             t.write("x")
         os.remove(os.path.join(out, "1 Robots Wash Dishes.mp4"))
         self.assertTrue(finish_deliver.check(["2026-01-31"]))
+
+
+class Joined(unittest.TestCase):
+    def test_a_new_piece_makes_the_joined_film_old(self):
+        files = {x: at(f"joined-{x}") for x in ("film", "plan", "a", "b")}
+        for n, x in enumerate(("plan", "a", "b", "film")):
+            with open(files[x], "w"):
+                os.utime(files[x], (1000 + n, 1000 + n))
+        listed = [{"there": True, "file": files["a"]}, {"there": True, "file": files["b"]}]
+        right = lambda row: finish_film.up_to_date(files["film"], files["plan"], row)
+        self.assertTrue(right(listed))
+        self.assertFalse(right([listed[0], {"there": False, "file": None}]), "one piece has to be drawn anew")
+        self.assertTrue(right([{"there": False, "file": None}] * 2), "the pieces were cleared, the film stays")
+        os.utime(files["b"], (2000, 2000))
+        self.assertFalse(right(listed), "drawn after the film was joined")
+        os.utime(files["film"], (3000, 3000))
+        self.assertTrue(right(listed))
+
+
+class Measuring(unittest.TestCase):
+    """The ten checks: a made-up film in its plan, first as it should be, then with faults."""
+
+    def film(self, change=lambda shots, plan: None):
+        S = lambda i, a, b, use, plate, **extra: {
+            **{
+                "id": i,
+                "scene": i.split(".")[0],
+                "from": a,
+                "to": b,
+                "use": use,
+                "plate": plate,
+                "words": "",
+                "acts": [],
+            },
+            "extra": {"label": "Real video", **extra},
+        }
+        cards = [{"on": "YouTube", "name": "yourchannel"}, {"on": "Instagram", "name": "yourname"}]
+        cards.append({"on": "LinkedIn", "name": "yourname"})
+        shots = [S("wow.1", 0, 70, "clip", "toy.a", title="KITCHEN DAYS ARE OVER!", **{"from": 2})]
+        shots += [S("wow.2", 70, 150, "clip", "toy.b", title="JANUARY 31", note="Ada Example shows it")]
+        shots += [S("post.1", 150, 230, "post", "toy.p", label="Real post")]
+        shots += [S(f"story.{n}", 150 + 80 * n, 230 + 80 * n, "clip", f"toy.{n}") for n in range(1, 20)]
+        shots += [S("whatif.1", 1750, 1830, "clip", "toy.new", title="WOULD YOU LET IT?")]
+        shots += [S("outro.1", 1830, 1930, "follow", "desk", accounts=cards, title="FOLLOW + SUBSCRIBE")]
+        shots[-1]["acts"] = [{"act": x} for x in ("tap", "tap", "tap", "mark")]
+        shots += [S("outro.2", 1930, 1966, "clip", "toy.a", **{"from": 0.8})]
+        block = {"id": "S1", "from": 0, "to": 1966, "line": "en/thanks", "says": "Thank you."}
+        plan = {"frames": 1966, "shots": shots, "moments": [block], "cards": []}
+        change(shots, plan)
+        folder = os.path.join(os.environ["NEWS_WORK"], "w1", "data", "toy")
+        story = os.path.join(os.environ["NEWS_WORK"], "days", "2026-01-31", "toy")
+        books = os.path.join(os.environ["NEWS_WORK"], "films.json")
+        lib.write_json(books, {"toy": {"name": "toy", "date": "2026-01-31", "home": "w1"}})
+        real = {"real": {"is": "clip", "frames": 300, "fps": 30}}
+        names = {s["plate"] for s in shots}
+        lib.write_json(folder + "/../photos.json", {"plates": {x: real for x in names}})
+        lib.write_json(folder + "/en/plan.json", plan)
+        said = "Your kitchen days are over! Ada Example's robot has already washed four hundred plates! Would you let it near yours?"
+        words = [{"text": w, "start": 0.2 + 0.32 * n, "end": 0.5 + 0.32 * n} for n, w in enumerate(said.split())]
+        lib.write_json(
+            folder + "/en/words.json", {"words": words, "scenes": [{"id": "wow", "cues": {"a": 6, "b": 60}}]}
+        )
+        lib.write_json(story + "/story.json", {"scenes": []})
+        faces = [{"from": "wow.a", "to": "wow.b", "limit": True}, {"nocondition": "it is true as it stands"}]
+        lib.write_json(story + "/faces.json", faces)
+        piece = lambda x: {"id": x.split(".")[1], "kind": "clip", "file": f"material/{x}/clip.mp4", "from": 0}
+        lib.write_json(story + "/material.json", [piece(x) for x in names if "." in x])
+        with unittest.mock.patch.dict(where.CONFIG, {"accounts": cards}):
+            lines, rows = finish_measure.measure(lib.the_film("toy", "en"))
+        self.assertEqual(len(rows), len(shots) + 2)
+        return [x for x in lines if x.startswith("LOOK")]
+
+    def test_a_good_film_has_only_its_effects_missing(self):
+        self.assertEqual(self.film(), ["LOOK: no effects are laid in yet"])
+
+    def slow(self, more=lambda shots, plan: None, mix=(18.1, 10.2, [0, 60]), old=False):
+        """The same film in the way of today: calm pictures, the presenter on 40 percent of the screen, its mix measured.
+        old: begun before that, with the older mix."""
+
+        def change(shots, plan):
+            plan.update(form="reel", upper=60)
+            for s in [s for s in shots if s["scene"] == "story"][1::2]:
+                shots[shots.index(s) - 1]["to"] = s["to"]
+                shots.remove(s)
+            more(shots, plan)
+
+        folder = os.path.join(os.environ["NEWS_WORK"], "w1", "data", "toy", "en")
+        lead = {"median": mix[0], "lowest5percent": mix[1]}
+        lib.write_json(
+            folder + "/mix.json", {"report": {"voiceLeadDb": lead}, "sounds": [{"frame": x} for x in mix[2]]}
+        )
+        try:
+            return self.film(more if old else change)
+        finally:
+            os.remove(folder + "/mix.json")
+
+    def test_a_calm_film(self):
+        long = lambda s, n: s.update(to=s["from"] + n)
+        # story.1 has 160 pictures: over 5 seconds for a video, fine for an effect
+        said = self.slow()
+        self.assertEqual(len([x for x in said if x.startswith("LOOK: over 5 s (an effect 7): story.1 5.3 s")]), 1, said)
+        self.assertFalse([x for x in said if "places in" in x or "too loud" in x or "two sounds" in x])
+
+        def faults(shots, plan):
+            by = {s["id"]: s for s in shots}
+            by["story.1"].update(plate="toy.vfx-one-en", extra={"label": "Real photo, our effects"})
+            by["story.3"].update(use="post", plate="toy.q")
+            by["story.5"].update(use="post", plate="toy.r")
+            long(by["wow.2"], 50)
+
+        said = "\n".join(self.slow(faults, (12.0, 4.5, [0, 20])))
+        self.assertNotIn("story.1 5.3 s", said)
+        for part in (
+            "under 2 s: wow.2 1.7 s",
+            "story.3 and story.5 are two pages in a row",
+            "45 to 60 seconds of effects",
+            "too loud: the voice stands 12 dB over",
+            "two sounds within 0.95 s, at 0.7 s",
+        ):
+            self.assertIn(part, said)
+
+    def test_an_older_film_is_not_held_to_the_new_mix(self):
+        self.assertEqual(self.slow(mix=(10.4, 5.1, [0, 20]), old=True), ["LOOK: no effects are laid in yet"])
+
+    def test_faults(self):
+        def change(shots, plan):
+            shots[0]["extra"]["title"] = "WILL YOUR KITCHEN DAYS END SOON?"
+            shots[2]["use"] = "clip"
+            shots[5]["extra"]["from"] = 9
+            shots[6]["extra"]["label"] = "Our drawing"
+            shots[-3]["plate"] = "toy.b"
+            shots[-3]["extra"]["title"] = "Which topic next?"
+            shots.pop()
+
+        said = "\n".join(self.film(change))
+        for part in (
+            "more than 5 words",
+            "has to tell",
+            "no real post",
+            "runs out and stands still",
+            "whatif.1, after the question, was seen before: wow.2",
+            "older ending (the next topic)",
+            "the loop is missing",
+        ):
+            self.assertIn(part, said)
 
 
 class Calling(unittest.TestCase):

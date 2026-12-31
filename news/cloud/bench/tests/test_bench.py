@@ -1,7 +1,8 @@
 """python3 tests/test_bench.py [Test.<name>]: bench.py and kitr without any account, 1 minute.
 
 A toy workshop, a pretended storage and hub in a folder of /dev/shm. Nothing real is reached, started or paid. The drawing
-itself is not tested here: that needs a computer of the bench.
+of the kit is not tested here: that needs a computer of the bench. The painting of effects is (class Effects, only for root):
+this computer stands in for the rented one, with a root folder of its own for every painter.
 """
 
 import hashlib, importlib.util, io, json, os, shutil, socket, stat, subprocess, sys, tarfile, tempfile, threading, time, types, unittest, collections, concurrent.futures as cf
@@ -287,6 +288,19 @@ class Test(unittest.TestCase):
         self.assertFalse(os.path.exists(self.D + '/one/en/plan.json'))
         self.assertTrue(os.path.exists(self.D + '/two/film.json') and os.path.exists('/etc/hostname'))
 
+    def test_a_piece_drawn_again_keeps_no_old_layer(self):
+        d = self.T + '/vfx/pieces/hook-en'
+        info = {'info': {'anew': {'with': d + '.mp4', 'folders': [d + '-front', d + '-behind']}}}
+        old = [d + x for x in ('-front/0003.png', '-front/0004.png', '-behind/0003.png')]
+        old.append(self.T + '/vfx/pieces/hook-te-front/0003.png')
+        for x in old:
+            self.write(x, 'old')
+        self.back({self.T + '/vfx/room/log.txt': 'it failed'}, **info)
+        self.assertTrue(all(os.path.exists(x) for x in old))
+        self.back({d + '.mp4': 'new', d + '-front/0004.png': 'new'}, **info)
+        self.assertEqual([os.path.exists(x) for x in old], [False, True, False, True])
+        self.assertEqual(open(old[1]).read(), 'new')
+
     def test_the_photo_list_belongs_to_all(self):
         p = self.D + '/photos.json'
         was = json.load(open(p))
@@ -514,6 +528,161 @@ class Test(unittest.TestCase):
         self.assertEqual(c, 5, x)
         self.assertLess(time.time() - t, 40)
         self.assertFalse(os.path.exists(self.T + '/room/READY'))
+
+
+class Spare(unittest.TestCase):
+    """a computer that came late has got a second one beside it: one of them goes as soon as nobody works"""
+
+    def hub(self, want, machines, on, run=(), asked=0):
+        r = {'first': want, 'want': want, 'machines': machines}
+        return types.SimpleNamespace(r=r, on={k: {} for k in on}, run=dict.fromkeys(run), asked=asked)
+
+    def test_which_one_goes(self):
+        m = lambda k, region, **x: {'k': k, 'region': region, **x}
+        near, far = b.REGIONS[0], 'somewhere'
+        a, c = m(0, near), m(1, far)
+        go = lambda *x, **y: b.Hub.spare(self.hub(*x, **y))
+        self.assertIsNone(go(1, [a], ['0']))
+        self.assertIsNone(go(1, [a, c], []))  # nobody has a network yet: wait
+        self.assertIs(go(1, [a, c], ['0']), c)  # the second one never came so far
+        self.assertIs(go(1, [a, c], ['1']), a)  # the first one still has none
+        self.assertIs(go(1, [a, c], ['0', '1']), c)  # both came: the one far from the storage
+        self.assertIsNone(go(1, [a, c], ['0', '1'], run=['c1']))  # somebody works
+        self.assertIsNone(go(1, [a, c], ['0', '1'], asked=1))
+        self.assertIsNone(go(2, [a, c], ['0', '1']))  # two are wanted
+        self.assertIsNone(go(1, [m(0, near, gone=True), c], ['1']))
+
+
+class Programs(unittest.TestCase):
+    """which programs count as "over there already" """
+
+    def test_only_what_really_lies_in_the_packet_counts(self):
+        """Python has moved since the packet was made: its new files are sent, not taken for contents of the old packet"""
+        T = tempfile.mkdtemp(dir=T0)
+        for n in ('old', 'new', 'kit.mjs'):
+            with open(f'{T}/{n}', 'w') as f:
+                f.write('content of ' + n)
+        with open(T + '/programs.json', 'w') as f:
+            json.dump({'files': {T + '/old': [1, 1]}}, f)
+        h = object.__new__(b.Hub)
+        h.S, h.K, h.P, h.n, h.r = Store(), 'ab' * 32, 'benchunit/run/1/', 0, {'id': 1}
+        h.LK, h.HL, h.PL, h.BL = threading.RLock(), threading.Lock(), threading.Lock(), threading.Lock()
+        h.sums, h.new, h.packs, h.extra, h.bases, h.sent = {}, {}, [], {}, {}, {}
+        h.calls, h.cancel = collections.Counter(), []
+        # from an earlier hub, which had believed it
+        h.have = {sha(b'content of new'): 'fixed/programs-1.tar.gz'}
+        h.pool = h.net = h.hash = cf.ThreadPoolExecutor(3)
+        # the packet of ../cutfarm as it is asked for now: old and new; the farm's programs: only the kit
+        there = types.SimpleNamespace(files=[T + '/old', T + '/new'], links={})
+        farm = types.SimpleNamespace(
+            kit_env=lambda: {},
+            Tree=lambda: types.SimpleNamespace(files={T + '/kit.mjs': 'P'}, links={}),
+            programs=lambda t: None,
+            kit_says=lambda: {'browser': '/b'},
+            shared=lambda t: None,
+            MADE={},
+            ENV={},
+        )
+        with (
+            mock.patch.object(b, 'load', lambda *a: farm),
+            mock.patch.object(b.C, 'programs', lambda: there),
+            mock.patch.object(b.C, 'layer', lambda S: 'fixed/programs-1.tar.gz'),
+            mock.patch.object(b.C, 'python_says', lambda: {'site': ['/s']}),
+            mock.patch.object(b.C, 'WORK', T),
+        ):
+            name, packs, _ = h.base(T, T + '/kit.local.json')
+        self.assertEqual(h.have[sha(b'content of old')], 'fixed/programs-1.tar.gz')
+        self.assertIn('/p/', h.have[sha(b'content of new')])
+        sent = b''.join(b.crypt(h.K, h.S[n], back=True) for n in packs if '/p/' in n)
+        self.assertIn(b'content of new', sent)
+        self.assertNotIn(b'content of old', sent)
+        self.assertIn(name, h.S)
+
+
+class Effects(unittest.TestCase):
+    """kitr w1 vfx test|draw: the files that a call needs, and the painting on "the rented computer" """
+
+    @classmethod
+    def setUpClass(cls):
+        """the example of ../../vfx: a robot with its mattes, drawn by a program"""
+        cls.wt = os.path.realpath(H + '/../../..')
+        e = {**os.environ, 'NEWS_FAST': T0 + '/fast'}
+        vfx = cls.wt + '/news/vfx'
+        one = f'import sys; sys.path[:0] = [{vfx!r}, {vfx + "/example/shots"!r}, {vfx + "/moves"!r}]; '
+        one += 'import example, film, run; example.prepare("en"); run.cuts(film.Film("plates"))'
+        r = subprocess.run([b.PY, '-B', '-c', one], env=e, capture_output=True, text=True)
+        if r.returncode:
+            raise unittest.SkipTest('the example of news/vfx cannot be made here: ' + r.stderr[-300:])
+        cls.shop = T0 + '/work/vfx-example'
+        with open(cls.shop + '/kit.local.json', 'w') as f:
+            json.dump({'data': 'data', 'work': T0 + '/kitwork'}, f)
+        cls.E = {'KIT_CONFIG': cls.shop + '/kit.local.json'}
+
+    def need(self, *a):
+        with mock.patch.object(b.settings.where, 'FAST', T0 + '/fast'):
+            return b.need_vfx(self.wt, ['vfx', *a], self.E, self.wt)
+
+    def test_files_of_an_effect(self):
+        f, i = self.need('test', 'plates', 'hook', 'en', '0,40,9999')
+        F = {p.replace(self.shop, '') for p in f.F}
+        self.assertLessEqual({'/vfx/plates/shots/hook.py', '/vfx/plates/cuts.json', '/data/plates/en/words.json'}, F)
+        self.assertTrue([p for p in F if p.startswith('/data/public/real/plates/robot/')])
+        self.assertFalse([p for p in F if '/pieces/' in p])
+        self.assertEqual((i['shot'], i['pictures'][:2]), (['plates', 'hook', 'en'], [0, 40]))
+        self.assertEqual(self.need('draw', 'plates', 'hook', 'en')[1]['pictures'], list(range(i['pictures'][2] + 1)))
+        self.assertIsNone(i['anew'])
+        new = self.need('draw', 'plates', 'hook', 'en')[1]['anew']
+        self.assertTrue(new['with'].endswith('/pieces/hook-en.mp4'))
+        self.assertTrue(new['folders'][0].endswith('/pieces/hook-en-front'))
+        for a in (('test', 'plates', 'none', 'en'), ('lay', 'plates', 'hook', 'en'), ('test', 'none', 'hook', 'en')):
+            self.assertRaises(b.Nope, self.need, *a)
+
+    @unittest.skipUnless(os.geteuid() == 0, 'only for root')
+    def test_painted_over_there_and_here_is_the_same(self):
+        f, i = self.need('test', 'plates', 'hook', 'en', '0,40', '--full')
+        me = object.__new__(b.Bench)
+        me.cores, me.cancel, me.stop, me.procs, me.turns = 2, set(), False, set(), b.Turns(2)
+        c = f'unit-{os.getpid()}'
+        me.calls = {c: set()}
+        low = tempfile.mkdtemp(dir=T0)
+        for p in f.F:
+            os.makedirs(low + os.path.dirname(p), exist_ok=True)
+            shutil.copy2(p, low + p)
+        # a Python that lies behind a link in /dev/shm: that folder is a new one over there
+        way = b.Files()
+        way.real(b.PY)
+        # and the links of the call itself, such as a node_modules that lies elsewhere
+        for p, x in [*way.L.items(), *f.L.items()]:
+            if (p in f.L or p.startswith('/dev/shm/')) and not os.path.lexists(low + p):
+                os.makedirs(low + os.path.dirname(p), exist_ok=True)
+                os.symlink(x, low + p)
+        env = {k: os.environ[k] for k in ('PATH', 'NEWS_WORK')}
+        env.update(NEWS_FAST=T0 + '/fast', NEWS_PYTHON=b.PY, HOME='/root')
+        call = {'id': c, 'argv': ['vfx', 'test', 'plates', 'hook', 'en', '0,40', '--full'], 'cwd': self.wt, 'env': env}
+        said, before = [], set(os.listdir(T0))
+        self.addCleanup(shutil.rmtree, '/dev/shm/b/' + c, True)
+        try:
+            code, ups, parts = me.vfx({**call, **i}, [low, '/'], said.append, lambda k: None)
+        except RuntimeError as e:
+            self.skipTest(f'no root folder of its own here: {e}')
+        said = ''.join(said)
+        if 'mount' in said and code:
+            self.skipTest('no overlay here: ' + said[-200:])
+        self.assertEqual((code, parts), (0, 2), said)
+        self.assertIn('0 drawn', said, 'the last run found every picture painted')
+        self.assertTrue(os.path.exists(ups[-1] + i['folder'].rsplit('/', 2)[0] + '/hook-en-test.jpg'), said)
+        self.assertFalse(os.path.exists(i['folder']), 'nothing was painted into this computer itself')
+        # the same picture painted here, by the program itself
+        subprocess.run(
+            [b.PY, '-B', i['tool'], *call['argv'][1:-2], '40'],
+            env={**os.environ, 'NEWS_FAST': T0 + '/fast'},
+            check=True,
+            capture_output=True,
+        )
+        with open(f'{ups[0]}{i["folder"]}/0040.png', 'rb') as x, open(i['folder'] + '/0040.png', 'rb') as y:
+            self.assertEqual(x.read(), y.read())
+        self.assertTrue(os.path.exists(f'{ups[0]}{i["folder"]}/front/0040.webp'), 'what goes over the edge came along')
+        self.assertLessEqual(before, set(os.listdir(T0)))
 
 
 if __name__ == '__main__':

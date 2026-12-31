@@ -14,7 +14,7 @@ registerRoot(() => (
     height={H}
     defaultProps={none}
     calculateMetadata={({props}) => {
-      setStage((props.plan as {format?: string}).format, props.plan.form);
+      setStage((props.plan as {format?: string}).format, props.plan.form, props.plan.upper);
       return {durationInFrames: props.plan.frames, width: W, height: H};
     }}
   />

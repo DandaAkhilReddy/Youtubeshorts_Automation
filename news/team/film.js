@@ -4,7 +4,7 @@ export const meta = {
     'One film a story as data, in every language, on the recorded voices: a director, a reviewer with fresh eyes, a repairer. No voice, no graphics card, nothing bought or posted.',
   phases: [{title: 'Direct'}, {title: 'Review'}, {title: 'Repair'}],
 };
-// args: {home, date, workshop: 'w1', clock: 'Thu 15 Jan 10:14', languages?: ['en', 'te'], outfit?, models?: ['absolute path of the data of a finished film'], look?: 'B', work?,
+// args: {home, date, workshop: 'w1', clock: 'Thu 15 Jan 10:14', languages?: ['en', 'te'], outfit?, models?: ['absolute path of the data of a finished film'], look?: 'A', work?,
 //        begin?: 'direct' | 'review' | 'repair', films: [{slug, title, note?}]}
 // film.json has to be begun already (the presenter's blocks S1, S2, ... stand in it). begin 'repair': a film whose repairs were cut off and never seen
 const NEEDED = ['home', 'date', 'workshop', 'clock', 'films'];
@@ -16,8 +16,8 @@ const need = (o, what, names) =>
   });
 need(A, 'args', NEEDED);
 if (!/^(\/|[A-Za-z]:)/.test(A.home)) throw new Error('args: "home" has to be the absolute path of the repository');
-const LOOK = A.look ?? 'A';
-if (!['A', 'B'].includes(LOOK)) throw new Error("args: look is 'A' (usual) or 'B'");
+const LOOK = A.look ?? 'B';
+if (!['A', 'B'].includes(LOOK)) throw new Error("args: look is 'B' (usual: the whole screen) or 'A'");
 const WORK = A.work ?? `${A.home}/news/work`;
 const show = (v) => (typeof v === 'string' ? v : JSON.stringify(v, null, 1));
 /** the message for one agent: which order it reads, its values, the reports of those before it */
@@ -70,7 +70,7 @@ const values = (f) => ({
   SHOP,
   FILM: `${SHOP}/data/${f.slug}`,
   LANGUAGES: languages,
-  LOOK: LOOK === 'B' ? 'B: read look-b.md beside your order, it goes before film.md' : undefined,
+  LOOK: LOOK === 'A' ? 'A: read look-a.md beside your order, it goes before film.md' : undefined,
   CLOCK: A.clock,
   OUTFIT: A.outfit,
   MODELS: A.models,

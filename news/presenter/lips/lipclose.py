@@ -8,8 +8,10 @@
         --only M2,M5         only these clips
         --not M2:1.32,M6     leave this sound, or this whole clip, as it was made
         --sure M2:1.32       close here although the tools do not ask for it. Only for a sound that you SEE in the loudness
-                             of the voice: look at the pictures afterwards
+                             of the voice ("strip" shows it): look at the pictures afterwards
   python3 lipclose.py clip <clip.mp4> <voice.wav> <out.mp4>       one clip
+  python3 lipclose.py strip <folder> <id> <second> <out.jpg>      17 mouths round one second, before and after, and the loudness of
+                             the voice under them. Is there a short dip? Then the lips touch there: --sure <id>:<second>
 
 WHY. It is the most visible fault of made faces. In real videos of a speaker the lips closed at every one of 35 sounds
 m, b, p; in the model's clips at 84 percent. No viewer names it, everybody sees that something is wrong. A second take does
@@ -37,7 +39,11 @@ import cv2  # noqa: E402
 import numpy as np  # noqa: E402
 
 C = S.C
-SHUT = 0.045  # a mouth this little open counts as closed (in parts of the distance of the eyes)
+# A mouth this little open counts as closed here (in parts of the distance of the eyes). lipjudge.py forgives 0.045, the most
+# open m, b, p of real videos. That is too much to leave alone: two sounds at 0.042 and 0.045 had passed as closed in the clip
+# and stood visibly open in the finished film, and a b at 0.019 was 0.053 there. In the film the face is smaller and has other
+# pictures (30 a second), so a gap of a few pixels grows. SyncNet still decides about every single closing.
+SHUT = 0.015
 UPPER = 0.22  # the part of the way that the upper lip does
 JAW = 0.6  # how far the chin follows
 SMALL = 0.82  # the size of the cut-out pictures against the clip
@@ -345,6 +351,38 @@ def work(W, H=None, only=None, leave=None, force=None):
         print(f'{n} sounds closed; look at {S.STORE}/out/close-{w}*.jpg')
 
 
+def strip(W, i, second, out):
+    """Is there really a b? The mouth as it was made, as it is now, and the loudness: at m, b and p it dips."""
+    f, k = [], round(second * 25)
+    M = S.measure(f'{W}/clips/{i}.mp4', f'{W}/voice/{i}.wav')
+    if M is None:
+        C.stop('no face in this clip')
+    for d in ('open', 'clips'):
+        p = f'{W}/{d}/{i}.mp4'
+        f.append(S.frames(p, long=10**6) if os.path.exists(p) else None)
+    w, h, at = 150, 122, range(k - 8, k + 9)
+    im = np.full((2 * h + 150, w * len(at), 3), 255, np.uint8)
+    for r, pictures in enumerate(f):
+        for n, j in enumerate(at):
+            if pictures is not None and 0 <= j < min(len(pictures), len(M['box'])):
+                cx, cy, s = M['box'][j]
+                cell = S.cut(pictures[j], cx, cy + s * 0.55, s * 0.42, s * 0.42, s * 0.52, (w, h))
+                im[r * h : (r + 1) * h, n * w : (n + 1) * w] = cell
+    for n, j in enumerate(at):
+        colour = (0, 0, 220) if j == k else (0, 0, 0)
+        cv2.putText(im, f'{j / 25:.2f}', (n * w + 4, 2 * h + 16), 0, 0.5, colour, 1, cv2.LINE_AA)
+    x = C.read_wav(f'{W}/voice/{i}.wav', 16000)
+    line = []
+    for p in range(0, w * len(at), 3):
+        c = int(((k - 8) / 25 - 0.02 + p / w / 25) * 16000)
+        part = x[max(0, c - 64) : c + 64] if c > 0 else x[:0]
+        db = 20 * np.log10(np.sqrt((part**2).mean()) + 1e-5) if len(part) else -60
+        line.append((p, int(2 * h + 146 - (max(-60, db) + 60) * 2)))
+    cv2.polylines(im, [np.int32(line)], False, (200, 80, 0), 2, cv2.LINE_AA)
+    cv2.imwrite(out, im, [1, 90])
+    print(f'{out}: {i} from {(k - 8) / 25:.2f} to {(k + 8) / 25:.2f} s; above as it was made, below as it is now')
+
+
 def main(a):
     opt = {}
     for o in ('--sure', '--only', '--not'):
@@ -356,6 +394,8 @@ def main(a):
             del a[i : i + 2]
     if a[:1] == ['clip'] and len(a) == 4:
         return print(clip(*a[1:])[0])
+    if a[:1] == ['strip'] and len(a) == 5:
+        return strip(a[1].rstrip('/'), a[2], float(a[3]), a[4])
     if a[:1] != ['work'] or len(a) not in (2, 3):
         sys.exit(__doc__)
     H = os.path.abspath(a[2]) if len(a) == 3 else None

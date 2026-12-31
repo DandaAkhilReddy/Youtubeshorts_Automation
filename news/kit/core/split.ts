@@ -4,10 +4,14 @@
  * whole screen, the voice and the captions go on.
  */
 import type {Crop, Plan, PlannedShot, PlateData, Word} from './types';
-import {CAPTION_SEAM, H, JUMP, SEAM} from './zones';
+import {CAPTION_SEAM, H, JUMP, SEAM, UPPER} from './zones';
 
+/** Px of the place above the presenter's seam that a filling picture covers. */
+export const high = (): number => SEAM + 62;
 /** In frames. A picture above lasts 1.5 to 3 seconds; over 4 the plan refuses it, a flight of the map over 5. A moment of the presenter is one clip: 14 seconds at most. */
 export const SPLIT = {quick: 42, slow: 90, longest: 120, flight: 150, moment: 420, words: 6, enlarged: 3.4, gone: 0.52};
+/** The same with "upper": 60, the slow pace: a picture stays 2.5 to 5 seconds, a moving place of our own effects up to 7, none under 2. */
+export const CALM = {quick: 60, slow: 150, longest: 210};
 /** "reel", in frames. How long the presenter is there and away, and how much is real, is counted by share.ts as in every daily film. `loose`: so much a cut may lie beside the plan of the cutter (a shot that is too short begins up to 6 frames earlier). `flight`: a flight of the map, with its closer shots; `drawn`: an animated drawing of ours, the short awesome moment of the film. */
 export const REEL = {shortest: 105, long: 255, gap: 90, loose: 8, blocks: [7, 10], flight: 210, drawn: 180};
 /** Pieces of the graphics card for a clip of the presenter over so many frames of the film: 12 more before it (the model blinks there), one piece carries 87. The same sum as news/tools/whole.py. */
@@ -22,11 +26,10 @@ export function fillsAbove(plate: PlateData, crop?: Crop): boolean | undefined {
   const real = plate.real as {is?: string; of?: unknown[]} | undefined;
   if (!real || real.of || !['clip', 'photo', 'still', 'illustration'].includes(real.is ?? '')) return undefined;
   const [w, h] = plate.size;
-  const high = SEAM + 62;
-  const s = Math.max(1080 / w, high / h);
-  if (2 * s > SPLIT.enlarged || Math.max(1 - 1080 / (w * s), 1 - high / (h * s)) > SPLIT.gone) return undefined;
+  const s = Math.max(1080 / w, high() / h);
+  if (2 * s > SPLIT.enlarged || Math.max(1 - 1080 / (w * s), 1 - high() / (h * s)) > SPLIT.gone) return undefined;
   const box = typeof crop === 'object' ? crop.box : undefined;
-  return box && (box[2] * s > 1090 || box[3] * s > high + 10) ? undefined : true; // what the author wants to see is more than would be seen
+  return box && (box[2] * s > 1090 || box[3] * s > high() + 10) ? undefined : true; // what the author wants to see is more than would be seen
 }
 
 /** The presenter's moments follow each other without a gap; every second one is a little nearer, so that a new clip is a jump cut. */
@@ -143,19 +146,26 @@ type Settled =
       problems?: string[];
       band?: string;
       low?: number;
+      middle?: boolean;
+      strip?: boolean;
       cuts?: {after: number; second: number}[];
     }
   | undefined;
-/** "reel": the change of the layout is a hard cut, and what a real piece does with the place it has. */
+/** How the message about a piece that does not fill its place begins (shots/real.tsx). */
+export const EMPTY = 'leaves empty space above and below its picture';
+/** "reel": the change of the layout is a hard cut, and what a real piece does with the place it has. `older`: a film with "strips": true, where each piece that does not fill its place by itself stays the strip it was. */
 export function reelPictures(
   plan: Plan,
   plates: Record<string, PlateData>,
   turns: number[],
   settle: (x: PlannedShot) => Settled,
+  older = false,
 ): void {
   const {lang, problems, notes, shots} = plan;
   const low: string[] = [];
-  const [bands, small] = [new Map<string, string[]>(), [] as string[]];
+  let refused = false;
+  const bands = new Map<string, string[]>();
+  const [small, middle, strips]: string[][] = [[], [], []];
   /** Rings, arrows, names, light: they pointed at something in the other layout, now it stands elsewhere. By the clock of their picture: the frame from which on they are gone. */
   const gone = new Map<number, number>();
   const POINT = ['ring', 'arrow', 'name', 'light'];
@@ -175,19 +185,23 @@ export function reelPictures(
           );
     const last = gone.get(x.zero);
     if (last !== undefined) x.acts = x.acts.filter((a) => !(POINT.includes(a.act) && a.frame < last));
-    const got = settle(x);
+    const got = settle(older ? {...x, extra: {strip: 'as the film was begun', ...x.extra}} : x);
     if (got?.extra) x.extra = {...x.extra, ...got.extra};
     problems.push(...(got?.problems ?? []).map((m) => `${lang}, shot ${x.id}: ${m}`));
+    refused ||= Boolean(got?.problems?.some((m) => m.startsWith(EMPTY)));
+    if (got?.middle) middle!.push(`${x.id} ${x.plate}`);
+    if (got?.strip) strips!.push(x.id);
     if (got?.band) {
       const k = `${x.plate} (${got.band})`;
       bands.set(k, [...(bands.get(k) ?? []), x.id]);
-    } else if (got?.band === '') small.push(x.id);
+    } else if (got?.band === '') small!.push(x.id);
     for (const c of got?.cuts ?? [])
       notes.push(
         `${lang}, shot ${x.id}: ${sec(c.after)} after it begins its video changes to another scene (second ${c.second.toFixed(1)} of ${x.plate}). Look at the pictures after it; another "from", a slower "speed", or the next shot begins there`,
       );
     if ((got?.low ?? 0) > 0.1) low.push(`${x.id} (its lower ${Math.round(100 * got!.low!)}%)`);
-    if (x.use === 'post' && !x.style) {
+    // in both layouts a page stands before a real picture, never on empty dark ground (an older film had it on the whole screen only)
+    if (x.use === 'post' && !x.extra.under && !(older && x.style)) {
       const under =
         shots.slice(0, i).reverse().map(real).find(Boolean) ??
         shots
@@ -197,13 +211,25 @@ export function reelPictures(
       if (under) x.extra = {...x.extra, under};
     }
   });
-  if (small.length)
+  if (small!.length)
     notes.push(
-      `${lang}: on the whole screen these stand as wide as the screen over a soft copy of themselves, they cannot fill it: ${small.join(', ')}`,
+      `${lang}: these stand as wide as the screen over a soft copy of themselves (a set, or a number under it): ${small!.join(', ')}`,
+    );
+  if (middle!.length)
+    notes.push(
+      `${lang}: these wide pieces have no "crop", so they are cut out of their middle. Look at each one and give the upright box in which the thing itself stands: ${middle!.join('; ')}`,
+    );
+  if (strips!.length > 1 && !older)
+    problems.push(
+      `${lang}: ${strips!.length} pieces stand as strips with empty space above and below (${strips!.join(', ')}), one in a film at most: every picture fills its place`,
+    );
+  if (!older && (refused || middle!.length || strips!.length > 1))
+    notes.push(
+      `${lang}: only for a film that was drawn when such pieces still stood as strips: "strips": true at the top of film.json keeps every picture as it was`,
     );
   if (bands.size)
     notes.push(
-      `${lang}: these too, but they would fill it with a "crop": {"box"} no larger than this: ${[...bands].map(([k, ids]) => `${ids.join(' ')} ${k}`).join('; ')}`,
+      `${lang}: these fill the screen, but not all of their "crop" is seen; all of it with a box no larger than this: ${[...bands].map(([k, ids]) => `${ids.join(' ')} ${k}`).join('; ')}`,
     );
   if (low.length)
     notes.push(
@@ -218,18 +244,22 @@ export function splitPictures(plan: Plan, plates: Record<string, PlateData>): vo
   const reel = plan.form === 'reel';
   const [cut, top]: [string[], string[]] = [[], []];
   const [slow, quick]: [string[], string[]] = [[], []];
+  const pace = UPPER ? CALM : SPLIT;
   for (const [i, x] of shots.entries()) {
     const n = x.to - x.from;
     const flies = x.use === 'map';
     const flight = reel ? REEL.flight : SPLIT.flight;
     const real = plates[x.plate]?.real as {is?: string} | undefined;
-    const most = flies ? flight : reel && x.use === 'clip' && real?.is === 'drawing' ? REEL.drawn : SPLIT.longest;
+    const drawn = reel && x.use === 'clip' && real?.is === 'drawing';
+    const most = flies ? flight : drawn ? Math.max(REEL.drawn, pace.longest) : pace.longest;
     if (n > most)
       problems.push(
         `${lang}, shot ${x.id}: ${n} frames (${sec(n)}), ${sec(most)} at most in a ${form} film${flies ? ' for a flight of the map' : ''}: another picture at a cue inside "${x.words}"`,
       );
-    else if (n > SPLIT.slow && !flies && most !== REEL.drawn) slow.push(`${x.id} ${sec(n)}`);
-    if (n < SPLIT.quick) quick.push(`${x.id} ${sec(n)}`);
+    else if (n > pace.slow && !flies && !drawn) slow.push(`${x.id} ${sec(n)}`);
+    // with "upper" the loop at the very end is 28 to 46 pictures long, as it should be
+    const loop = UPPER && i === shots.length - 1 && x.scene === 'outro';
+    if (n < pace.quick && !loop) quick.push(`${x.id} ${sec(n)}`);
     if (flies && x.enter !== 'closer') {
       let end = x.to;
       for (const y of shots.slice(i + 1)) {
@@ -273,15 +303,15 @@ export function splitPictures(plan: Plan, plates: Record<string, PlateData>): vo
       );
     }
     if (x.extra.fill === true && x.crop === 'screen' && p?.real) {
-      const high = x.style === 'split' ? SEAM + 62 : H;
-      const s = Math.max(1080 / p.size[0], high / p.size[1]);
-      const [w, h] = [1080 / (p.size[0] * s), high / (p.size[1] * s)];
+      const tall = x.style === 'split' ? high() : H;
+      const s = Math.max(1080 / p.size[0], tall / p.size[1]);
+      const [w, h] = [1080 / (p.size[0] * s), tall / (p.size[1] * s)];
       if (Math.min(w, h) < 0.75)
         cut.push(`${x.id} (the middle ${Math.round(100 * Math.min(w, h))}% of its ${w < h ? 'width' : 'height'})`);
     }
   }
-  if (slow.length) notes.push(`${lang}: over 3 s, better two pictures: ${slow.join(', ')}`);
-  if (quick.length) notes.push(`${lang}: under 1.4 s, hardly seen: ${quick.join(', ')}`);
+  if (slow.length) notes.push(`${lang}: over ${pace.slow / 30} s, better two pictures: ${slow.join(', ')}`);
+  if (quick.length) notes.push(`${lang}: under ${pace.quick / 30} s, hardly seen: ${quick.join(', ')}`);
   if (top.length)
     notes.push(
       `${lang}: of these upright drawings only so much is seen above the presenter, the first 375 rows of it under label, title and source: ${top.join(', ')}. "crop": {"box"} without "stay" moves it down when there is free ground; better on the whole screen, or a second time, lower and more compact`,

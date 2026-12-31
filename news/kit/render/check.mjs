@@ -194,7 +194,7 @@ export function captionFits(cap, band, {goes = 0, leaving = false, plain: usual 
 export async function check(plan, words, {plain = false, again = false, only = '', since = ''} = {}) {
   const kit = await core();
   const wide = plan.format === 'wide';
-  kit.setStage(plan.format, plan.form);
+  kit.setStage(plan.format, plan.form, plan.upper);
   const {sameness, CAPTION, CAPTION_PRESENTER, CAPTION_SEAM, NAME, NAME_PRESENTER, NAME_SPLIT, SEAM, placeOf} = kit;
   let bad = 0;
   const say = (text) => {

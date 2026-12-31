@@ -7,10 +7,16 @@
     "en": {"title": "Your Channel", "handle": "@yourchannel", "motto": "AI News & Surprises"},
     "te": {"title": "Your Telugu Channel", "handle": "@yourchannelte", "motto": "AI News & Surprises"}
   },
-  "accounts": {"linkedin": "yourname", "instagram": "yourname"},
+  "accounts": [
+    {"on": "YouTube", "name": {"en": "yourchannel", "te": "yourchannelte"}},
+    {"on": "Instagram", "name": "yourname"},
+    {"on": "LinkedIn", "name": "yourname"}
+  ],
   "voices": {"en": "ELEVENLABS_VOICE_ID", "te": "ELEVENLABS_VOICE_ID"},
   "presenter": "me",
-  "outfits": ["blazer"],
+  "outfits": ["navy-blazer", "cream-blazer", "black-shirt"],
+  "first_day": "2026-01-01",
+  "look": "B",
   "rooms": ["desk", "developer_monitors"],
   "neverInPictures": [],
   "piece_cents": 9.5,

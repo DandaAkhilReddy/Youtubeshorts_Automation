@@ -1,4 +1,6 @@
 """open_eyes.py <folder of f-0000.webp ...> <from> <to> <source> [ramp 3]: opens the eyes in a few cut-out pictures.
+open_eyes.py look <folder> [12]: are the eyes open in the first pictures that are seen (usual: from picture 12 on)? Changes
+nothing; exit code 1 when they are closed in the very first one. works.py asks this for the first clip of every film.
 
 When a clip begins in the middle of a blink, the open eyes of the picture <source>, a moment later, are laid over the
 closed ones: both eyes with their lids, moved and turned with the head, the colour matched, with a soft edge.
@@ -26,6 +28,26 @@ FIXED = [33, 133, 362, 263, 168, 6, 197, 195]  # corners of the eyes and the nos
 def opened(P):
     d = lambda a, b: np.linalg.norm(P[a] - P[b])
     return round(float((d(159, 145) + d(386, 374)) / (d(33, 133) + d(362, 263))), 3)
+
+
+CLOSED = 0.2  # under it an eye is half closed; open ones measured 0.25 to 0.4
+
+
+def look(folder, first=12):
+    """The opening of the eyes in twelve pictures from the first one that is seen."""
+    face, o = C.Face(), []
+    for n in C.cut_pictures(folder)[first : first + 12]:
+        P = face.points(C.over_grey(cv2.imread(f'{folder}/{n}', cv2.IMREAD_UNCHANGED)))
+        o.append(opened(P) if P is not None else 0)
+    bad = bool(o) and o[0] < CLOSED
+    print('eyes in the first pictures: ' + ' '.join(f'{x:.2f}' for x in o))
+    if bad:
+        after = next((first + i for i, x in enumerate(o) if x > 1.25 * CLOSED), None)
+        print(
+            'LOOK: the eyes are closed in the first picture of the film, and people see it as its cover'
+            + (f': open_eyes.py {folder} {first} {after - 1} {after + 2}' if after else '')
+        )
+    return bad
 
 
 def lay(target, source, T, S, much):
@@ -71,6 +93,8 @@ def main(folder, first, last, source, ramp=3):
 
 
 if __name__ == '__main__':
+    if len(sys.argv) in (3, 4) and sys.argv[1] == 'look':
+        sys.exit(look(sys.argv[2].rstrip('/'), *map(int, sys.argv[3:])))
     if len(sys.argv) not in (5, 6):
         sys.exit(__doc__)
     main(sys.argv[1].rstrip('/'), *map(int, sys.argv[2:]))

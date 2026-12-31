@@ -1,0 +1,14 @@
+{
+ "hook": {
+  "place": "split",
+  "parts": {"en": ["robot", "shelf"], "te": ["robot", "shelf"]},
+  "label": {"en": "Our drawing", "te": "మా drawing"},
+  "credit": {"what": "A robot and its plates", "url": "news/vfx/made_up.py", "author": "drawn by code", "date": "2026", "license": "own work", "credit": "our drawing"}
+ },
+ "loop": {
+  "place": "split",
+  "parts": {"en": ["again"], "te": ["again"]},
+  "label": {"en": "Our drawing", "te": "మా drawing"},
+  "credit": {"what": "A robot and its plates", "url": "news/vfx/made_up.py", "author": "drawn by code", "date": "2026", "license": "own work", "credit": "our drawing"}
+ }
+}

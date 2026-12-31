@@ -6,9 +6,10 @@
  *
  *   node news/team/print.mjs <team> <args.json> [--full]
  *
- * <team>       choose | story | film | package | viewers | repairs | judges
+ * <team>       choose | story | film | effects | still-true | doubt | package | grade | viewers | repairs | last-check | judges
  * <args.json>  a file with the arguments of the team (news/team/README.md has an example for each)
- * --full       puts the text of the orders and of RULES.md into each message, for an assistant that cannot read your files
+ * --full       puts the text of the orders and of RULES.md (for the effects also vfx/README.md) into each message, for an
+ *              assistant that cannot read your files
  *
  * Needs only Node. Makes nothing, calls nobody, costs nothing. Where a message needs the report of an earlier step,
  * the line "<put here the report of ...>" stands in its place.
@@ -18,7 +19,10 @@ import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const TEAMS = ['choose', 'story', 'film', 'package', 'viewers', 'repairs', 'judges'];
+const TEAMS = [
+  ...['choose', 'story', 'film', 'effects', 'still-true', 'doubt'],
+  ...['package', 'grade', 'viewers', 'repairs', 'last-check', 'judges'],
+];
 const [team, file] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const full = process.argv.includes('--full');
 const stop = (why) => {
@@ -67,8 +71,10 @@ const agent = async (message, {label, schema} = {}) => {
       }
       console.log(`\n----- ${name} -----\n${text}`);
     }
-    // The blind judges need no other paper than their order
-    if (team !== 'judges') console.log(`\n----- RULES.md -----\n${readFileSync(join(HERE, '..', 'RULES.md'), 'utf8')}`);
+    // The blind judges and the strangers of a contest need no other paper than their order
+    const blind = names.some((n) => n.startsWith('blind-') || n === 'stranger.md');
+    const papers = blind ? [] : names.includes('effects.md') ? ['RULES.md', 'vfx/README.md'] : ['RULES.md'];
+    for (const p of papers) console.log(`\n----- ${p} -----\n${readFileSync(join(HERE, '..', p), 'utf8')}`);
   }
   return example(schema, label);
 };

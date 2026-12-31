@@ -105,6 +105,9 @@ async function main() {
   }
   if (command === 'sounds') {
     for (const [k, v] of Object.entries((await lib.core()).SOUND_NAMES)) console.log(`${k}: ${v}`);
+    console.log(
+      '\nRECORDED: made of real recordings, which "npm run news -- sounds" fetches once, free. Until then a calculated sound of the same kind plays in its place.',
+    );
     return 0;
   }
   if (command === 'new') return (await import('./render/voice.mjs')).begin(words[0], opt);

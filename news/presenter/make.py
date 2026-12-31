@@ -15,7 +15,7 @@
 
 name          short, small letters and digits, at most 12: it begins the names of the clips
 moments.json  {"moments": [{"id": "S1", "from": -12, "to": 160, "frames": 172}, ...]} in pictures of the film (30 a second).
-              "from" may lie before the film: there is silence then. "line": "en/subscribe" takes a finished line instead: no
+              "from" may lie before the film: there is silence then. "line": "en/thanks" takes a finished line instead: no
               card, no cost; its voice in the film must be the voice of that line.
 work          WORK/clips/<set>/<name>/ :  job.json (what is made, seeds, "late"), voice/<id>.wav, voices.wav, clips/
 
@@ -417,6 +417,7 @@ def line(work, i, name):
     if O:
         shutil.copyfile(base + '/voice.wav', D + '/voice.wav')
     made = f'{time.strftime("%Y-%m-%d", time.gmtime())}, {J["name"]} {i}, seed {m["seed"]}'
+    b = {k: v for k, v in b.items() if k not in ('judged', 'refused')}  # those belong to the clothes, not to the voice
     C.write_json(D + '/line.json', dict(b, first_frame=late, canvas=r['canvas'], made=made, outfit=O or ''))
     print(f'{name} is a finished line{" of " + O if O else ""}: {m["frames"]} pictures, {D}')
 

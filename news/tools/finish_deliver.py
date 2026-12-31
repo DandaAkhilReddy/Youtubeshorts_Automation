@@ -24,7 +24,6 @@ Nothing is uploaded and nothing is deleted. To send the folder on: your own way,
 Needs: ffmpeg. Free."""
 
 import datetime
-import hashlib
 import os
 import re
 
@@ -37,14 +36,6 @@ from finish_check import value
 from finish_lib import FPS, Fault, main
 
 FINISHED = os.path.join(where.WORK, "finished")
-
-
-def sha256(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        while block := f.read(1 << 22):
-            h.update(block)
-    return h.hexdigest()
 
 
 def posting(f, what, end):
@@ -94,6 +85,8 @@ def deliver(film, lang, ending):
     v = finish_ending.with_ending(f, ending) if ending else f
     if not os.path.exists(v["small"]):
         raise Fault(f"not finished yet: {v['small']}")
+    if v is f:
+        lib.sealed(f)
     plan, folder, name = lib.read_json(v["plan"]), v["finished"], f["name"]
     for x in (v["big"], v["small"]):
         if os.path.exists(x) and lib.packets(x) != plan["frames"]:
@@ -139,7 +132,7 @@ def deliver(film, lang, ending):
         "delivered": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "length": length,
         "files": {
-            x: {"bytes": os.path.getsize(os.path.join(folder, x)), "sha256": sha256(os.path.join(folder, x))}
+            x: {"bytes": os.path.getsize(os.path.join(folder, x)), "sha256": lib.sha256(os.path.join(folder, x))}
             | ({"pictures": n} if n else {})
             for x, n in files.items()
         },
@@ -174,7 +167,7 @@ def check(dates):
                 if not os.path.exists(path):
                     wrong.append(f"missing: {name}")
                     continue
-                if sha256(path) != want["sha256"]:
+                if lib.sha256(path) != want["sha256"]:
                     wrong.append(f"not the file that was delivered: {name}")
                 if name.endswith(".mp4"):
                     w, h = lib.size(path)

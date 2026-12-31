@@ -4,12 +4,15 @@
 #   away.sh clips <set> [<work> ...]             the raw clips of works:   WORK/clips/<set>/<work>/clips
 #   away.sh host <workshop> <film> <language>    the cut-out pictures of a film, as one file; also the kit's own copies of
 #                                                them (hostfit, hostshadow), which it makes again by itself
+#   away.sh rest <workshop> <film> ...         free, needs no storage: the drawn 4K pieces of joined films go from the fast
+#                                                memory to the disk; a link stays in their place, so a repair works as before
 #   away.sh back clips <set> <work> [<work> ...] | away.sh back host <workshop> <film> <language>      fetches them again
+# offload.py does the same for the pictures and clips of any other folder.
 # Needs: cloud.azure in news/config.json, az signed in. Costs about 2 cents a month for each GB.
 set -euo pipefail
 CLOUD=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$CLOUD/../tools/where.sh"
-help() { sed -n '2,8p' "${BASH_SOURCE[0]}"; exit 2; }
+help() { sed -n '2,11p' "${BASH_SOURCE[0]}"; exit 2; }
 store() { python3 -I "$CLOUD/store.py" "$@" < /dev/null; }
 name() { [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "\"$1\" is no name of a folder"; exit 2; }; }
 back=; [ "${1:-}" = back ] && { back=1; shift; }
@@ -55,5 +58,21 @@ elif [ "$kind" = host ]; then
   store check "$T/list.tsv" || { echo "NOT EQUAL in the storage: everything stays here"; exit 1; }
   rm -rf "${X:?}/host" "${X:?}/hostfit" "${X:?}/hostshadow"
   echo "$film $lang: $n pictures are in the storage"
+elif [ "$kind" = rest ]; then
+  [ $# -ge 2 ] && [ -z "$back" ] || help
+  shop=$1; shift
+  P=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get("work") or sys.argv[2] + "/kit")' "$WORK/$shop/kit.local.json" "$FAST")/pieces
+  D=$WORK/$shop/pieces; mkdir -p "$D"
+  [ "$(stat -c %d "$P" 2>/dev/null || echo none)" != "$(stat -c %d "$D")" ] || { echo "the pieces lie on this disk already: no room to win"; exit 0; }
+  for film in "$@"; do for x in "$P/$film"-??-uhd; do  # ?? is the language: another film may begin with the same name
+    [ -d "$x" ] && [ ! -L "$x" ] || continue
+    n=$(basename "$x"); mb=$(du -sm "$x" | cut -f1)
+    [ "$(df -m "$D" | awk 'NR == 2 {print $4}')" -gt $((mb + 2500)) ] || { echo "$n: no room on the disk"; continue; }
+    rm -rf "${D:?}/$n"
+    # the copy is compared before the pieces in the memory go
+    if cp -a "$x" "$D/" && diff -rq "$x" "$D/$n" > /dev/null && mv "$x" "$P/.old-$n" && ln -s "$D/$n" "$x" && rm -rf "$P/.old-$n"; then
+      echo "$n: $mb MB went to the disk"
+    else echo "LOOK: $n was not moved, see above"; fi
+  done; done
 else help; fi
 df -h "$WORK" | awk 'NR == 2 {print "free now:", $4}'

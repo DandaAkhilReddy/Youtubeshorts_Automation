@@ -11,6 +11,8 @@ import settings
 
 C = settings.MONEY
 rd = lambda n: json.load(open(f'{C}/{n}')) if os.path.exists(f'{C}/{n}') else []
+if sys.argv[1:2] in (['help'], ['--help'], ['-h']):
+    sys.exit(print(__doc__))
 day = sys.argv[1] if len(sys.argv) > 1 else time.strftime('%F', time.gmtime())
 cut = sys.argv[2] if len(sys.argv) > 2 else '00:00'
 T = calendar.timegm(time.strptime(f'{day} {cut}', '%Y-%m-%d %H:%M'))

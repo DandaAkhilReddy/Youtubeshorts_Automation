@@ -230,7 +230,8 @@ class Farm(unittest.TestCase):
         self.assertEqual(m['imageReference']['publisher'], 'Canonical')
         self.assertNotIn('pretend-token', P['customData'])
         self.assertEqual(T['parameters']['customData']['type'], 'secureString')
-        self.assertEqual([x['cost'] for x in self.ledger() if x['job'].endswith('-data')], [0.2])
+        self.assertEqual([x['cost'] for x in self.ledger() if x['job'].endswith('-data')], [0.15])
+        # beside the storage, so less for data than in the other regions
         os.remove(self.T + '/film/pieces/03.mp4')
         t = self.farm('run', '--go', '--budget', 1, 'toy')
         self.assertIn('programs: all there', t)
@@ -238,6 +239,25 @@ class Farm(unittest.TestCase):
         self.assertEqual(self.drawn().count('03'), 2)
         self.assertEqual(len(self.drawn()), 13)
         self.clean()
+
+    def test_a_size_that_is_not_offered(self):
+        """news/config.json names it: it is not even asked for, and only in that region"""
+        cloud = {'azure': {'farms': {'farm': 'here', 'farm2': 'there'}, 'not_offered': {'there': ['Standard_F8s_v2']}}}
+        said = []
+        for g in ('farm', 'farm2'):
+            r = subprocess.run(
+                [
+                    sys.executable,
+                    '-c',
+                    f'import sys; sys.path.insert(0, {H!r}); import farm; print(*[s[0] for s in farm.SIZES])',
+                ],
+                env={**os.environ, 'NEWS_CLOUD': json.dumps(cloud), 'FARM_GROUP': g},
+                capture_output=True,
+                text=True,
+            )
+            said.append('Standard_F8s_v2' in r.stdout.split())
+            self.assertIn('Standard_F8as_v6', r.stdout, r.stderr)
+        self.assertEqual(said, [True, False])
 
     def test_the_closed_root_folder(self):
         """the way of a real machine: layers from the storage, two root folders, chroot without network. The piece
@@ -485,6 +505,37 @@ class Farm(unittest.TestCase):
         p.wait()
         self.farm('down', code=1)
         self.clean()
+
+
+class Plates(unittest.TestCase):
+    def test_every_picture_of_a_shot_travels(self):
+        """the piece itself, the soft picture under a page, and what our effects draw over the edge; nothing else"""
+        from unittest import mock
+
+        sys.path.insert(0, H)
+        sp = importlib.util.spec_from_file_location('farm_plates', H + '/farm.py')
+        f = importlib.util.module_from_spec(sp)
+        sp.loader.exec_module(f)
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        names = ('piece', 'other', 'under', 'front', 'behind', 'elsewhere')
+        os.makedirs(d + '/data/toy/en')
+        os.makedirs(d + '/public')
+        for n in names:
+            open(f'{d}/public/{n}.webp', 'w').write(n)
+        shots = [{'plate': 'toy.piece', 'extra': {k: 'toy.' + k for k in names[1:5]}}]
+        json.dump({'shots': shots, 'moments': []}, open(d + '/data/toy/en/plan.json', 'w'))
+        plates = {f'toy.{n}': {'photo': n + '.webp'} for n in names}
+        said = {'data': d + '/data', 'work': d, 'public': d + '/public', 'lines': d, 'browser': 'none'}
+        said['photos'] = {'plates': plates, 'tall': {}}
+        with (
+            mock.patch.object(f, 'kit_says', lambda: said),
+            mock.patch.object(f, 'kit_env', lambda: {'KIT_CONFIG': d + '/none.json'}),
+        ):
+            t = f.Tree()
+            f.Kit('toy', 'en').files(t)
+        here = {os.path.basename(p)[:-5] for p in t.files if p.startswith(d + '/public/')}
+        self.assertEqual(here, set(names) - {'elsewhere'})
 
 
 if __name__ == '__main__':

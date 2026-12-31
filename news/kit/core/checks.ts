@@ -1,5 +1,19 @@
 /** Rules of a whole film that need no frame: sameness. */
-import type {Plan} from './types';
+import type {Plan, PlannedShot} from './types';
+
+/** A piece of our own effects (VFX): a finished clip over the story's real pictures, one for each language. Its plate says so: "<film>.vfx-<shot>-<en|te>". */
+export const isVfx = (plate: unknown): boolean => String(plate ?? '').includes('.vfx-');
+/** The same video goes on over the cut without a gap, held still, in the same framing (only its label or source is another one): nothing jumps. */
+const goesOn = (a: PlannedShot, b: PlannedShot): boolean =>
+  [a, b].every(
+    (x) =>
+      x.use === 'clip' &&
+      x.move === 'hold' &&
+      x.extra.speed === undefined &&
+      !x.acts.some((y) => ['freeze', 'slow', 'play'].includes(y.act)),
+  ) &&
+  JSON.stringify(a.crop) === JSON.stringify(b.crop) &&
+  Math.abs(Number(b.extra.from) - Number(a.extra.from ?? 0) - (b.from - a.from) / 30) < 0.002;
 
 export function sameness(plan: Plan): string[] {
   const out: string[] = [];
@@ -22,6 +36,7 @@ export function sameness(plan: Plan): string[] {
       prev.use !== 'presenter' &&
       prev.plate === x.plate &&
       x.enter !== 'closer' &&
+      !goesOn(prev, x) &&
       (prev.scene === x.scene || framed(prev) === framed(x))
     )
       out.push(
@@ -36,7 +51,9 @@ export function sameness(plan: Plan): string[] {
   // a photograph with a live screen shows something else every time: one shot in ten (a good film of three minutes: hands 13 of 146); any other picture 4 times
   for (const [key, ids] of crops) {
     const most = live.has(key) ? Math.max(3, Math.ceil(plan.shots.length / 10)) : 4;
-    if (ids.length > most) out.push(`${key} is shown ${ids.length} times (${ids.join(', ')}), ${most} at most`);
+    // one flight of our effects runs under several shots, each with its own label
+    if (ids.length > most && !isVfx(key))
+      out.push(`${key} is shown ${ids.length} times (${ids.join(', ')}), ${most} at most`);
   }
   return out;
 }

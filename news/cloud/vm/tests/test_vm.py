@@ -714,6 +714,75 @@ class Orders(Base):
         self.assertEqual(self.there(), [])
         self.assertEqual(sum(x['cost'] for x in self.book()), 0)
 
+    def test_a_stop_ends_the_search(self):
+        """a stop that comes while Azure says "no room": the search ends (once it went on for half an hour)"""
+        for what in ('SystemExit', 'KeyboardInterrupt'):
+            self.world(noroom=True, says=True)
+            P = f'''import importlib.util
+q = importlib.util.spec_from_file_location("vm", {H + "/vm.py"!r}); v = importlib.util.module_from_spec(q); q.loader.exec_module(v)
+real, n = v.az, [0]
+def az(*a, **k):
+    n[0] += a[:3] == ("deployment", "group", "create") and "base" not in str(a[6])
+    try: return real(*a, **k)
+    except RuntimeError:
+        if n[0] == 3: n[0] = 99; raise {what}("asked to stop")
+        raise
+v.az = az
+v.hunting(False, 55, 60)'''
+            r = subprocess.run(
+                [sys.executable, '-c', P],
+                env={**self.env, 'VM_HUNT': '0'},
+                capture_output=True,
+                text=True,
+                stdin=subprocess.DEVNULL,
+                timeout=60,
+            )
+            self.assertEqual(r.returncode, 1)
+            self.assertIn('ASKED TO STOP', r.stderr)
+            self.assertEqual(self.there(), [])
+            self.assertTrue(all(x['done'] and not x['cost'] for x in self.book()))
+
+    def test_a_stop_never_breaks_the_clearing_away(self):
+        """a stop that comes after the entry in the book, or while a failed start is cleared away (each time twice, as with
+        Ctrl-C): nothing stays behind, neither here nor in Azure, and the search ends"""
+        for where, how in (('reserve', 'TERM'), ('noroom', 'TERM'), ('noroom', 'INT'), ('power', 'TERM')):
+            self.world(noroom=True, says=True)
+            P = f'''import importlib.util, os, signal, sys
+q = importlib.util.spec_from_file_location("vm", {H + "/vm.py"!r}); v = importlib.util.module_from_spec(q); q.loader.exec_module(v)
+real, asked = v.{where}, []
+def f(*a):
+    r = real(*a)
+    if not asked: asked.extend(os.kill(os.getpid(), signal.SIG{how}) for _ in "12")
+    return r
+v.{where} = f
+signal.signal(signal.SIGTERM, lambda *_: sys.exit("asked to stop"))
+v.hunting(False, 55, 60)'''
+            r = subprocess.run(
+                [sys.executable, '-c', P],
+                env={**self.env, 'VM_HUNT': '0'},
+                capture_output=True,
+                text=True,
+                stdin=subprocess.DEVNULL,
+                timeout=60,
+            )
+            self.assertIn('ASKED TO STOP', r.stderr, (where, how))
+            self.assertEqual(r.returncode, 1)
+            self.assertEqual(self.there(), [])
+            self.assertTrue(self.book() and all(x['done'] and not x['cost'] for x in self.book()))
+            with open(self.T + '/state.json') as f:
+                self.assertIsNone(json.load(f).get('vm'))
+
+    def test_would_azure_take_an_order(self):
+        self.assertIn('prep comes first', self.vm('ask', code=1))
+        self.vm('prep', 'southcentralus')
+        self.assertIn('would take an order', self.vm('ask'))
+        with open(self.T + '/fake/asked.json') as f:
+            P = json.load(f)
+        self.assertEqual((P['machine']['value'], P['autoShutdown']['value']), (True, False))
+        self.change(factor=True)
+        self.assertIn('az login', self.vm('ask', code=1))
+        self.assertEqual((self.there(), self.book()), ([], []))
+
     def test_second_region(self):
         self.world(noroom=3, says=True)
         c, t = self.hunt('southcentralus,centralus')

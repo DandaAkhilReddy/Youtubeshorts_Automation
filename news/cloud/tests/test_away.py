@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -81,14 +82,117 @@ class Away(unittest.TestCase):
         self.assertIn('NOT EQUAL', self.run_(CLOUD + '/away.sh', 'clips', 'n1', code=1))
         self.assertTrue(os.path.exists(self.T + '/work/clips/n1/a/clips/M1.mp4'))
 
+    def table(self, *names):
+        with open(self.T + '/list.tsv', 'w') as f:
+            f.writelines(f'{self.T}/work/{n}\twork/{n}\n' for n in names)
+        return self.T + '/list.tsv'
+
+    def test_checksums_are_remembered(self):
+        """a file that was not touched is not read again by put and by "check quick"; "check" always reads it"""
+        self.write('days/a.txt', 'first')
+        l = self.table('days/a.txt')
+        self.assertIn('SENT 1 files', self.run_('python3', CLOUD + '/store.py', 'put', l, '24'))
+        p = self.T + '/work/days/a.txt'
+        s = os.stat(p)
+        with open(p, 'r+') as f:
+            f.write('other')  # changed without a trace in size and time: only reading it again can find that
+        os.utime(p, ns=(s.st_atime_ns, s.st_mtime_ns))
+        self.assertIn('already there: 1', self.run_('python3', CLOUD + '/store.py', 'put', l))
+        self.assertIn(': 0 not equal', self.run_('python3', CLOUD + '/store.py', 'check', l, 'quick'))
+        self.assertIn(': 1 not equal', self.run_('python3', CLOUD + '/store.py', 'check', l, code=1))
+        self.write('days/a.txt', 'touched')
+        self.assertIn('SENT 1 files', self.run_('python3', CLOUD + '/store.py', 'put', l))
+
+    def test_the_list_of_everything(self):
+        self.env['NEWS_CLOUD_STATE'] = self.T + '/work/cloud'
+        for n in ('days/d/s/story.json', 'w1/data/robot/film.json', 'films.json'):
+            self.write(n, '{}')
+        for n in ('cloud/md5.tsv', 'venv/bin/x', 'w1/data/robot/en/host/M1/f.webp', 'w1/pieces/a/1.mp4', 'days/robot-uhd.mp4', 'my.pem'):
+            self.write(n, 'no')
+        os.symlink('/etc/hostname', self.T + '/work/days/link')
+        t = self.run_('python3', CLOUD + '/offload.py', 'list', self.T + '/all.tsv')
+        self.assertRegex(t, 'NEVER STORED: .*my.pem')
+        with open(self.T + '/all.tsv') as f:
+            got = sorted(l.rstrip('\n').split('\t')[1] for l in f)
+        self.assertEqual(got, ['work/days/d/s/story.json', 'work/films.json', 'work/w1/data/robot/film.json'])
+
+    def test_heavy_files_leave_only_after_the_check(self):
+        big = 'x' * 30000
+        for n in ('a.mp4', 'b.png', 'c.wav', 'two.jpg'):
+            self.write('days/d/robot/' + n, big + n)
+        self.write('days/d/robot/small.png', 'small')
+        self.write('w1/x', '')
+        os.link(self.T + '/work/days/d/robot/two.jpg', self.T + '/work/w1/two.jpg')  # its room is used there too
+        run = lambda *a, **k: self.run_('python3', CLOUD + '/offload.py', 'files', *a, 'days/d/robot', **k)
+        self.assertIn('2 files, 0 MB of room', run())
+        here = lambda: sorted(os.listdir(self.T + '/work/days/d/robot'))
+        self.assertEqual((len(here()), self.S.b), (5, {}))
+        real, good = dict.__setitem__, self.S.b
+
+        class Wrong(dict):
+            def __setitem__(self, k, v):
+                real(self, k, v[:-1] + b'?')
+
+        self.S.b = Wrong()
+        self.assertIn('nothing left this computer', run('--go', code=1))
+        self.assertEqual(len(here()), 5)
+        self.S.b = good
+        self.assertIn('2 files left this computer', run('--go'))
+        self.assertEqual(here(), ['c.wav', 'small.png', 'two.jpg'])
+        self.run_('python3', CLOUD + '/store.py', 'get', 'work/days/d/robot', self.T + '/work/days/d/robot')
+        with open(self.T + '/work/days/d/robot/a.mp4') as f:
+            self.assertEqual(f.read(), big + 'a.mp4')
+        self.run_('python3', CLOUD + '/offload.py', 'files', '../fast', code=1)
+
+    def test_pieces_go_to_the_disk(self):
+        """from the fast memory to the disk, with a link in their place"""
+        if not os.path.isdir('/dev/shm') or os.stat('/dev/shm').st_dev == os.stat(self.T).st_dev:
+            self.skipTest('no second disk here')
+        fast = tempfile.mkdtemp(dir='/dev/shm')
+        self.addCleanup(shutil.rmtree, fast)
+        self.write('w1/kit.local.json', json.dumps({'work': fast}))
+        os.makedirs(fast + '/pieces/robot-en-uhd')
+        os.makedirs(fast + '/pieces/robot-washes-en-uhd')  # another film, perhaps drawn at this moment
+        with open(fast + '/pieces/robot-en-uhd/01.mp4', 'w') as f:
+            f.write('drawn')
+        t = self.run_(CLOUD + '/away.sh', 'rest', 'w1', 'robot')
+        if 'no room on the disk' in t:
+            self.skipTest('the disk is full')
+        self.assertTrue(os.path.islink(fast + '/pieces/robot-en-uhd'), t)
+        self.assertFalse(os.path.islink(fast + '/pieces/robot-washes-en-uhd'), t)
+        with open(fast + '/pieces/robot-en-uhd/01.mp4') as f:
+            self.assertEqual(f.read(), 'drawn')
+        self.assertNotIn('went', self.run_(CLOUD + '/away.sh', 'rest', 'w1', 'robot'))
+
     def test_strange_names_are_refused(self):
         for a in (('clips', '../x'), ('host', 'w1', '..', 'en'), ('clips',), ('other', 'x')):
             self.run_(CLOUD + '/away.sh', *a, code=2)
 
+    def test_a_fleet_that_would_order_again_is_seen_and_ended(self):
+        self.env['NEWS_CLOUD_STATE'] = self.T + '/state'
+        one = f'import sys, time; sys.path.insert(0, {CLOUD + "/fleet"!r}); import fleet; f = fleet.hold("both"); '
+        p = subprocess.Popen(
+            [sys.executable, '-c', one + 'print("asks", flush=True); time.sleep(50)'],
+            env=self.env,
+            stdout=subprocess.PIPE,
+        )
+        self.addCleanup(p.stdout.close)
+        self.addCleanup(p.kill)
+        p.stdout.readline()
+        t = self.run_('python3', CLOUD + '/cloud.py', 'running', code=1)
+        self.assertIn('asks for a card: both', t)
+        end = f'import sys; sys.path.insert(0, {CLOUD!r}); import cloud; cloud.end_fleets(20); print(cloud.fleets())'
+        self.assertIn(f'(pid {p.pid}) is told to stop', self.run_('python3', '-c', end))
+        self.assertEqual(p.wait(5), -15)
+        self.assertEqual(self.run_('python3', '-c', end), '[]\n')
+
     def test_what_is_rented(self):
         t = self.run_('python3', CLOUD + '/cloud.py', 'running', code=1)
         self.assertIn('rented in Azure: vm-farm-1-0\n', t)
-        self.assertIn('signed in to: pretend', self.run_('python3', CLOUD + '/cloud.py', 'check'))
+        t = self.run_('python3', CLOUD + '/cloud.py', 'check', code=1)
+        self.assertIn('signed in to: pretend', t)
+        self.assertIn('vm.py prep comes first', t)
+        self.assertIn('YES: 1.00 dollars', self.run_('python3', CLOUD + '/cloud.py', 'fits', 'can', '1'))
         self.assertIn('0.00 dollars spent', self.run_('python3', CLOUD + '/money/guard.py', 'today'))
 
 

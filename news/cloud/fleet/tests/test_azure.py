@@ -117,7 +117,7 @@ class Azure(V.Base):
     def clean(self):
         self.assertEqual(self.there(), [], self.text())
         self.assertTrue(all(x.get('done') for x in self.book()))
-        self.assertFalse(os.path.exists(self.memory + '/fleet/running.json'))
+        self.assertFalse(os.path.exists(self.memory + '/fleet/running-azure.json'))
 
     def test_the_whole_way(self):
         """the first start loads the models and keeps them; two folders of orders; one clip that cannot be made"""
@@ -158,6 +158,28 @@ class Azure(V.Base):
         self.assertIn('is still on: going on with it', self.text())
         self.assertEqual(self.calls().count('deployment group create'), 1)
         self.assertEqual(len([x for x in os.listdir(a + '-clips') if x.endswith('.mp4')]), 5)
+        self.clean()
+
+    def test_a_further_order(self):
+        """the same machine makes the orders of a second call as its next job: one start, and the model is loaded again"""
+        a = pretend.orders(self.T + '/a', {f'M{i}': 1 for i in range(6)})
+        b = pretend.orders(self.T + '/b', {'N1': 2}, voice=b'another voice')
+        self.env['PRETEND_S'] = '1'
+        p = self.begin(a, '--go')
+        self.machine()
+        V.until(lambda: 'of 6: ' in self.text(), 90, 'a first clip: ' + self.text()[-900:])
+        r = subprocess.run(
+            [sys.executable, FLEET + '/../vm/vm.py', 'clips', '--next', b], env=self.env, capture_output=True, text=True
+        )
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('2 of 2 pieces fit', r.stdout)
+        self.off()
+        self.assertEqual(p.wait(60), 0, self.text())
+        self.assertIn('goes on with a further order', self.text())
+        self.assertEqual(self.calls().count('deployment group create'), 1)
+        with open(b + '-clips/N1.mp4') as f:
+            self.assertRegex(f.read(), r'^1:\d+\|2:\d+$')
+        self.assertEqual(sum(n.endswith('job.log') for n in self.S.b), 2)
         self.clean()
 
     def test_no_free_machine(self):

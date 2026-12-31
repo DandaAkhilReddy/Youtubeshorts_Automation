@@ -7,6 +7,8 @@ finds the liveliest ones; nothing is painted, they are only made larger and a li
 
 A folder is one sentence of the presenter: pictures with a transparent background (.webp or .png), in their order; for
 example WORK/<workshop>/data/<film>/<lang>/host/S1 or the finished lines in WORK/presenter/<you>/.
+In the usual look the pictures of a film are made smaller at once (kit host --slim) and the lower body is gone: on a cover a
+straight edge would be seen. The tool says so; take the finished lines of the outfit then, they are always whole.
 Chosen: eyes open, no blink, a lively mouth (open or smiling), brows up, no bared teeth; at most two of one folder,
 because twelve pictures later the face is still the same.
 
@@ -75,6 +77,11 @@ def tool(argv):
         files = sorted(x for x in glob.glob(os.path.join(folder, "*")) if x.lower().endswith((".webp", ".png")))
         if not files:
             raise Fault(f"no pictures (.webp, .png) in {folder}")
+        with Image.open(files[0]) as one:
+            if one.height < one.width:
+                print(
+                    f"LOOK: {folder}: the lower body is cut away ({one.width} x {one.height}): take a finished line of the outfit"
+                )
         judged = []
         # the first and last pictures of a sentence are left out: there the model still settles, and often blinks
         for i in range(4, len(files) - 4, 2):

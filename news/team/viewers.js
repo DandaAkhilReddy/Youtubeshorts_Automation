@@ -7,7 +7,7 @@ export const meta = {
     {title: 'Prove', detail: 'a second pair of eyes on the reported faults'},
   ],
 };
-// args: {home, today, workshop: 'w1', languages?: ['en', 'te'], script?: 'own' | 'write', watch?: 'folder for the sheets of finish_watch.py, usual: WORK/watch', look?: 'B', work?,
+// args: {home, today, workshop: 'w1', languages?: ['en', 'te'], script?: 'own' | 'write', watch?: 'folder for the sheets of finish_watch.py, usual: WORK/watch', look?: 'A', work?,
 //        films: [{slug, name, date, files: {en: '/absolute/film.mp4', te: '...'}}]}
 const NEEDED = ['home', 'today', 'workshop', 'films'];
 // ---- the same lines in every team script: a workflow script cannot import or read a file, so the orders are files that each agent reads itself
@@ -18,8 +18,8 @@ const need = (o, what, names) =>
   });
 need(A, 'args', NEEDED);
 if (!/^(\/|[A-Za-z]:)/.test(A.home)) throw new Error('args: "home" has to be the absolute path of the repository');
-const LOOK = A.look ?? 'A';
-if (!['A', 'B'].includes(LOOK)) throw new Error("args: look is 'A' (usual) or 'B'");
+const LOOK = A.look ?? 'B';
+if (!['A', 'B'].includes(LOOK)) throw new Error("args: look is 'B' (usual: the whole screen) or 'A'");
 const WORK = A.work ?? `${A.home}/news/work`;
 const show = (v) => (typeof v === 'string' ? v : JSON.stringify(v, null, 1));
 /** the message for one agent: which order it reads, its values, the reports of those before it */
@@ -98,14 +98,14 @@ const values = (f) => ({
   SLUG: f.slug,
   DATE: f.date,
   LANGUAGES: languages,
-  LOOK: LOOK === 'B' ? 'B: read look-b.md beside your order, it goes before film.md' : undefined,
+  LOOK: LOOK === 'A' ? 'A: read look-a.md beside your order, it goes before film.md' : undefined,
   'THE FILMS': f.files,
   WATCH: `${A.watch ?? `${WORK}/watch`}/${f.slug}`,
   STORY: `${WORK}/days/${f.date}/${f.slug}`,
   POSTING: `${WORK}/days/${f.date}/${f.slug}/posting`,
   SHOP,
   FILM: `${SHOP}/data/${f.slug}`,
-  SCRIPT: A.script ?? 'write',
+  SCRIPT: f.script ?? A.script ?? 'write',
 });
 
 const seen = await pipeline(

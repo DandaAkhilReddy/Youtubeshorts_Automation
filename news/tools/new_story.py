@@ -8,15 +8,17 @@
   --script your text; without it an empty script.txt waits for you. Then write it and call "draft"
 
 "draft" cuts script.txt into story.json: a paragraph becomes a scene, a marker {like_this} stands before every sentence
-and, in a long sentence, about every three seconds inside it. It also writes the empty rows of PICTURES.md, one for
-each marker. The words are never changed. Read the result and move what does not fit: a marker belongs before the word
-at which the picture should change. The other languages stay empty until you write them, with the SAME markers in each
-scene. --again writes over a story.json that is there already.
+and, in a sentence of more than five seconds, inside it too. It also writes the empty rows of PICTURES.md, one for each
+marker. The words are never changed; only a call to comment, follow or share is left out, and named. Read the result and
+move what does not fit: a marker belongs before the word at which the picture should change. The other languages stay
+empty until you write them, with the SAME markers in each scene. --again writes over a story.json that is there already.
 
-A good script: 160 to 230 English words (65 to 90 seconds, never over 176), the unbelievable thing in the first
-sentence, one thing at a time, every number written the way it is spoken, at the end the beats of RULES.md section 15
-(the story and the viewer, the comments and the next topic, one friend to send it to). The last scene is "outro" with
-the marker {sub}: the sentence that is the same in every film, so that the presenter's clip for it is made only once.
+A good script: 160 to 220 English words (65 to 90 seconds, never over 176). It begins with two short sentences, the hit and
+then the famous name with the proven fact (RULES.md section 4), says one thing at a time, writes every number the way it is
+spoken, and ends with one what-if question. No call to comment, to follow or to share: verbatim.py leaves such sentences out.
+The last scene is "outro" with the marker {end}: the sentence that is the same in every film ("Thank you for subscribing to
+<your channel>!"), so that the presenter's clip for it is made only once. "draft" writes it from the title of your channel;
+other words of yours: "thanks" in news/config.json (tools/story.py says which markers it needs).
 """
 
 import datetime
@@ -25,16 +27,13 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # also with "python3 -I"
+import pattern  # noqa: E402
 import story as st  # noqa: E402
 import where  # noqa: E402
 
-LONG = 2.7  # seconds of voice after which a new picture is due (3 at most; other languages are often slower)
+LONG = 4.4  # seconds of voice after which a new picture is due (5 at most; other languages are often slower, and a pause follows)
 LETTERS = 17.0  # letters a second, as in whole.py
 SMALL = set("the and but for you your are was with that this from they them its it's has have not all who how".split())
-OUTRO = {
-    "en": "{{sub}}Subscribe to {title} so you don't miss it.",
-    "te": "{{sub}}Miss అవ్వకుండా {title} channel subscribe చేయండి.",
-}
 
 
 def option(args, name):
@@ -69,10 +68,10 @@ def with_markers(text):
     for i in range(1, len(words) + 1):
         if i < len(words) and not st.ends_sentence(words[i - 1]):
             continue
-        # one sentence from start to i: cut it, best after a comma, into parts of 1.3 to LONG seconds
+        # one sentence from start to i: cut it, best after a comma, into parts of 2 to LONG seconds
         a = start
         while seconds(a, i) > LONG + 0.1:
-            fit = [k for k in range(a + 1, i) if 1.3 <= seconds(a, k) <= LONG and seconds(k, i) >= 1.3]
+            fit = [k for k in range(a + 1, i) if 2 <= seconds(a, k) <= LONG and seconds(k, i) >= 2]
             if not fit:
                 break
             comma = [k for k in fit if words[k - 1][-1] in ",;:"]
@@ -102,7 +101,7 @@ def scenes_of(script):
         parts = [" ".join(sentences[i : i + 3]) for i in range(0, len(sentences), 3)]
     scenes = []
     for n, text in enumerate(parts):
-        name = "wow" if n == 0 else "question" if n == len(parts) - 1 and "?" in text else f"part{n + 1}"
+        name = "wow" if n == 0 else "whatif" if n == len(parts) - 1 and "?" in text else f"part{n + 1}"
         scenes.append({"id": name, "narration": {x: with_markers(text) if x == st.LEAD else "" for x in st.LANGUAGES}})
     return scenes
 
@@ -111,22 +110,24 @@ def draft(folder, again=False):
     script = st.text(os.path.join(folder, "script.txt")).strip()
     if not script:
         sys.exit(f"{folder}/script.txt is empty: write your text into it first, then draft again")
+    parts = []
+    for part in re.split(r"\n\s*\n", script):
+        kept = [x for x in pattern.sentences(part) if not pattern.call(x)]
+        for x, what in pattern.calls(part):
+            print(f'left out ({what}): "{x}"')
+        parts += [" ".join(kept)] if kept else []
+    script = "\n\n".join(parts)
     target = os.path.join(folder, "story.json")
     old = st.read(target, {})
     if old.get("scenes") and not again:
         sys.exit(f"{target} has scenes already: --again writes over them")
-    channel = where.CONFIG.get("channel") or {}
-    ending = {
-        x: OUTRO[x].format(title=(channel.get(x) or {}).get("title", "this channel")) if x in OUTRO else ""
-        for x in st.LANGUAGES
-    }
     data = {
         # version 2 and "short3" are what the voice recorder of this repository (src/tts) asks for: up to 179 seconds
         "schemaVersion": 2,
         "format": "short3",
         "topicId": os.path.basename(folder),
         "title": old.get("title") or os.path.basename(folder),
-        "scenes": [*scenes_of(script), {"id": "outro", "narration": ending}],
+        "scenes": [*scenes_of(script), {"id": "outro", "narration": {x: st.thanks(x) for x in st.LANGUAGES}}],
     }
     st.write(target, data)
     rows = []
@@ -148,9 +149,11 @@ def write_pictures(folder, title, rows):
         print(f"PICTURES.md is kept as it is; the new rows are in {path}")
     text = f"""# Pictures: {title}
 
-One row for each marker: a new picture every 1.5 to 3 seconds. "where" is
-- with: with the presenter below. The thing has to be large in the upper half
-- alone: the picture has the whole screen
+One row for each picture: a new one every 2.5 to 5 seconds, one place and one event for a sentence, about 24 in a film of 78
+seconds. A picture may stand over several markers. "where" is
+- with: with the presenter below. The thing has to be large in the upper 60 percent of the screen
+- alone: the picture has the whole screen: choose the upright part of it that is seen
+- effect: our effects over the real picture (the opening, the real post, four to six more moments, the way back at the end)
 - either
 
 Most of the seconds should be real: videos, photographs, documents and posts of the story itself, and the flight over
@@ -159,6 +162,10 @@ the real map. The rest are your own drawings, and they say so on the picture.
 | nr | marker | words | what is shown | piece (folder in material/) | where |
 |---|---|---|---|---|---|
 {chr(10).join(rows) or "(no rows yet)"}
+
+## The face or thing that everybody knows (first picture and cover), and its source
+
+## The real post or headline (large on the screen before second 15)
 
 ## The first picture: three ideas, and why this one
 1.

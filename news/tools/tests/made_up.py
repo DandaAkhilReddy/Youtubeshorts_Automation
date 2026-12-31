@@ -10,6 +10,7 @@ import os
 import shutil
 import sys
 import tempfile
+import wave
 
 WORK = tempfile.mkdtemp(prefix="news-test-")
 atexit.register(shutil.rmtree, WORK, True)
@@ -23,11 +24,16 @@ import where  # noqa: E402
 
 st.LANGUAGES, st.LEAD = ["en", "te"], "en"
 where.LANGUAGES = st.LANGUAGES
-where.CONFIG = {"languages": st.LANGUAGES, "channel": {"en": {"title": "Test Channel"}}, "outfits": ["blazer"]}
+where.CONFIG = {
+    "languages": st.LANGUAGES,
+    "channel": {"en": {"title": "Test Channel"}, "te": {"title": "Test Channel"}},
+    "accounts": [{"on": "YouTube", "name": {"en": "test", "te": "testte"}}, {"on": "Instagram", "name": "test"}],
+    "outfits": ["blazer"],
+}
 
-SCRIPT = """Imagine a lighthouse that says good evening to every single ship. Every night a small robot climbs the stairs, and it waves at the ships.
+SCRIPT = """Your lighthouse knows your name! The robot Pip already says good evening to every single ship!
 
-Nobody told it to do that. It started in March, after a storm broke the big lamp. The robot is called Pip, and it weighs 12 kg.
+Every night it climbs the stairs, and it waves at the ships. Nobody told it to do that. It started in March, after a storm broke the big lamp. The robot weighs 12 kg.
 
 Here is how it works. Pip has one camera and one lamp. When a ship comes near, it looks for the name on the side. Then it blinks a greeting.
 
@@ -43,7 +49,7 @@ So Pip keeps its lamp. The ships now bring batteries with them. A school wants t
 
 It is a small thing. Still, sailors say the sea feels less empty. You could learn something from that.
 
-So tell me honestly. Would you give up a hot shower for a robot that says hello? Or is that a silly trade?
+So think about it honestly. Would you give up a hot shower for a robot that says hello? Or is that a silly trade? Tell me in the comments! Thank you for subscribing to Test Channel!
 """
 
 
@@ -61,6 +67,18 @@ def make(slug="made-up", date="2026-01-31"):
         s["narration"]["te"] = s["narration"]["en"]
     st.write(os.path.join(folder, "story.json"), data)
     return folder
+
+
+def line(folder, text, frames=100, pictures=100, **more):
+    """A finished sentence, as news/presenter/ending.py makes one: a steady sound, empty pictures."""
+    words = [{"text": w, "start": 0.1 + n * 0.3, "end": 0.35 + n * 0.3} for n, w in enumerate(text.split())]
+    st.write(folder + "/line.json", {"text": text, "frames": frames, "words": words, **more})
+    os.makedirs(folder + "/cut", exist_ok=True)
+    for n in range(pictures):
+        open(f"{folder}/cut/f-{n:04d}.webp", "wb").close()
+    with wave.open(folder + "/voice.wav", "wb") as f:
+        f.setparams((1, 2, 48000, 0, "NONE", ""))
+        f.writeframes((st.need_numpy().ones(frames * 1600) * 500).astype("<i2").tobytes())
 
 
 def words_file(scenes, lang, pace, frames_after=14):

@@ -9,7 +9,7 @@ import {core, filesOf, json, KIT, photos, PYTHON} from './lib.mjs';
 import {drawnFrom} from './print.mjs';
 
 const kit = await core();
-const {planFilm, estimateWords, REGISTRY, REEL, JUMP, piecesOfClip, setStage, setPhotos, placeOf} = kit;
+const {planFilm, estimateWords, REGISTRY, CALM, REEL, SPLIT, JUMP, piecesOfClip, setStage, setPhotos, placeOf} = kit;
 const credit = {
   what: 'x',
   url: 'https://x.example',
@@ -110,7 +110,7 @@ test('the example: both languages, the same blocks, 34 to 46 percent of the pres
     assert.equal(p.form, 'reel');
     assert.equal(p.moments[0].from, 0);
     assert.equal(p.moments.at(-1).to, p.frames);
-    assert.ok(p.moments.at(-1).line.includes('subscribe-'));
+    assert.ok(p.moments.at(-1).line.includes('thanks'));
     const there = p.moments.reduce((n, m) => n + m.frames, 0) / p.frames;
     assert.ok(there >= 0.34 && there <= 0.46, `${there}`);
     assert.ok(
@@ -196,7 +196,7 @@ test('the pictures: 1.5 to 3 seconds in both layouts, over 4 refused, six words 
     s[1].shots[0].title = 'EXTRAORDINARILY COMPLICATED INTERNATIONALLY MANUFACTURED';
   }, '84 at least');
 });
-test('the whole screen: upright and large pieces fill it, a wide video fills it when what matters fits, else it stands as wide as the screen', () => {
+test('no empty space: every piece fills its place; a wide one without a box is cut out of its middle and named; one that is too small is refused; one single piece may be a strip', () => {
   const fill = (change, id) => shot(planOf(with_(change)), id).extra.fill;
   const same = () => {};
   assert.equal(fill(same, 'rocket.1'), true); // 2160 x 1900
@@ -207,16 +207,29 @@ test('the whole screen: upright and large pieces fill it, a wide video fills it 
     fill((s) => {
       s[0].shots[2].crop = 'screen';
     }, 'hook.3'),
-    undefined,
-  ); // all of it
+    true,
+    'no box: its middle',
+  );
   assert.equal(fill(same, 'hook.1'), true); // the same video above the seam
   const box = (b) =>
     fill((s) => {
       s[0].shots[2].crop = {box: b};
     }, 'hook.3');
   assert.equal(box([1300, 200, 560, 640]), true);
-  assert.equal(box([1000, 200, 900, 640]), undefined, 'too wide');
-  assert.equal(box([1300, 760, 300, 300]), undefined, 'it would lie under the caption');
+  assert.equal(box([1000, 200, 900, 640]), true, 'too wide: its middle');
+  assert.equal(box([1300, 760, 300, 300]), true);
+  for (const b of [
+    [1000, 200, 900, 640],
+    [1300, 760, 300, 300],
+  ])
+    assert.ok(
+      planOf(
+        with_((s) => {
+          s[0].shots[2].crop = {box: b};
+        }),
+      ).notes.some((n) => /not all of their "crop" is seen.*hook\.3 robots\.rover \(up to 6\d\d px wide/.test(n)),
+      `${b}`,
+    );
   assert.equal(
     fill((s) => {
       s[0].shots[2].fill = true;
@@ -233,19 +246,71 @@ test('the whole screen: upright and large pieces fill it, a wide video fills it 
     }),
   );
   assert.equal(shot(small, 'rocket.4').extra.fill, undefined);
-  assert.ok(!small.problems.some((x) => x.includes('enlarged')), small.problems.join('\n'));
+  assert.ok(
+    small.problems.some((x) => /rocket\.4: leaves empty space above and below its picture: 480 x 270 px/.test(x)),
+    small.problems.join('\n'),
+  );
   assert.ok(
     planOf(
       with_((s) => {
         s[0].shots[2].crop = 'screen';
       }),
-    ).notes.some((n) => /would fill it with a "crop".*hook\.3 robots\.rover \(up to 6\d\d px wide/.test(n)),
+    ).notes.some((n) => /cut out of their middle.*hook\.3 robots\.rover/.test(n)),
   );
+  // in both layouts
+  bad((s) => {
+    s[0].shots[2].fill = false;
+  }, 'shot hook.3: leaves empty space above and below its picture ("fill": false)');
+  bad((s) => {
+    s[0].shots[0].fill = false;
+  }, 'shot hook.1: leaves empty space above and below its picture ("fill": false)');
+  bad((s) => {
+    Object.assign(s[0].shots[0], {plate: 'robots.small', crop: 'screen', speed: 1});
+  }, 'shot hook.1: leaves empty space above and below its picture: 480 x 270 px');
+  // the only proof, and nowhere larger: one of them in a film, and its author says why
+  const strip = {crop: 'screen', strip: 'the only proof, nowhere larger'};
+  assert.ok(!problems((s) => Object.assign(s[0].shots[2], strip)).includes('empty space'));
+  bad((s) => {
+    Object.assign(s[0].shots[2], strip);
+    Object.assign(s[1].shots[3], {...strip, plate: 'robots.small'});
+  }, 'one in a film at most');
+  bad((s) => {
+    Object.assign(s[0].shots[2], {...strip, strip: 'so'});
+  }, '"strip" says in some words why');
+});
+test('an older film with "strips": true keeps its strips and its pages as they were; no other look has the word', () => {
+  const change = (older) => (s, f) => {
+    s[0].shots[2].crop = 'screen'; // wide, no box
+    Object.assign(s[0].shots[0], {plate: 'robots.small', crop: 'screen', speed: 1}); // too small above the presenter
+    s[1].shots[3].fill = false;
+    Object.assign(s[3].shots[0], {use: 'post', plate: 'robots.headline', crop: 'screen'});
+    for (const k of ['speed', 'from']) delete s[3].shots[0][k];
+    s[3].shots[1] = {at: 'car', use: 'clip', plate: 'robots.rover', about: 'x', crop: {box: [420, 80, 560, 520]}};
+    if (older) f.strips = true;
+  };
+  const [now, older] = [false, true].map((o) => planOf(with_(change(o))));
+  const empty = (p) => p.problems.filter((x) => /empty space/.test(x));
+  assert.ok(empty(now).length);
+  assert.ok(now.notes.some((n) => n.includes('"strips": true at the top of film.json')));
+  assert.deepEqual(empty(older), []);
+  assert.equal(shot(older, 'hook.1').extra.fill, undefined);
+  assert.equal(shot(older, 'hook.3').extra.fill, undefined);
+  assert.equal(
+    shot(older, 'hook.3').extra.strip,
+    undefined,
+    'the plan of the film stays the same: no piece is drawn again',
+  );
+  assert.equal(shot(older, 'end.1').extra.under, undefined);
+  assert.equal(shot(older, 'india.6').extra.under, 'robots.globe', 'on the whole screen it was there before');
+  assert.equal(shot(older, 'india.1').extra.fill, true, 'what filled its place goes on filling it');
+  bad((s, f) => {
+    f.strips = 'yes';
+  }, '"strips" is true or left away');
 });
 test("where things stand on the whole screen: over the caption, as wide as the screen, inside the band left of YouTube's buttons", () => {
   const p = planOf(
     with_((s) => {
-      s[0].shots[2].crop = 'screen';
+      Object.assign(s[0].shots[2], {crop: 'screen', strip: 'the only proof, nowhere larger'});
     }),
   );
   setStage(undefined, 'reel');
@@ -278,6 +343,18 @@ test('a page has the last real picture behind it, soft, and its files travel wit
       .flatMap(([, f]) => f)
       .includes('real/robots/globe/photo.webp'),
   );
+  // above the presenter too, and the author may name another one
+  const above = with_((s) => {
+    Object.assign(s[3].shots[0], {use: 'post', plate: 'robots.headline', crop: 'screen'});
+    for (const k of ['speed', 'from']) delete s[3].shots[0][k];
+    s[3].shots[1] = {at: 'car', use: 'clip', plate: 'robots.rover', about: 'x', crop: {box: [420, 80, 560, 520]}};
+  });
+  assert.equal(shot(planOf(above), 'end.1').style, 'split');
+  assert.equal(shot(planOf(above), 'end.1').extra.under, 'robots.globe');
+  above.scenes[3].shots[0].under = 'robots.weld';
+  assert.equal(shot(planOf(above), 'end.1').extra.under, 'robots.weld');
+  above.scenes[3].shots[0].under = 'robots.nothing';
+  assert.match(planOf(above).problems.join(), /"under" is a real piece, "film\.id", not "robots\.nothing"/);
 });
 test('a wide video of 720 lines, cut upright, fills the whole screen without a problem, a smaller one does not', () => {
   const at = (w, h, box) => {
@@ -471,6 +548,72 @@ test('the stage of a "reel" film does not stay for the next one; the form is in 
   assert.deepEqual([...kit.CAPTION], [56, 1330, 936, 1490]);
   assert.notDeepEqual([...kit.SUBJECT], subject);
   assert.equal(drawnFrom(p, 0, 60).at(-1), 'reel');
+});
+test('"upper": 60: the story has the upper 60 percent; caption, picture and presenter stand one under the other, and it does not stay for the next film', () => {
+  const upper = (change = () => {}) => with_((s, f) => ((f.upper = 60), change(s, f)));
+  const old = planOf(example);
+  const seam = kit.SEAM;
+  assert.deepEqual([seam, kit.high(), kit.UPPER], [1000, 1062, undefined]);
+  for (const lang of ['en', 'te']) {
+    const p = planOf(upper(), lang);
+    assert.deepEqual(p.problems, [], lang);
+    assert.equal(p.upper, 60);
+    assert.deepEqual([kit.SEAM, kit.high(), kit.UPPER], [Math.round(0.6 * kit.H), 1214, 60]);
+    const [, top, , bottom] = kit.CAPTION_SEAM;
+    assert.ok(
+      kit.ABOVE_SEAM[3] <= top && top < kit.SEAM && bottom <= kit.PLACE.split.head,
+      'the caption is over the hair',
+    );
+    // on the whole screen nothing is different
+    assert.deepEqual([...kit.CAPTION], [136, 1218, 944, 1382]);
+    // they come up where the picture had the whole screen and go down where it gets it back; not at the ends of the film
+    const {moments} = p;
+    assert.ok(!moments[0].rise && !moments.at(-1).sink);
+    for (const m of moments) {
+      assert.equal(!!m.rise, m.from > 0 && !moments.some((o) => o.to === m.from), m.id);
+      assert.equal(!!m.sink, m.to < p.frames && !moments.some((o) => o.from === m.to), m.id);
+    }
+    assert.ok(moments.some((m) => m.rise) && moments.some((m) => m.sink));
+  }
+  // a film without it is planned as it always was, also after one with it
+  assert.deepEqual(planOf(example), old);
+  assert.ok(!('upper' in old) && !old.moments.some((m) => 'rise' in m || 'sink' in m));
+  assert.deepEqual([kit.SEAM, kit.high(), kit.UPPER], [1000, 1062, undefined]);
+  // both are in the fingerprint of what is drawn
+  const p = planOf(upper());
+  assert.equal(drawnFrom(p, 0, 60).at(-1), 60);
+  const s = p.moments.find((m) => m.sink);
+  const drawn = (plan) => JSON.stringify(drawnFrom(plan, s.from, s.to));
+  assert.notEqual(drawn(p), drawn({...p, moments: p.moments.map((m) => ({...m, sink: undefined}))}));
+});
+test('"upper" is 60, and only in a "reel" film', () => {
+  bad((s, f) => (f.upper = 55), '"upper" is 60');
+  bad((s, f) => (f.upper = '60'), '"upper" is 60');
+  bad((s, f) => {
+    f.upper = 60;
+    delete f.form;
+  }, 'in a film with "form": "reel"');
+});
+test('"upper": 60 has the slow pace: a picture may stay 7 seconds; over 5 and under 2 are named', () => {
+  const slow = (change) =>
+    planOf(
+      with_((s, f) => {
+        s[1].shots.splice(1);
+        s[1].shots[0].stay = true;
+        change(f);
+      }),
+    );
+  const [p, half] = [slow((f) => (f.upper = 60)), slow(() => {})];
+  const n = shot(p, 'rocket.1').to - shot(p, 'rocket.1').from;
+  assert.ok(n > CALM.longest && CALM.longest > SPLIT.longest, `${n} frames`);
+  assert.match(p.problems.join('\n'), /rocket\.1: .*7\.0 s at most in a "reel" film/);
+  assert.match(half.problems.join('\n'), /rocket\.1: .*4\.0 s at most in a "reel" film/);
+  const quick = planOf(with_((s, f) => (f.upper = 60))).notes.join('\n');
+  assert.match(quick, /under 2 s, hardly seen/);
+  // the loop, the last picture of the film, is 28 to 46 pictures long on purpose
+  assert.doesNotMatch(quick, /hardly seen:[^\n]*outro/);
+  assert.doesNotMatch(planOf(example).notes.join('\n'), /under 2 s/);
+  assert.match(quick, /shots a minute; a new picture every 2\.5 to 5 seconds is 12 to 24/);
 });
 test('the soft copy: the same numbers every time, a dark picture is lifted, no CSS blur', async () => {
   const {build} = await import('esbuild');

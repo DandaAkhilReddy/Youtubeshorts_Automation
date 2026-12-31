@@ -231,17 +231,34 @@ def sound_under(path, at, n):
     return np.concatenate([front, a, back])
 
 
-def boxes(f, every=24, place=None, long=320):
+def same_clock(film, voice):
+    """Does the voice track lie under the sound of the film? -> (ms beside it, how alike: 1 = the same). Both are laid over
+    each other in the band of speech, for the whole film."""
+    a, b = (sound(p).astype(np.float32).copy() for p in (film, voice))
+    n = min(len(a), len(b))
+    N = 1 << (2 * n - 1).bit_length()
+    hz = np.fft.rfftfreq(N, 1 / SR)
+    A, B = (np.fft.rfft(x[:n], N) * ((hz > 300) & (hz < 3400)) for x in (a, b))
+    c, w = np.fft.irfft(A * np.conj(B), N), SR // 2
+    c = np.concatenate([c[-w:], c[: w + 1]])
+    k = int(np.argmax(c)) - w
+    return 1000 * k / SR, float(c.max() / (np.sqrt((np.abs(A) ** 2).sum() * (np.abs(B) ** 2).sum()) + 1e-9) * N / 2)
+
+
+def boxes(f, every=24, place=None, long=320, moves=None):
     """The face in every picture: middle x, middle y, half size. It is looked for in every 24th picture (the presenter
     sits still), between them a straight line, smoothed as in syncnet_python.
-    place: x0, y0, x1, y1 in which the middle of the face must lie"""
+    place: x0, y0, x1, y1 in which the middle of the face must lie
+    moves: (first, last) so many pictures at the beginning and at the end in which the presenter comes up or goes down: there
+    every picture is looked at. Without it the crop stands beside the mouth for the whole first second."""
     at, found, last = [], [], None
-    for i in sorted({*range(0, len(f), every), len(f) - 1}):
+    first, end = (min(len(f), moves[0]), max(0, len(f) - moves[1])) if moves else (0, len(f))
+    for i in sorted({*range(0, len(f), every), len(f) - 1, *range(first), *range(end, len(f))}):
         q = [b for b in faces(f[i], long) if b[4] > 0.6]
         if place:
             q = [b for b in q if place[0] < (b[0] + b[2]) / 2 < place[2] and place[1] < (b[1] + b[3]) / 2 < place[3]]
         if last is not None:
-            q = [b for b in q if overlap(b, last) > 0.2]
+            q = [b for b in q if overlap(b, last) > (0.05 if i < first or i >= end else 0.2)]
         if not q:
             continue
         size = lambda b: (b[2] - b[0]) * (b[3] - b[1])
@@ -315,8 +332,8 @@ def mouths(f, b):
 MADE = 4  # goes up when the measuring changes, so that old results are not used again
 
 
-def name(video, voice, at=0.0, seconds=None, place=None, long=320, crop=None):
-    k = [MADE, at, seconds, place, long, crop]
+def name(video, voice, at=0.0, seconds=None, place=None, long=320, crop=None, moves=None):
+    k = [MADE, at, seconds, place, long, crop, *([moves] if moves else [])]
     for p in (video, voice):
         s = os.stat(p)
         k += [os.path.realpath(p), s.st_size, s.st_mtime_ns]
@@ -332,10 +349,10 @@ def hear(o, voice, at, n):
     return C.read_json(f)
 
 
-def measure(video, voice, at=0.0, seconds=None, place=None, long=320, crop=None):
+def measure(video, voice, at=0.0, seconds=None, place=None, long=320, crop=None, moves=None):
     """-> v: the pictures as SyncNet sees them; a, a4: the sound as it hears it, every 20 and every 40 ms; box: the face;
     m: the mouths; say, when, sure: the speech sounds; loud: dB, every 10 ms. None when there is no face."""
-    o = name(video, voice, at, seconds, place, long, crop)
+    o = name(video, voice, at, seconds, place, long, crop, moves)
     if os.path.exists(o + '.npz'):
         return dict(np.load(o + '.npz'))
     C.need('ffmpeg', 'ffprobe')
@@ -343,7 +360,7 @@ def measure(video, voice, at=0.0, seconds=None, place=None, long=320, crop=None)
     h = hear(o, voice, at, n)
     drop('phones')
     f = frames(video, at, seconds, crop=crop)[:n]
-    b = boxes(f, place=place, long=long)
+    b = boxes(f, place=place, long=long, moves=moves)
     drop('face')
     if b is None:
         return None

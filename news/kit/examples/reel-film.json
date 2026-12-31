@@ -1,6 +1,6 @@
 {
  "film": "ex-reel", "version": 2, "format": "news", "form": "reel", "share": 40, "title": "A reel film: the presenter below about 40 percent of the time, between that the pictures have the whole screen", "gold": "",
- "captions": {"en": {"write": {"Six lakh": "6 lakh", "twenty-four": "24"}}, "te": {"write": {"ఆరు లక్షల": "6 lakh", "ఇరవై నాలుగు": "24", "మీ ఛానెల్": "Your Telugu Channel"}}},
+ "captions": {"en": {"keep": ["Your Channel"], "write": {"Six lakh": "6 lakh", "twenty-four": "24"}}, "te": {"write": {"ఆరు లక్షల": "6 lakh", "ఇరవై నాలుగు": "24", "మీ ఛానెల్": "Your Telugu Channel"}}},
  "map": {"places": {"delhi": {"at": [28.6186, 77.2432], "name": {"en": "New Delhi", "te": "న్యూ ఢిల్లీ"}}}, "areas": {"india": {"is": "India", "name": "INDIA", "label": [22.6, 79.2]}}},
  "scenes": [
   {"id": "hook",
@@ -36,14 +36,16 @@
     {"at": "gpus", "closer": true, "crop": "line", "about": "20,000 more", "do": [{"at": "more", "act": "mark", "words": "20,000 GPUs"}]}],
    "moments": [{"id": "S2", "from": "catch", "to": "come", "style": "split", "room": "developer_monitors"}]},
   {"id": "end",
-   "narration": {"en": "{ask}So now tell me: would you let {car}a robot drive your own car? [pause] {line}Subscribe to Your Channel {miss}so you don't miss it.", "te": "{ask}ఇప్పుడు మీరే చెప్పండి: మీ car ని {car}ఒక robot నడిపితే, ఎక్కుతారా? [pause] {line}Miss అవ్వకుండా మీ ఛానెల్ channel {miss}subscribe చేయండి."},
+   "narration": {"en": "{ask}So now tell me: would you let {car}a robot drive your own car? [pause] {end}Thank you {follow}for {sub}subscribing to {name}Your {last}Channel!", "te": "{ask}ఇప్పుడు మీరే చెప్పండి: మీ car ని {car}ఒక robot నడిపితే, ఎక్కుతారా? [pause] {end}మీ ఛానెల్ {follow}ని {sub}subscribe చేసుకున్న {name}అందరికీ thank you {last}so much!"},
    "shots": [
     {"at": "@start", "use": "clip", "plate": "robots.rover", "about": "the robot of the first picture again", "from": 1, "speed": 0.6, "when": "2022", "crop": {"box": [280, 60, 1060, 960]}},
     {"at": "car", "closer": true, "crop": {"box": [420, 80, 560, 520]}, "about": "closer: nobody sits in it"},
-    {"at": "line", "use": "picture", "plate": "robots.globe", "about": "the globe once more, closer", "crop": {"box": [900, 200, 900, 860]}, "title": {"en": "YOUR CHANNEL", "te": "YOUR TELUGU CHANNEL"}, "when": "17 Feb 2026"},
-    {"at": "miss", "use": "clip", "plate": "robots.rover", "about": "back to the first picture", "from": 0.4, "speed": 0.6, "when": "2022", "crop": {"box": [280, 60, 1060, 960]}}],
+    {"at": "end", "use": "follow", "plate": "desk", "keep": "none", "about": "where to find the presenter: three accounts, their buttons are pressed on the words",
+     "title": "FOLLOW + SUBSCRIBE", "accounts": [{"on": "YouTube", "name": {"en": "yourchannel", "te": "yourtelugu"}}, {"on": "Instagram", "name": "yourname"}, {"on": "LinkedIn", "name": "yourname"}],
+     "do": [{"at": "follow", "act": "tap", "n": 1, "after": 2}, {"at": "sub", "act": "tap", "n": 2, "after": 2}, {"at": "sub", "act": "tap", "n": 3, "after": 11}, {"at": "name", "act": "mark", "after": 8}]},
+    {"at": "last", "after": 10, "use": "clip", "plate": "robots.rover", "about": "back to the first picture", "from": 0.4, "speed": 0.6, "when": "2022", "crop": {"box": [280, 60, 1060, 960]}}],
    "moments": [
-    {"id": "S3", "from": "ask", "to": "line", "style": "split", "room": "developer_monitors"},
-    {"id": "S4", "from": "line", "to": "@end", "style": "split", "room": "developer_monitors", "line": {"en": "subscribe-en", "te": "subscribe-te"}}]}
+    {"id": "S3", "from": "ask", "to": "end", "style": "split", "room": "developer_monitors"},
+    {"id": "S4", "from": "end", "to": "@end", "style": "split", "room": "developer_monitors", "line": "thanks"}]}
  ]
 }

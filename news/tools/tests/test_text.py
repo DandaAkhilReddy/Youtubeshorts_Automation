@@ -6,6 +6,7 @@ import os
 import unittest
 
 import made_up
+import pattern
 import story as st
 import verbatim
 import where
@@ -29,13 +30,21 @@ class NewStory(unittest.TestCase):
             self.assertTrue(os.path.exists(os.path.join(self.folder, name)), name)
         self.assertEqual(where.films()["new-story"]["date"], "2026-01-31")
         rows = st.text(os.path.join(self.folder, "PICTURES.md"))
-        self.assertIn("wow.imagine", rows)
+        self.assertIn("wow.lighthouse", rows)
 
     def test_the_draft_keeps_every_word_and_may_be_recorded(self):
         self.assertEqual(quiet(verbatim.check, self.folder)[0], 0)
         bad, said = quiet(whole.check, self.folder, 40)
         self.assertEqual(bad, 0, said)
         self.assertIn("RIGHT", said)
+
+    def test_the_calls_of_an_older_ending_are_left_out(self):
+        scenes = st.read(os.path.join(self.folder, "story.json"))["scenes"]
+        self.assertEqual([s["id"] for s in scenes[-2:]], ["whatif", "outro"])
+        self.assertNotIn("comments", scenes[-2]["narration"]["en"])
+        end = "{end}Thank you {follow}for {sub}subscribing to {name}Test {last}Channel!"
+        self.assertEqual(scenes[-1]["narration"]["en"], end)
+        self.assertIn("left out", quiet(verbatim.check, self.folder)[1])
 
     def test_a_second_story_with_the_same_name_is_refused(self):
         with self.assertRaises(SystemExit):
@@ -68,6 +77,53 @@ class Verbatim(unittest.TestCase):
         self.assertEqual(self.differ(script, "Pip is one of the first robots of the island.", [fix]), 0)
         self.assertTrue(self.differ(script, script, [fix]), "a correction has to be spoken")
         self.assertTrue(self.differ(script + " " + script, script + " " + script, [fix]), "it stands twice")
+
+    def test_a_call_may_be_left_out_and_nothing_else(self):
+        script = "Pip waves. Would you wave back? Share this with a friend!"
+        self.assertEqual(self.differ(script, "Pip waves. Would you wave back?"), 0)
+        self.assertEqual(self.differ(script, script), 0)
+        self.assertTrue(self.differ(script, "Would you wave back?"))
+        self.assertTrue(self.differ(script, script.replace("friend", "sailor")))
+
+
+class Pattern(unittest.TestCase):
+    def test_calls_and_news(self):
+        for text in (
+            "Tell me in the comments!",
+            "Please follow us for more robots.",
+            "Share this with a friend who hates dishes!",
+            "Save this for later.",
+            "Which topic do you want next?",
+            "Comments లో చెప్పండి!",
+            "మీ friends కి కూడా share చేయండి!",
+            "ఇలాంటి news కావాలంటే follow అవ్వండి!",
+        ):
+            self.assertTrue(pattern.call(text), text)
+        for text in (
+            "The share price fell.",
+            "Follow the money.",
+            "Doctors could save this patient.",
+            "Tell me who built it.",
+            "Tell me in the comments: would you let it in?",
+            "What is next for the robot?",
+        ):
+            self.assertIsNone(pattern.call(text), text)
+
+    def test_the_hit(self):
+        self.assertEqual(pattern.hit("[excited] {a}Your kitchen days are over!", "en"), [])
+        self.assertEqual(pattern.hit("మీ వంటగది రోజులు అయిపోయాయి!", "te"), [])
+        self.assertIn("asks", pattern.hit("Do you still wash your plates?", "en")[0])
+        self.assertIn("condition", pattern.hit("If you cook, your days are over!", "en")[0])
+        self.assertIn("words", pattern.hit("Over!", "en")[0])
+
+    def test_a_story(self):
+        folder, _ = quiet(made_up.make, "pattern")
+        story = st.read(os.path.join(folder, "story.json"))
+        self.assertEqual(pattern.of_story(story), [])
+        story["scenes"][-2]["narration"]["en"] += " Share it with your friends!"
+        said = " ".join(pattern.of_story(story))
+        self.assertIn("no what-if question", said)
+        self.assertIn("older ending (share)", said)
 
 
 class Checks(unittest.TestCase):
@@ -107,13 +163,13 @@ class Checks(unittest.TestCase):
         self.assertIn("begin without a marker", self.after(change))
 
     def test_other_markers_in_the_other_language(self):
-        self.assertIn("the markers differ", self.after(self.edit(0, "te", "{imagine}", "{other}")))
+        self.assertIn("the markers differ", self.after(self.edit(0, "te", "{lighthouse}", "{other}")))
 
     def test_too_long_without_a_new_picture(self):
         def change(scenes):
             scenes[2]["narration"] = {x: "{one}" + "word " * 40 + "end." for x in ("en", "te")}
 
-        self.assertIn("no marker for more than 3 seconds", self.after(change))
+        self.assertIn("no marker for more than 5 seconds", self.after(change))
 
     def test_no_last_scene(self):
         self.assertIn('"outro"', self.after(lambda scenes: scenes.pop()))

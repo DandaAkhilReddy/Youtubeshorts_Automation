@@ -3,6 +3,7 @@ import {parseNarration} from '../../../src/core/narration';
 import {musicProblems} from './music';
 import {printProblems} from './papers';
 import {layoutProblems} from './big';
+import {isVfx} from './checks';
 import type {
   Acts,
   ActSpec,
@@ -50,6 +51,8 @@ export type ShotExtras = {
     problems?: string[];
     band?: string;
     low?: number;
+    /** Cut out of its middle, because the author named no box. */ middle?: boolean;
+    /** It stands as a strip with empty space above and below: one piece of a film may. */ strip?: boolean;
     /** A video whose source changes to another scene while this shot plays: frames after the shot begins, second of the piece. */ cuts?: {
       after: number;
       second: number;
@@ -195,7 +198,9 @@ export function checkFilm(film: FilmData, langs: Lang[], reg: Registry, photos: 
       'scenes',
       'format',
       'form',
+      'upper',
       'share',
+      'strips',
       'map',
       'version',
       'part',
@@ -210,6 +215,10 @@ export function checkFilm(film: FilmData, langs: Lang[], reg: Registry, photos: 
   if (film.form !== undefined && !['split', 'reel'].includes(film.form))
     out.push(
       `film.json: "form" is "split" (the presenter below from the first frame to the last), "reel" (the presenter below and the picture on the whole screen, in turns) or left away, not ${JSON.stringify(film.form)}`,
+    );
+  if (film.upper !== undefined && (film.upper !== 60 || film.form !== 'reel'))
+    out.push(
+      `film.json: "upper" is 60 (the story has the upper 60 percent of the screen while the presenter is there) in a film with "form": "reel", or left away, not ${JSON.stringify(film.upper)}`,
     );
   if (film.form && versionOf(film) !== 2) out.push('film.json: a film with "form" has "version": 2');
   if (film.share !== undefined) {
@@ -228,6 +237,8 @@ export function checkFilm(film: FilmData, langs: Lang[], reg: Registry, photos: 
     out.push(
       'film.json: a film with "form": "reel" has "share" too (usual 40): core/share.ts counts the presenter and the real pictures in both looks',
     );
+  if (film.strips !== undefined && !(film.strips === true && film.form === 'reel'))
+    out.push('film.json: "strips" is true or left away, and only for an older film with "form": "reel"');
   if (film.form === 'reel')
     for (const m of film.scenes.flatMap((x) => x.moments ?? []))
       if (m.style !== 'split')
@@ -244,12 +255,14 @@ export function checkFilm(film: FilmData, langs: Lang[], reg: Registry, photos: 
   if (film.music !== undefined) out.push(...musicProblems(film.music));
   for (const [lang, rules] of Object.entries(film.captions ?? {})) {
     if (!['en', 'te'].includes(lang)) out.push(`captions: no language "${lang}" (en or te)`);
-    out.push(...fields(`captions.${lang}`, rules ?? {}, {}, ['write', 'tone', 'breakBefore']));
+    out.push(...fields(`captions.${lang}`, rules ?? {}, {}, ['write', 'tone', 'breakBefore', 'keep']));
     for (const [word, tone] of Object.entries(rules?.tone ?? {}))
       if (!['danger', 'success'].includes(tone))
         out.push(`captions.${lang}: the tone of "${word}" is "danger" or "success", not "${tone}"`);
     if (rules?.breakBefore !== undefined && !Array.isArray(rules.breakBefore))
       out.push(`captions.${lang}: "breakBefore" is a list of words`);
+    if (rules?.keep !== undefined && !(Array.isArray(rules.keep) && rules.keep.every((k) => typeof k === 'string')))
+      out.push(`captions.${lang}: "keep" is a list of words that stand together, ["Your Name"]`);
   }
   // stills and render take a shot, a scene, a moment or a frame by the same word: every name exists once
   const taken = new Map<string, string>();
@@ -302,8 +315,16 @@ export function checkFilm(film: FilmData, langs: Lang[], reg: Registry, photos: 
       const id = shot.id ?? `${scene.id}.${n + 1}`;
       const at = `shot ${id}`;
       cue(at, shot.at, ['@start']);
+      // a piece of our effects flies from one real thing into the next: its label changes where the picture does, not on the word
+      const flight =
+        isVfx(shot.plate) &&
+        shot !== scene.shots[0] &&
+        Number.isInteger(shot.after) &&
+        shot.after! >= -40 &&
+        shot.after! <= 60;
       if (
         shot.after !== undefined &&
+        !flight &&
         !(
           Number.isInteger(shot.after) &&
           shot.after >= (shot.at === '@start' ? -8 : 1) &&
@@ -391,13 +412,15 @@ export function checkFilm(film: FilmData, langs: Lang[], reg: Registry, photos: 
         if (p && !p.paper[k])
           out.push(`${at}: the photograph ${plate} has no paper "${k}" (it has: ${list(p.paper) || 'none'})`);
         else if (p) out.push(...printProblems(p, k, [shot.print![k]!].flat()).map((m) => `${at}: ${m}`));
-      const most = (def as ShotExtras | undefined)?.actions ?? 4;
+      const vfx = isVfx(plate);
+      const most = vfx ? 24 /* a sound on every move */ : ((def as ShotExtras | undefined)?.actions ?? 4);
       if ((shot.do?.length ?? 0) > most)
         out.push(`${at}: ${shot.do!.length} actions; ${most} at most, cut the shot in two`);
       for (const d of shot.do ?? []) {
         cue(`${at}, action "${d.act}"`, d.at, ['@start']);
         if (d.until !== undefined) cue(`${at}, action "${d.act}" until`, d.until, ['@end']);
-        if (d.after !== undefined && !(Number.isInteger(d.after) && d.after >= -12 && d.after <= 20))
+        const late = vfx && d.act === 'sound' ? 600 : 20;
+        if (d.after !== undefined && !(Number.isInteger(d.after) && d.after >= -12 && d.after <= late))
           out.push(`${at}, action "${d.act}": "after" is -12 to 20 frames; anything later needs its own cue`);
         const spec = acts[d.act];
         if (!spec) out.push(`${at}: no action "${d.act}" here (there are: ${list(acts)})`);

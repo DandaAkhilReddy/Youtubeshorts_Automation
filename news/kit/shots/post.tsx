@@ -10,6 +10,7 @@ import {
   Counter,
   enlargedIn,
   extraOf,
+  isReal,
   ownOf,
   FIELDS,
   itemsOf,
@@ -31,7 +32,7 @@ import {
 
 type Extra = {
   pile?: boolean;
-  /** A "reel" film's whole screen: the real picture shown last lies soft behind the page (the plan names it). */ under?: string;
+  /** A "reel" film, in both layouts: the real picture shown last lies soft behind the page (the plan names it). */ under?: string;
 };
 const LOOK: Look = {wide: 984, page: true, most: MOST.post};
 /** How far the card before looks out over the next one. */
@@ -99,7 +100,7 @@ const Post = (p: ShotProps) => {
   const now = camera(p, items[top]!.size, lookOf(shot), label, items[top] === main ? about : null);
   const near = clamp((now.frame.card.s / now.whole - 1.12) / 0.2); // 1: closer than the whole page
   return (
-    <Scene p={p} item={items[0]!} soft={onWhole(zone) ? softOf(x.under) : undefined}>
+    <Scene p={p} item={items[0]!} soft={softOf(x.under)}>
       {items.map((item, i) => {
         const at = landsAt(i, n, acts);
         const first = at <= PAST;
@@ -233,7 +234,12 @@ export const post: ShotDef & ShotExtras = {
   settle: (shot, zone) => settleOf(shot, zone, lookOf(shot), labelOf(shot)),
   use: 'post',
   does: 'a real post, headline, document or page as a clean card with its source; the marker goes over the spoken words. A set: several one after the other, as a pile. `plate` is "film.id", made by real/import.py',
-  fields: {...FIELDS, pile: 'a set: true (usual), each lands on the one before; false: that one slides away'},
+  fields: {
+    ...FIELDS,
+    pile: 'a set: true (usual), each lands on the one before; false: that one slides away',
+    under:
+      'only in a "reel" film: the piece whose soft picture lies behind the page; usual: the real picture shown last (the plan names it)',
+  },
   acts: {
     land: {does: 'only heard: the card comes down (at "@start")', sound: 'card@-18', args: {}, frames: 6},
     next: {
@@ -256,6 +262,9 @@ export const post: ShotDef & ShotExtras = {
       out.push(
         `"next" comes ${next} times, but ${shot.plate} has ${itemsOf(shot.plate).length} ${itemsOf(shot.plate).length > 1 ? 'pages, and the first is there from the start' : 'page: a set has several'}`,
       );
+    const under = extraOf<Extra>(shot).under;
+    if (under !== undefined && !(typeof under === 'string' && isReal(under)))
+      out.push(`"under" is a real piece, "film.id", not ${JSON.stringify(under)}`);
     if (extraOf<Extra>(shot).pile !== undefined && typeof extraOf<Extra>(shot).pile !== 'boolean')
       out.push('"pile" is true or false');
     return out;

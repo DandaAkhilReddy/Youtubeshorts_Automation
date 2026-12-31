@@ -14,7 +14,7 @@ Writes <material folder>/<nn-name>/:
                likes, replies, views (null = not told), reply_to, quotes, link, videos, photos, notes, card {"size",
                "text_to": down to here is the post without its picture, for a "crop" when it is tall}
   clip.mp4     the video, silent, at most 1080 lines, its first 60 seconds (a second one: clip-2.mp4, cuts-2.json, ...)
-  cuts.json    [{"from", "to", "shows": "", "motion"}]: pieces of 1.5 to 3 s that change at the video's own cuts, the
+  cuts.json    [{"from", "to", "shows": "", "motion"}]: pieces of 2 to 5 s that change at the video's own cuts, the
                liveliest first; no black, no standing pictures
   sheet.jpg    the video with its seconds; "#2" = this picture lies in the second piece of cuts.json. Look at it and
                write into "shows" what is really seen
@@ -43,6 +43,7 @@ CA = next(
     (f for f in (os.environ.get("SSL_CERT_FILE"), os.environ.get("CURL_CA_BUNDLE")) if f and os.path.isfile(f)), None
 )
 LONGEST, PAUSE = 60, 3  # seconds of a long video; seconds between two posts
+QUICK, SLOW = 2, 5  # seconds of a piece: as long as a picture stands in a film (RULES.md, section 5)
 LICENSE = (
     "All rights reserved; used only as a short quotation under our own explanation, with the source on the picture"
 )
@@ -308,7 +309,7 @@ RATE, W, H = 10, 48, 27
 
 
 def cuts(f, long):
-    """Pieces of 1.5 to 3 s. Cuts by ffmpeg; darkness, standing pictures and life from small grey pictures, ten a second."""
+    """Pieces of 2 to 5 s. Cuts by ffmpeg; darkness, standing pictures and life from small grey pictures, ten a second."""
     r = run(
         [
             "ffmpeg",
@@ -377,21 +378,21 @@ def cuts(f, long):
         inner = [c for c in at if a + 0.05 < c < z - 0.05]
         edge = [a, *inner, z]
         shots = [[p + (0.04 if p in at else 0), q - (0.06 if q in at else 0)] for p, q in zip(edge, edge[1:])]
-        run_ = []  # shots shorter than 1.5 s: neighbours together until it is enough
+        run_ = []  # shots that are too short: neighbours together until it is enough
         for s in shots + [None]:
-            if s and s[1] - s[0] < 1.5:
-                if run_ and s[1] - run_[0] > 3:
-                    if run_[1] - run_[0] >= 1.5:
+            if s and s[1] - s[0] < QUICK:
+                if run_ and s[1] - run_[0] > SLOW:
+                    if run_[1] - run_[0] >= QUICK:
                         made.append(run_)
                     run_ = list(s)
                 else:
                     run_ = [run_[0], s[1]] if run_ else list(s)
                 continue
-            if run_ and run_[1] - run_[0] >= 1.5:
+            if run_ and run_[1] - run_[0] >= QUICK:
                 made.append(run_)
             run_ = []
             if s:
-                k = max(1, math.ceil((s[1] - s[0]) / 3 - 1e-6))
+                k = max(1, math.ceil((s[1] - s[0]) / SLOW - 1e-6))
                 step = (s[1] - s[0]) / k
                 made += [[s[0] + step * x, s[0] + step * (x + 1)] for x in range(k)]
     out = []
@@ -403,8 +404,8 @@ def cuts(f, long):
         ]
         m = sum(life) / len(life) if life else 0
         a, z = math.ceil(a * 100 - 1e-6) / 100, math.floor(z * 100 + 1e-6) / 100
-        if m >= 0.25 and z - a >= 1.49:
-            out.append({"from": a, "to": min(z, round(a + 3, 2)), "shows": "", "motion": round(m, 1)})
+        if m >= 0.25 and z - a >= QUICK - 0.01:
+            out.append({"from": a, "to": min(z, round(a + SLOW, 2)), "shows": "", "motion": round(m, 1)})
     return sorted(out, key=lambda x: -x["motion"])
 
 
@@ -659,7 +660,7 @@ def take(num, said, home, tmp, asked):
             )
         if not good:
             notes.append(
-                f'{got["file"]}: no lively piece of 1.5 s in it (it stands still or is too short): show one picture of it, kind "still"'
+                f'{got["file"]}: no lively piece of {QUICK} s in it (it stands still or is too short): show one picture of it, kind "still"'
             )
         if min(got["size"]) < 480:
             notes.append(f'{got["file"]}: only {got["size"][0]} x {got["size"][1]} px: soft on the picture')

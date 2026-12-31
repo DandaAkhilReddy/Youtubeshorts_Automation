@@ -9,9 +9,11 @@ export {kinds, sameness, unmarked, unseen} from './checks';
 export {cueFrames, estimateWords, filmOf, pickWords, takeList, takeWords} from './words';
 export {layLines, linesOf} from './lines';
 export {SOUND_NAMES} from './sounds';
+export {shaken} from './shake';
 export * from './zones';
 export {doubtsOf, isEnd, seenIn, settleWide, sideOf, textsIn, viewOf} from '../video/wide';
 export {setPhotos} from '../video/plates';
+export {pictureOf} from '../shots/clip';
 export {partsOf, lineOf} from '../video/ScreenShot';
 export {actsOf} from './acts';
 export {slide} from '../video/Host';
@@ -21,5 +23,5 @@ export {chapterList, clockOf, joinDay, LENGTH, newDay, subtitles, tableOf} from 
 export {between, eyeOf, flight, glide, kmBetween, onward, project, trail} from '../shots/map-eye';
 export {sheetsFor} from '../shots/map-globe';
 export {shareBox} from '../shots/sharing';
-export {fillsAbove, piecesOfClip, REEL, SPLIT} from './split';
+export {CALM, fillsAbove, high, piecesOfClip, REEL, SPLIT} from './split';
 export {kindOf, plainCards, REAL, realShare, SHARE} from './share';

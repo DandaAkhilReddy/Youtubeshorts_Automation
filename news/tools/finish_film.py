@@ -22,12 +22,13 @@ What happens, in this order; every step is skipped when its result is there alre
 
 Makes, in WORK/<workshop>/data/<film>/<lang>/:
   out/<film>-<lang>-uhd.mp4   the 4K film      out/<film>-<lang>-1080.mp4   the smaller copy      out/sheets/   the sheets
-  repair/                     the plan and the pieces of exactly this film: a later repair begins there (finish_repair.py)
+  repair/                     the plan and the pieces of exactly this film: a later repair begins there (finish_repair.py);
+                              seal.json: the sums of the finished films, so that finish_deliver.py takes only what was checked
 
 Why pieces: a film of two minutes in 4K takes a normal computer an hour or more. A wrong word on one label is then one
 piece of three seconds, and the rest is only copied. Two films are never joined at the same moment: they wait in turn.
 
-Afterwards: look at the sheets, then finish_watch.py, then finish_deliver.py.
+Afterwards: look at the sheets, then finish_watch.py and finish_measure.py for the ten checks, then finish_deliver.py.
 Needs: ffmpeg, node, news/kit. Free. Nothing is uploaded anywhere."""
 
 import os
@@ -86,6 +87,17 @@ def gate(f, size):
         raise Fault("the gate says no (FAIL above)")
 
 
+def up_to_date(joined, plan, listed):
+    """Is the joined film the one of this plan and of these pieces? A new clip of the presenter changes a piece and not the plan:
+    then the film is older than what it is made of. When no piece is there at all, they were cleared: the film stands for itself.
+    """
+    if os.path.getmtime(joined) < os.path.getmtime(plan):
+        return False
+    there = [p for p in listed if p["there"]]
+    newer = [p for p in there if os.path.getmtime(p["file"]) > os.path.getmtime(joined)]
+    return not there or len(there) == len(listed) and not newer
+
+
 def draw(f, hd, no_draw, tabs):
     """The joined film, made by the kit when it is missing or older than the plan."""
     film, lang, out = f["film"], f["lang"], f["small"] if hd else f["big"]
@@ -94,8 +106,8 @@ def draw(f, hd, no_draw, tabs):
     if hd and os.path.exists(f["big"]):
         raise Fault(f"there is a 4K film already ({f['big']}): run this without --hd, or delete it first")
     old = os.path.exists(kits)
-    if old and os.path.getmtime(kits) >= os.path.getmtime(f["plan"]):
-        print("the film is joined already and its plan has not changed: only the gate")
+    if old and up_to_date(kits, f["plan"], lib.pieces(f, hd=hd)):
+        print("the film is joined already, plan and pieces have not changed: only the gate")
         return gate(f, size)
     if not hd:
         listed = lib.pieces(f)
@@ -186,6 +198,7 @@ def tool(argv):
             faults += [f'"{word}" is written in picture {n} ({shot})' for n, shot, _, word in hits]
         except Fault as why:
             unproven.append(f"the pictures were not read: {why}")
+    lib.seal(f)
     for x in unproven:
         print("NOT CHECKED: " + x)
     for x in faults:

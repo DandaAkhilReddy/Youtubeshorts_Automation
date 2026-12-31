@@ -4,8 +4,8 @@ import type {Plan, PlannedShot, PlateData} from './types';
 
 /** Percent of the seconds that are real: under `goal` the plan names the shots that are ours, under `least` it refuses the film (good films of ours had about 80). */
 export const REAL = {goal: 90, least: 75};
-/** The presenter on the screen: so many percent less or more than "share" are right; so many frames without them at most; a moment "alone" may be a whole short block; pictures a minute (one every 1.5 to 3 seconds). */
-export const SHARE = {about: 6, without: 420, alone: 135, pace: [20, 40]} as const;
+/** The presenter on the screen: so many percent less or more than "share" are right; so many frames without them at most; a moment "alone" may be a whole short block; pictures a minute: one every 1.5 to 3 seconds, or with "upper": 60 the slow pace, one every 2.5 to 5. */
+export const SHARE = {about: 6, without: 420, alone: 135, pace: [20, 40], slow: [12, 24]} as const;
 const KIND: Record<string, string> = {
   clip: 'video',
   photo: 'photo',
