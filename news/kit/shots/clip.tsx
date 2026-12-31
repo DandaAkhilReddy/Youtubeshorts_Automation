@@ -135,7 +135,7 @@ export const clip: ShotDef & ShotExtras = {
   },
   longest: 180,
   use: 'clip',
-  does: 'a real video plays, with its source: wide ones large on a quiet ground of their own colours, upright ones from edge to edge. `plate` is "film.id", made by real/import.py',
+  does: 'a real video plays, with its source: upright ones from edge to edge, wide ones too in a "reel" film, else large on a quiet ground of their own colours. `plate` is "film.id", made by real/import.py',
   fields: {
     ...FIELDS,
     from: 'the second of the clip it begins at',

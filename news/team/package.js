@@ -5,7 +5,7 @@ export const meta = {
   phases: [{title: 'Make'}, {title: 'Judge'}],
 };
 // args: {home, date, languages?: ['en', 'te'], parts?: 'both' | 'covers' | 'texts', faces?: 'folder made by finish_cover_faces.py', work?,
-//        films: [{slug, name: exactly as in WORK/films.json, picture?: 'the real picture that belongs on the cover'}]}
+//        films: [{slug, name: exactly as in WORK/films.json, picture?: 'who or what stands large on the cover'}]}
 const NEEDED = ['home', 'date', 'films'];
 // ---- the same lines in every team script: a workflow script cannot import or read a file, so the orders are files that each agent reads itself
 const A = typeof args === 'string' ? JSON.parse(args) : (args ?? {});
@@ -42,7 +42,7 @@ const values = {
     name: f.name,
     STORY: `${WORK}/days/${A.date}/${f.slug}`,
     POSTING: `${WORK}/days/${A.date}/${f.slug}/posting`,
-    picture: f.picture ?? 'the strongest real picture of its material.json',
+    picture: f.picture ?? 'the famous face, or the thing in its place, that PICTURES.md names',
   })),
   FACES: A.faces ?? 'none',
   ORDERED: parts,

@@ -589,7 +589,13 @@ export function planFilm(given: FilmData, lang: Lang, file: WordsFile, reg: Regi
   const turns = film.form === 'reel' ? reelMoments(plan, file.words) : [];
   if (film.form === 'split') splitMoments(plan);
   if (film.form === 'reel')
-    reelPictures(plan, photos.plates, turns, (x) => (reg.shots[x.use] as ShotExtras).settle?.(x, placeOf(x)));
+    reelPictures(
+      plan,
+      photos.plates,
+      turns,
+      (x) => (reg.shots[x.use] as ShotExtras).settle?.(x, placeOf(x)),
+      film.strips,
+    );
   if (film.form) splitPictures(plan, photos.plates);
   // where a picture stands is known only now: above the seam or over the presenter's head it is smaller than alone
   for (const x of plan.shots) {

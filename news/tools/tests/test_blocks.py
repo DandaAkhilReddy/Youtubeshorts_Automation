@@ -70,7 +70,7 @@ class Film(unittest.TestCase):
         kept, said, film, moments = self.choose()
         self.assertTrue(kept, said)
         self.assertEqual((film["version"], film["format"], film["share"]), (2, "news", 40))
-        self.assertNotIn("form", film)
+        self.assertEqual(film["form"], "reel")
         self.assertEqual([m["id"] for _, m in moments], [f"S{n + 1}" for n in range(len(moments))])
         for lang in ("en", "te"):
             blocks, end = self.frames(lang, moments)
@@ -78,7 +78,7 @@ class Film(unittest.TestCase):
             share = 100 * sum(b - a for a, b in blocks) / end
             self.assertTrue(37.5 <= share <= 42.5, f"{lang} {share}")
             for n, (a, b) in enumerate(blocks[:-1]):
-                low, high = whole.BLOCK if n else whole.FIRST
+                low, high = whole.BLOCK if n else whole.FIRST_HIT
                 self.assertTrue(low - 2 <= b - a <= high + 2, f"{lang} S{n + 1} {b - a}")
                 gap = blocks[n + 1][0] - b
                 self.assertTrue(gap == 0 and n == len(blocks) - 2 or whole.GAP[0] - 2 <= gap <= whole.GAP[1] + 2)
@@ -96,12 +96,12 @@ class Film(unittest.TestCase):
             self.assertTrue(b <= o["to"] <= b + 3)
 
     def test_a_finished_line_costs_nothing(self):
-        line = os.path.join(made_up.WORK, "lines", "en", "subscribe", "line.json")
+        line = os.path.join(made_up.WORK, "lines", "en", "thanks", "line.json")
         os.makedirs(os.path.join(os.path.dirname(line), "cut"), exist_ok=True)
         st.write(line, {})
         self.addCleanup(os.remove, line)
         _, _, _, moments = self.choose()
-        self.assertEqual(moments[-1][1]["line"], {"en": "subscribe"})
+        self.assertEqual(moments[-1][1]["line"], {"en": "thanks"})
         count = [len(st.read(os.path.join(self.folder, x, "early-moments.json"))["moments"]) for x in ("en", "te")]
         self.assertEqual(count, [len(moments) - 1, len(moments)])
 
@@ -109,13 +109,28 @@ class Film(unittest.TestCase):
         faces = os.path.join(self.story, "faces.json")
         # without a wish nobody stands at "Almost everybody came."
         st.write(faces, [{"from": "part7.almost", "to": "part7.she", "weight": 3, "why": "the vote"}])
-        _, said, film, moments = self.choose(look="B")
+        _, said, film, moments = self.choose(look="A")
         self.assertIn(("part7", "almost", "part7.she"), [(s, m["from"], m["to"]) for s, m in moments], said)
-        self.assertEqual(film["form"], "reel")
-        film["scenes"][0]["shots"] = [{"at": "@start"}]
+        self.assertNotIn("form", film)
+        film["scenes"][0]["shots"] = [{"at": "@start", "use": "clip"}]
         st.write(os.path.join(self.folder, "film.json"), film)
         with self.assertRaises(SystemExit):
             self.choose()
+
+    def test_the_limit_is_always_on_the_screen(self):
+        faces = os.path.join(self.story, "faces.json")
+        on = lambda moments: [(s, m["from"], m["to"]) for s, m in moments]
+        limit = {"from": "part9.small", "to": "part9.still", "why": "the limit"}
+        for kind in ("limit", "condition"):
+            st.write(faces, [{**limit, kind: True}])
+            _, said, _, moments = self.choose()
+            self.assertIn("is spoken on the screen in S", said)
+            blocks, _ = self.frames("en", moments)
+            words = st.read(os.path.join(self.folder, "en", "words.json"))
+            cues = next(s["cues"] for s in words["scenes"] if s["id"] == "part9")
+            a, b = cues["small"] - 2, cues["still"] - 2
+            self.assertTrue(any(x <= a and b <= y for x, y in blocks), on(moments))
+        self.assertIn("does not name the sentence for THE LIMIT", said)
 
     def test_only_the_wishes(self):
         scenes = self.film["scenes"]

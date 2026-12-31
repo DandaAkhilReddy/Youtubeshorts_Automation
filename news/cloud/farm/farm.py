@@ -12,10 +12,13 @@
 Jobs: kit <film> <language> [<language>]; several in one call are fine. Only pieces that are missing or old are drawn;
 kit:<ids> names pieces (kit:02a,M3 my-film en). --draft lets grey figures through, as in the kit.
 Groups: every group of news/config.json (cloud.azure.farms) stands in its own region and works by itself: --group farm2,
-or FARM_GROUP. Azure gives a new subscription few processor cores in each region, so three regions draw three films at
+or FARM_GROUP. The one beside your storage comes first: there is no traffic between regions to pay. Azure gives a new subscription few processor cores in each region, so three regions draw three films at
 once. next.sh puts films in a line for a group.
 
 Afterwards the kit joins the pieces here: KIT_CONFIG=... node news/kit/kit.mjs render <film> <language> --uhd (it is printed).
+
+The pieces without the presenter can be drawn while the clips are still being made: kit.mjs render ... --uhd --status names
+the pieces, kit:<ids> draws only those.
 
 How it works. The computers draw with the VERY SAME programs as this one: Node, the browser, ffmpeg and every library they
 need are packed here and unpacked there into a closed root folder without network. So no installing, and the same
@@ -68,6 +71,8 @@ SIZES = [
 ]
 IMAGE = ('Canonical', 'ubuntu-24_04-lts', 'server', 'latest')
 REGION = FARMS[G]
+# a size that Azure does not offer you there (news/config.json, cloud.azure.not_offered) would cost a try each time
+SIZES = [s for s in SIZES if s[0] not in (settings.NOT_OFFERED.get(REGION, []) if settings else [])]
 # dollars an hour for one machine with disk and address: Azure's bill said 0.654 + 0.018 for the dearest size
 # (December 2026, southcentralus); minutes reserved for deleting
 PRICE = 0.70
@@ -77,7 +82,8 @@ CORES = 8
 # and back here, booked once a run (a guess on the safe side)
 DAY = float(E.get('FARM_DAY') or 0)
 ALL = DAY or 1e6
-DATA = 0.20
+# beside your storage most of the traffic is free
+DATA = 0.15 if settings and REGION == settings.REGION else 0.20
 # a machine whose test frame differs more than this (of 255, middle of any 8 x 8 points) takes no pieces
 DIFFER = 3
 OWN = f'{settings.STATE}/{G}' if settings else '/farm'

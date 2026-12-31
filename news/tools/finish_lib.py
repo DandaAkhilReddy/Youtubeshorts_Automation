@@ -10,6 +10,7 @@ right for that, and this file watches over them:
 Needs: ffmpeg and ffprobe. Nothing else (no Python package).
 """
 
+import hashlib
 import json
 import os
 import re
@@ -81,6 +82,33 @@ def write_json(path, data):
 
 
 # ------------------------------------------------------------------------------------------------ measuring a video
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while block := f.read(1 << 22):
+            h.update(block)
+    return h.hexdigest()
+
+
+def seal(f):
+    """Writes down what the finished films are, bit for bit. "ffmpeg -i *.mp4" in the wrong folder takes the second film for its
+    output and writes over it; what is delivered has to be the film that was checked."""
+    there = [x for x in (f["big"], f["small"]) if os.path.exists(x)]
+    write_json(os.path.join(f["repair"], "seal.json"), {os.path.basename(x): sha256(x) for x in there})
+
+
+def sealed(f):
+    """Stops when a finished film is not the one that finish_film.py checked. A film from before the seal has none: it may pass."""
+    note = os.path.join(f["repair"], "seal.json")
+    for name, was in (read_json(note) if os.path.exists(note) else {}).items():
+        path = next((x for x in (f["big"], f["small"]) if os.path.basename(x) == name), None)
+        if path and os.path.exists(path) and sha256(path) != was:
+            raise Fault(
+                f"{path} is not the film that was checked: a program wrote over it, or it was joined anew. Delete it when it is "
+                "broken, then finish once more: it is joined from its pieces, nothing is drawn again"
+            )
 
 
 def probe(path, entries, *more):

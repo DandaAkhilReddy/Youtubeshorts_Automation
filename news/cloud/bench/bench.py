@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """bench.py: rented computers that stay up for some hours while films are directed, and run the kit's drawing commands for
-everybody at the same time: check, stills, host, plan, captions, and the import of real videos and photographs.
+everybody at the same time: check, stills, host, plan, captions, the import of real videos and photographs, and the effects
+of ../../vfx.
 
-  bench.py up [--cores 24] [--hours 6] [--region westus3] [--warm <workshop>] --go
-                                         SPENDS: about 0.60 dollars an hour for each 8 cores. They end by themselves after
-                                         the hours, or after 40 minutes without work. While it runs: more cores, more hours,
-                                         and that SPENDS too: without --go it only says how much
+  bench.py up [--cores 8] [--hours 3] [--region westus3] [--warm <workshop>] --go
+                                         SPENDS: about 0.65 dollars an hour for each 8 cores. 8 are enough for a day of three
+                                         stories, 16 while the effects of several films are painted. They end by themselves
+                                         after the hours, or after 20 minutes without work. While it runs: more cores, more
+                                         hours, and that SPENDS too: without --go it only says how much
   kitr <workshop> <command and arguments as for kit.mjs>
                                          in place of "node news/kit/kit.mjs": on the bench, and here as usual when the bench
-                                         is not up or cannot do it
+                                         is not up or cannot do it. kitr <workshop> vfx test|draw <film> <shot> <en|te> ...
+                                         paints effects there: 2 to 3 pictures a second on 8 cores, 1.6 seconds a picture here
   bench.py state | cost | down           what runs | what it cost | ends and deletes everything now, books the real minutes
   bench.py longer <hours> [--go]         it ends in so many hours from now. SPENDS: without --go it only says how much.
                                          Every order and every added hour has to fit into your limit of the day
@@ -76,9 +79,9 @@ C.works = lambda n: b'bench.py' in (
 C.data = lambda r: 0.40
 # film -> its weight when many calls come at once: twice as heavy, twice as many cores
 FIRST = (settings.STATE if settings else '') + '/bench/first.json'
-# real: news/kit/real/import.py. The others stay here: words, mix, photos, new, sounds, types, verify, maps/fetch.py
+# real: news/kit/real/import.py; vfx: news/vfx/run.py test | draw. The others stay here: words, mix, photos, new, sounds, types, verify, maps/fetch.py
 # (it needs the open web); render is the drawing groups' work
-COMMANDS = ('check', 'stills', 'host', 'plan', 'captions', 'real')
+COMMANDS = ('check', 'stills', 'host', 'plan', 'captions', 'real', 'vfx')
 PY = settings.where.python() if settings else ''
 REGIONS = tuple(settings.REGIONS) if settings else ()
 # eight whole AMD cores each; no family may have more than 10 cores in a region
@@ -87,7 +90,7 @@ SIZES = [
     ('Standard_F8als_v7', 'StandardFalsv7Family'),
     ('Standard_F8ams_v7', 'StandardFamsv7Family'),
 ]
-IDLE = float(E.get('BENCH_IDLE', 2400))
+IDLE = float(E.get('BENCH_IDLE', 1200))
 PACK = 24 << 20
 sha256 = lambda b: hashlib.sha256(b).hexdigest()
 
@@ -109,7 +112,8 @@ const frames = plan.shots.length ? lib.framesOf(plan, command === 'check' && !wh
 const shots = plan.shots.filter((x) => frames.some((f) => f >= x.from && f < x.to));
 let ready = false;
 if (frames.length > Number(process.env.BENCH_FEW)) {
-  const site = join(lib.WORK, `site-${lib.codeOf(shots, true).print}`, 'index.html');
+  const code = lib.codeOf(shots, true);
+  const site = join(lib.WORK, `site-${code.whole ?? code.print}`, 'index.html');
   if (existsSync(site)) {
     const host = await get('host.mjs');
     host.hostsOf(plan);
@@ -293,7 +297,7 @@ class Bench(C.Machine):
                 if self.doing:
                     work = time.time()
                 if time.time() - max(work, heard) > X.get('alone', 2400):
-                    self.say('nobody has asked for anything for 40 minutes, and your own computer is silent')
+                    self.say('nobody has asked for anything for a long time, and your own computer is silent')
                     break
                 time.sleep(X.get('look', 0.7))
         except Exception:
@@ -499,15 +503,17 @@ class Bench(C.Machine):
             base = self.base(c['base'])
             self.tree(c['files'], c['links'], D + '/t')
             tick('tree')
-            code, ups, parts = (self.real if c['argv'][0] == 'real' else self.kit)(c, [D + '/t', base], o.text, tick)
+            how = {'real': self.real, 'vfx': self.vfx}.get(c['argv'][0], self.kit)
+            code, ups, parts = how(c, [D + '/t', base], o.text, tick)
             r = self.results(c, ups)
             tick('back')
             o.end(code=code, **r, times=T, parts=parts)
             self.done.append([i, 0, round(time.time() - t0, 1)])
             self.say(f'{" ".join(c["argv"])[:70]}: ended with {code} in {time.time() - t0:.0f} s {T}, {parts} parts')
         except Exception as e:
-            self.say(f'FAILED {" ".join(c["argv"])[:70]}: {repr(e)[:600]}')
-            o.end(no=repr(e)[:300])
+            why = f'{e!r} {getattr(e, "filename", None) or ""}'.strip()  # which file is missing is half of the answer
+            self.say(f'FAILED {" ".join(c["argv"])[:70]}: {why[:600]}')
+            o.end(no=why[:300])
         finally:
             self.doing.pop(i, None)
             self.calls.pop(i, None)
@@ -625,6 +631,37 @@ class Bench(C.Machine):
             '\n'.join(y for y in t.split('\n') if y not in said and not any(y == f'{film}.{i}: as it was' for i in new))
         )
         return max(r, bad), [L, u], len(c['items'])
+
+    def vfx(self, c, low, text, tick):
+        """news/vfx/run.py test | draw: the pictures are shared out, every core one painter; then the program's own run,
+        which finds them painted and makes the sheet and the piece"""
+        todo, n = c['pictures'], max(1, min(self.cores, len(c['pictures'])))
+        env = {'OMP_NUM_THREADS': '1', 'OPENCV_FOR_THREADS_NUM': '1', 'PYTHONDONTWRITEBYTECODE': '1'}
+        cmd, here = (c['env']['NEWS_PYTHON'], '-B', c['tool']), {
+            c['folder'] + '/.here': b''
+        }  # a painter needs the folder
+
+        def paint(i):
+            args = ['_paint', *c['shot'], c['folder'], *todo[i::n]]
+            return self.node(c, f'p{i}', low, args, None, env, cmd=cmd, put=here)
+
+        with cf.ThreadPoolExecutor(n) as e:
+            L = list(e.map(paint, range(n)))
+        tick('draw')
+        if bad := next((x for x in L if x[0]), None):
+            text(bad[2][-3000:])
+            return bad[0], [], n
+        P = f'/dev/shm/b/{c["id"]}/painted'
+        os.makedirs(P + c['folder'])
+        for _, u, _ in L:
+            for x in glob.glob(f'{u}{c["folder"]}/*.png'):
+                os.link(x, f'{P}{c["folder"]}/{os.path.basename(x)}')
+        for name, x in c['notes'].items():
+            with open(f'{P}{c["folder"]}/{name}', 'w') as f:
+                f.write(x)
+        r, u, _ = self.node(c, 'last', [P, *low], c['argv'][1:], text, env, cmd=cmd)
+        tick('last')
+        return r, [*([P] if '--full' in c['argv'] else []), u], n
 
     def results(self, c, ups):
         """everything that was written: files, links and what was taken away; the contents go into one closed pack"""
@@ -978,6 +1015,79 @@ def need_real(cwd, argv, env, wt):
     }
 
 
+def need_vfx(cwd, argv, env, wt):
+    """the same for news/vfx/run.py test | draw <film> <shot> <en|te> [...]: the program with its helpers, everything of this
+    film's effects but the finished pieces, its real pieces, and of the story's raw material only what the shots' programs
+    name. Which pictures there are and where they lie, the program's own film.py says"""
+    if len(argv) < 5 or argv[1] not in ('test', 'draw'):
+        raise Nope('no test and no drawing')
+    conf = env.get('KIT_CONFIG') or ''
+    if not os.path.exists(conf):
+        raise Nope(f'there is no workshop {os.path.dirname(conf)} (kit.local.json is missing)')
+    name, shot, lang = argv[2:5]
+    where, there = settings.where, sys.path[:]
+    try:
+        films = load('vfx_film', f'{wt}/news/vfx/film.py')
+        film = films.Film(name)
+        times = films.Times(film, shot, lang)
+        stamp = films.stamp(film, shot, times)
+    except SystemExit as e:  # its plain words: there is no such shot, the cuts are not frozen ...
+        raise Nope(str(e))
+    finally:
+        sys.path[:] = there
+    if os.path.realpath(film.shop) != os.path.realpath(os.path.dirname(conf)):
+        raise Nope(f'{name} belongs to the workshop {film.home}')
+    rest = [x for x in argv[5:] if not x.startswith('--')]
+    if argv[1] == 'draw':
+        pictures, folder, notes = list(range(times.n)), f'{film.room}/{shot}-{lang}', {'stamp': stamp}
+    else:
+        x = rest[0] if rest else 'every:12'
+        pictures = (
+            list(range(0, times.n, max(1, int(x[6:]))))
+            if x.startswith('every:')
+            else sorted({min(max(int(y), 0), times.n - 1) for y in x.split(',')})
+        )
+        folder, notes = f'{film.room}/{shot}-{lang}-test/{stamp}', {}
+    f = Files()
+    no = ('__pycache__', 'pieces', '.git')
+    for x in (f'{wt}/news/vfx', film.vfx):
+        f.add(x, lambda n: n in no or n.endswith(('.pyc', '.new', '~')))
+    for x in ('film.json', f'{lang}/words.json', f'{lang}/plan.json'):
+        f.add(f'{film.folder}/{x}')
+    real = f'{film.data}/public/real/{name}'
+    for x in (wt + '/news/tools', wt + '/news/config.json', wt + '/news/config.example.json', conf, real, where.FILMS):
+        f.add(x, lambda n: n == '__pycache__')
+    # the letters: those that setup fetched, and those that every "npm install" brings
+    for x in (where.WORK + '/fonts', *glob.glob(wt + '/node_modules/@fontsource/anek-*')):
+        f.add(x)
+    f.real(wt + '/node_modules')
+    text = ''
+    for x in films.sources(film, shot):
+        with open(x, encoding='utf-8', errors='replace') as g:
+            text += g.read()
+    for m in glob.glob(f'{where.DAYS}/*/{name}/material'):
+        for d in os.listdir(m):
+            if d in text:
+                for x in glob.glob(f'{glob.escape(m)}/{glob.escape(d)}/*'):
+                    if os.path.basename(x) in text:
+                        f.add(x)
+    if sum(x.st_size for x in f.F.values()) > 5e9:
+        raise Nope('more than 5 GB of material')
+    return f, {
+        'film': [name, lang],
+        'shot': [name, shot, lang],
+        'data': film.data,
+        'work': (rd(conf) or {}).get('work') or where.FAST + '/kit',
+        'out': None,
+        'pass': [],
+        'films': [],
+        'tool': wt + '/news/vfx/run.py',
+        'pictures': pictures,
+        'folder': folder,
+        'notes': notes,
+    }
+
+
 # ================================================================ here: the hub
 class Hub:
     def __init__(self, r):
@@ -1016,7 +1126,6 @@ class Hub:
                     'calls': dict(self.calls),
                     'extra': self.extra,
                     'n': self.n,
-                    'bases': self.bases,
                 }
                 b = dumps(d)
             open(KNOWN + '.tmp', 'wb').write(b)
@@ -1145,12 +1254,20 @@ class Hub:
                 if any(h not in self.have for h in {x[0] for x in M.values()} & set(m)):
                     self.packs.append([p, 'sha', False])
                     [self.have.setdefault(h, p) for h in m]
+            # what lies in the packet of ../cutfarm is what its own list says, not what is here now: when Python or a
+            # package had moved since, new files counted as "over there already", and every call failed
+            n = C.layer(self.S)
+            inside = [p for p in (rd(C.WORK + '/programs.json') or {}).get('files') or X.files if os.path.exists(p)]
+            real = {h for h, _, _ in self.digest({p: os.stat(p) for p in inside}).values()}
+            with self.LK:
+                for h in [h for h, v in self.have.items() if v == n and h not in real]:
+                    del self.have[h]
             if any(x[0] not in self.have for x in M.values()):
-                n = C.layer(self.S)
-                self.packs.append([n, 'path', False])
-                [self.have.setdefault(h, n) for h, _, _ in self.digest({p: os.stat(p) for p in X.files}).values()]
+                if not any(x[0] == n for x in self.packs):
+                    self.packs.append([n, 'path', False])
+                [self.have.setdefault(h, n) for h in real]
             P = self.send(M)
-            name = f'{self.P}b/{k}'
+            name = f'{self.P}b/{k}-{os.urandom(3).hex()}'
             self.putbytes(
                 name,
                 crypt(
@@ -1185,7 +1302,8 @@ class Hub:
         )
         t0 = time.time()
         wt = os.path.normpath(q.get('wt') or cwd)
-        find = lambda: need_real(cwd, argv, env, wt) if argv[:1] == ['real'] else need(cwd, argv, env)
+        own = {'real': need_real, 'vfx': need_vfx}.get(argv[0] if argv else '')
+        find = lambda: own(cwd, argv, env, wt) if own else need(cwd, argv, env)
         was = None
         for n in range(4):
             try:
@@ -1553,7 +1671,7 @@ class Hub:
 
     # ---- the computers
     def follow(self):
-        """until the hours are over or nothing was asked for 40 minutes; a computer that is lost is replaced"""
+        """until the hours are over or nothing was asked for IDLE seconds; a computer that is lost is replaced"""
         ms = self.r['machines']
         beat = 0
         said = {}
@@ -1614,8 +1732,10 @@ class Hub:
                         and len([x for x in ms if not x.get('gone')]) < self.r.get('want', self.r['first'])
                     ):
                         self.more(1, {m['region']} if m.get('none') else set())
-            if self.on and not [m for m in ms if not m.get('gone')]:
-                return 'no computer is left'
+            if x := self.spare():
+                print(f'{clock()} computer {x["k"]} ({x["size"]}, {x["region"]}) is one too many: it goes')
+                self.on.pop(str(x['k']), None)
+                C.drop_all(self.r, V, [x])
             if not [m for m in ms if not m.get('gone')]:
                 return 'no computer is left'
             if now - beat > 12:
@@ -1623,10 +1743,22 @@ class Hub:
                 C.tried('head', self.head)
             if now > self.r['end']:
                 return 'its hours are over'
-            if self.run:
+            if self.run or self.asked:
                 self.last = now
             if now - self.last > IDLE:
                 return f'nobody has asked for anything for {IDLE / 60:.0f} minutes'
+
+    def spare(self):
+        """a computer that came late has got a second one beside it, and both would be paid for until the end. As soon as
+        enough of them have a network and nobody is working, one goes: first one that still has no network, then the one
+        farthest from your storage"""
+        here = [m for m in self.r['machines'] if not m.get('gone')]
+        want = self.r.get('want', self.r['first'])
+        up = [m for m in here if str(m['k']) in self.on]
+        if self.run or self.asked or len(here) <= want or len(up) < want:
+            return None
+        far = lambda m: REGIONS.index(m['region']) if m['region'] in REGIONS else 9
+        return next((m for m in here if m not in up), None) or max(up, key=far)
 
     def more(self, n, away=()):
         o = choose(8 * n, None, self.r['machines'], away)
@@ -1823,11 +1955,11 @@ def hub(opt):
         C.ears()
         r = None
     if not r:
-        hours = float(opt.get('hours', 6))
+        hours = float(opt.get('hours', 3))
         mins = int(hours * 60)
         if not 0.3 <= hours <= 12:
             sys.exit('between half an hour and 12 hours')
-        o = choose(int(opt.get('cores', 24)), opt.get('region'))
+        o = choose(int(opt.get('cores', 8)), opt.get('region'))
         if not o:
             sys.exit('no computer may be started now: the cores are in use')
         left = [x for x in C.resources() if x.startswith(C.NAME)] + sorted(
@@ -1874,7 +2006,8 @@ def hub(opt):
         C.tried('sums', lambda: s.sums.update(rd(f, {})))
     C.tried('sums', lambda: s.new.update(rd(SUMS, {})))
     if old and (k := rd(KNOWN, {})).get('run') == r['id']:
-        s.have, s.packs, s.extra, s.n, s.bases = k['have'], k['packs'], k['extra'], k['n'] + 1000, k.get('bases', {})
+        # not the bases: the list of the programs is made anew, so that a repair of it needs only "restart"
+        s.have, s.packs, s.extra, s.n = k['have'], k['packs'], k['extra'], k['n'] + 1000
         s.calls.update(json.loads(s.S.get(s.P + 'head'))['calls'])
         print(f'{clock()} the bench goes on')
     why = 'stopped'
@@ -1904,7 +2037,7 @@ def hub(opt):
             os.remove(ROOM + '/kitr')
         os.symlink(H + '/kitr', ROOM + '/kitr')
         open(READY + '.tmp', 'w').write(
-            f'In place of "node news/kit/kit.mjs": {H}/kitr <workshop> check|stills|host|plan|captions <film> <language> ...   (same arguments, same output, the files come back to their places)\nWhen the bench is not up or cannot do it, one line says so and the command runs here as before. State: python3 {SELF} state\n'
+            f'In place of "node news/kit/kit.mjs": {H}/kitr <workshop> check|stills|host|plan|captions <film> <language> ..., or vfx test|draw <film> <shot> <language> ...   (same arguments, same output, the files come back to their places)\nWhen the bench is not up or cannot do it, one line says so and the command runs here as before. State: python3 {SELF} state\n'
         )
         os.replace(READY + '.tmp', READY)
         print(f'{clock()} READY: kitr works on the bench')
@@ -2043,7 +2176,8 @@ def lately(minutes=30):
     except OSError:
         return o
     for m in (
-        re.match(r'(\d\d):(\d\d):(\d\d) (check|stills|host|real|plan|captions) .*?: -?\d+, (\d+) s here', x) for x in l
+        re.match(r'(\d\d):(\d\d):(\d\d) (check|stills|host|real|plan|captions|vfx) .*?: -?\d+, (\d+) s here', x)
+        for x in l
     ):
         if m and (now - int(m[1]) * 3600 - int(m[2]) * 60 - int(m[3])) % 86400 <= minutes * 60:
             o.setdefault(m[4], []).append(int(m[5]))
@@ -2186,7 +2320,7 @@ def show():
         )
     )
     print(
-        f'{a["an_hour"]} dollars an hour, {a["dollars"]} until now; ends at {clock(a["end"])} UTC, or after 40 minutes without work (now {a["idle"] / 60:.0f})'
+        f'{a["an_hour"]} dollars an hour, {a["dollars"]} until now; ends at {clock(a["end"])} UTC, or after {IDLE / 60:.0f} minutes without work (now {a["idle"] / 60:.0f})'
     )
     return 0
 
@@ -2231,7 +2365,7 @@ def main(a):
     if c in ('up', 'hub', 'state', 'down', 'longer', 'renew', 'restart'):
         settings.need_azure()
     if c == 'up' and not go and not ask({'do': 'state'}, write):
-        n, hours = max(1, int(opt.get('cores', 24)) // 8), float(opt.get('hours', 6))
+        n, hours = max(1, int(opt.get('cores', 8)) // 8), float(opt.get('hours', 3))
         most = n * max(C.rate({'size': z, 'cores': 8}) for z, _ in SIZES) * hours + C.data({})
         print(
             f'NOTHING WAS STARTED. It would rent {n} computers for at most {hours:g} hours: at most {most:.2f} dollars. The same call with --go does it'

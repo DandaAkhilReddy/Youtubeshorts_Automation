@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 from scipy import signal
 from scipy.io import wavfile
-from scipy.ndimage import minimum_filter1d
+from scipy.ndimage import maximum_filter1d, minimum_filter1d
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -116,6 +116,21 @@ def three_letters(r):
         add(y, (0.7, 0.8, 1.0)[k] * bell(f, 0.4), ns(k * 2 / FPS))
         add(y, 0.5 * m.note_tick(r, f), ns(k * 2 / FPS))
     return norm(y)
+
+
+def piano_note(r, count):
+    """One soft note of a piano: its partials (each a little too high, the high ones die first) and a small felt knock. Tones of A minor, the key of the music."""
+    f, n = (440.0, 523.25, 659.26, 880.0, 1046.5)[count % 5], ns(1.15)
+    t = np.arange(n) / SR
+    y = sum(
+        k**-1.45
+        * np.exp(-t / (0.62 / k**0.75))
+        * np.sin(2 * np.pi * f * k * math.sqrt(1 + 0.0004 * k * k) * t + 0.7 * k)
+        for k in range(1, 8)
+        if f * k < 9000
+    )
+    y = y + 0.06 * m.lp(r.standard_normal(n), 900) * np.exp(-t / 0.012)
+    return norm(release(attack(y, 0.004), 0.35))
 
 
 def play(name, r, count, span, far):
@@ -217,6 +232,7 @@ def play(name, r, count, span, far):
         "stopwatch_click": lambda: (m.two_ticks(r), dict(room=-14), 0),
         "relay_tick": lambda: (m.note_tick(r, 700 * (1 + r.uniform(-0.03, 0.03))), low, 0),
         "count_tick": lambda: (m.note_tick(r, 880 * SEMI**count, 0.012), dict(hall=-18), 0),
+        "piano_note": lambda: (piano_note(r, count), dict(bus="chime", hall=-15), 0),
         "letter_tick": lambda: (three_letters(r), dict(room=-13), 0),
         "rollers": lambda: (m.rollers(r), dict(room=-14, pan=(-0.3, 0.0)), 0),
         "lock_rattle": lambda: (m.jingle(r, 5, 2000, 3600, 0.4), dict(hall=-14), 0),
@@ -414,6 +430,35 @@ def loudness_of_frames(x, frames, seconds=0.4):
     return -0.691 + 10 * np.log10((c[b] - c[a]) / (seconds * SR) + 1e-12)
 
 
+def has_vfx(plan):
+    """Does a piece of our own effects play in this film? Its plate says so: "<film>.vfx-<shot>-<language>"."""
+    return any(".vfx-" in str(s.get("plate")) for s in plan["shots"])
+
+
+def voice_first(bed, voice, lead=7.0, strike=4.0, most=15.0):
+    """A film with VFX pieces has many large effects right on the words. While the voice speaks, everything else stays `lead` dB under it:
+    the first 40 ms of a hit pass (its strike, at most `strike` dB over the voice), then its tail steps back; between the words all of it comes up again.
+    Gives the bed, and by how many dB it stepped back, one value for every 10 ms."""
+    n, hop = len(voice), ns(0.01)
+    at = np.arange(hop // 2, n, hop)
+
+    def loud(x, seconds):
+        c = np.concatenate([[0], np.cumsum(np.sum(m.k_weight(x.astype(np.float64)) ** 2, axis=1))])
+        a, b = (np.clip(at + k * seconds * SR / 2, 0, n).astype(int) for k in (-1, 1))
+        return -0.691 + 10 * np.log10((c[b] - c[a]) / (seconds * SR) + 1e-12)
+
+    v = loud(np.stack([voice, voice], 1), 0.3)
+    speaks = np.clip((v - (np.percentile(v, 90) - 20)) / 8, 0, 1)
+    need = np.clip(lead - (v - loud(bed, 0.06)), 0, most) * speaks
+    up, down, e, env = 1 - math.exp(-0.01 / 0.035), 1 - math.exp(-0.01 / 0.16), 0.0, np.empty(len(at))
+    for i, x in enumerate(need.tolist()):
+        e += (x - e) * (up if x > e else down)
+        env[i] = e
+    hard = np.clip(loud(bed, 0.03) - v - strike, 0, most) * speaks
+    env = np.maximum(env, np.convolve(np.pad(maximum_filter1d(hard, 5), 1, mode="edge"), np.ones(3) / 3, mode="valid"))
+    return bed * db(-np.interp(np.arange(n), at, env)).astype(np.float32)[:, None], env
+
+
 def faults(report):
     """Every limit that is not kept: its value, what is allowed, and what to do."""
     bad, loud, peak, off = [], report["integratedLufs"], report["truePeakDbtp"], report["voiceOffsetMs"]
@@ -465,6 +510,11 @@ def finish(report, plan, folder, log, tone, tune=None, tight=()):
         u = report["music"]["underVoiceDb"]
         print(
             f"  music: {u['median']} dB under the voice while it speaks ({u['lowest5percent']} at the tightest 5 %, {u['least']} at the least)"
+        )
+    if "voiceFirst" in report:
+        f = report["voiceFirst"]
+        print(
+            f"  voice first: the effects step back by up to {f['mostDb']} dB, more than 3 dB in {f['secondsOver3Db']} s, more than 8 dB in {f['secondsOver8Db']} s"
         )
     for t in tight:
         if t["leadDb"] < 3 and t["sounds"]:
@@ -536,6 +586,9 @@ def main():
     air, tone = ambience(plan, n)
     bed += carve(air, active, -3.0)
     del air
+    stepped = None
+    if spoken_for and has_vfx(plan):  # only then: a film without VFX pieces stays the same to the last bit
+        bed, stepped = voice_first(bed, voice)
     mix = bed + voice.astype(np.float32)[:, None]
     edge = ns(0.003)
     for x in (mix, bed):
@@ -586,6 +639,12 @@ def main():
         lowest5percent=round(float(np.percentile(lead[spoken], 5)), 1),
         under6=tight,
     )
+    if stepped is not None:
+        report["voiceFirst"] = dict(
+            mostDb=round(float(stepped.max()), 1),
+            secondsOver3Db=round(float((stepped > 3).sum() * 0.01), 1),
+            secondsOver8Db=round(float((stepped > 8).sum() * 0.01), 1),
+        )
     if tune is not None:  # the bed alone against the voice
         t = loudness_of_frames(tune * db(gain), frames)
         inside = np.zeros(frames, bool)

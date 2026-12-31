@@ -46,6 +46,7 @@ WIDTH = {
     "post": 2400,
 }  # no larger than this: closer shots included
 LONG = {"free": 20, "other": 6}  # seconds of one piece
+QUALITY = int(os.environ.get("KIT_CLIP_QUALITY", 80))  # of the pictures of a video; 95 for effects with fine letters
 KINDS = ("clip", "photo", "post", "page", "still", "chart", "drawing", "screenshot", "illustration", "set")
 VIDEO = re.compile(r"\.(mp4|m4v|mov|webm|mkv|avi)$", re.I)
 KNOWN = {
@@ -396,6 +397,9 @@ def clip(it, file, out, credit):
         raise Bad(f'nothing is left of it: the file has {length:.1f} s, "from" is {start}')
     free = bool(FREE.search(credit["license"] + " " + credit["credit"]))
     most = LONG["free" if free else "other"]
+    if str(it.get("id", "")).startswith("vfx-"):
+        # one flight of our own effects through several pictures: how long each source is in it, its maker counts
+        most = LONG["free"]
     if n > most + 0.05:
         raise Bad(
             f'{n:.1f} s: {"a piece" if free else "a piece of somebody else (its license is not a free one)"} is {most} s at most. Give "from" and "seconds"'
@@ -426,7 +430,7 @@ def clip(it, file, out, credit):
         "-vf",
         f"scale={w}:{h}:flags=accurate_rnd+full_chroma_int,setsar=1,fps={FPS}",
         "-frames:v",
-        str(int(n * FPS + 1e-6)),
+        str(int(n * FPS + 1e-3)),
         "-pix_fmt",
         "bgr24",
         "-f",
@@ -462,7 +466,7 @@ def clip(it, file, out, credit):
                         img, (384, max(2, round(384 * img.shape[0] / img.shape[1]))), interpolation=cv2.INTER_AREA
                     )
                 )
-            waits.append(pool.submit(put, os.path.join(out, name), img, 80))
+            waits.append(pool.submit(put, os.path.join(out, name), img, QUALITY))
             if len(waits) > 8:
                 bytes_ += waits.pop(0).result()
         bytes_ += sum(x.result() for x in waits)

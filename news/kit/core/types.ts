@@ -76,14 +76,16 @@ export type CaptionRules = {
   /** Spoken words -> what is written. */ write?: Record<string, string>;
   /** Written word -> colour of its pill. */ tone?: Record<string, 'danger' | 'success'>;
   /** Written words that start a new line, always. */ breakBefore?: string[];
+  /** Written words that stand on one card, "Your Name": looks "reel" and "split". The line shrinks for them if it has to. */ keep?: string[];
 };
 export type FilmData = {
   film: string;
   /** "news": 40 to 180 seconds, faster cuts. */ format?: 'news';
-  /** Without it: look A, the usual one. "reel": look B, the presenter below and the picture on the whole screen in turns. "split" (not used): the presenter below from the first frame to the last. split.ts. */ form?:
+  /** "reel": look B, the usual one: the presenter below and the picture on the whole screen in turns. Without it: look A. "split" (not used): the presenter below from the first frame to the last. split.ts. */ form?:
     | 'split'
     | 'reel';
   /** The daily films: the presenter on the screen for about this many percent of the time, most pictures real: share.ts. It changes no picture. */ share?: number;
+  /** "reel", true: an older film, begun when wide and small pieces stood as strips over a soft copy of themselves, keeps every picture as it was. Never in a new film. */ strips?: boolean;
   /** true: no whole film but one piece that is joined to films later (the last seconds with another sentence): the rules about a film's length do not count. */ part?: boolean;
   title?: string;
   gold?: string;

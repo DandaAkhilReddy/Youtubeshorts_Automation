@@ -5,10 +5,13 @@ const less = (p, keys, o) => ({
   ...o,
   ...Object.fromEntries(keys.filter((k) => typeof o[k] === 'number').map((k) => [k, o[k] - p])),
 });
+/** A piece of our own effects (its plate says so) is a finished picture: its "sound" actions are only heard, so another sound asks for no new drawing. */
+const seen = (shot) =>
+  String(shot.plate ?? '').includes('.vfx-') ? shot.acts.filter((a) => a.act !== 'sound') : shot.acts;
 /** A planned shot from frame `p` on; the spoken words and the idea (`about`) are not drawn. */
 export const shotFrom = (p, {words: _w, about: _a, source: _s, ...shot}) => ({
   ...less(p, ['from', 'to', 'zero'], shot),
-  acts: shot.acts.map((a) => less(p, ['frame'], a)),
+  acts: seen(shot).map((a) => less(p, ['frame'], a)),
   ...(shot.cross ? {cross: crossFrom(p, shot.cross)} : {}),
 });
 /** A crossing of the wide film: its times count from the film's beginning, its second machine is a shot like any other. */

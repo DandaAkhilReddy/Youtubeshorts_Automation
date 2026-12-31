@@ -74,8 +74,9 @@ test('a photograph of your own takes the place of a stand-in, another one is add
   }));
 test('the example film has a cue for every shot and no problem in either language', () =>
   alone(({home, kit, data}) => {
-    assert.equal(kit('photos', '--build').status, 0);
-    // its three drawings as real/import.py would enter them
+    const right = (r) => assert.equal(r.status, 0, r.stdout + r.stderr);
+    right(kit('photos', '--build'));
+    // its four drawings as real/import.py would enter them
     const list = JSON.parse(readFileSync(join(data, 'photos.json'), 'utf8'));
     const credit = {what: 'x', url: 'x', author: 'x', date: '2026', license: 'own work', credit: 'x'};
     const entry = (id, size, more) => ({
@@ -99,22 +100,28 @@ test('the example film has a cue for every shot and no problem in either languag
         ...more,
       },
     });
-    const files = (id) =>
-      Array.from({length: 150}, (_, i) => `real/example/${id}/f-${String(i).padStart(4, '0')}.webp`);
-    for (const [id, size] of [
-      ['orbit', [1200, 1200]],
-      ['ways', [1080, 1920]],
-    ])
-      list.plates[`example.${id}`] = entry(id, size, {kind: 'clip', fps: 30, frames: 150, files: files(id)});
-    list.plates['example.morning'] = entry('morning', [1900, 1700], {kind: 'photo'});
+    const files = (id, n) =>
+      Array.from({length: n}, (_, i) => `real/example/${id}/f-${String(i).padStart(4, '0')}.webp`);
+    const {items} = JSON.parse(readFileSync(join(NEWS, 'example/material.json'), 'utf8'));
+    for (const {id, label} of items) {
+      const frames = ['sun', 'dark'].includes(id) ? 180 : 150; // as example/draw.py makes them
+      const more = {kind: 'clip', fps: 30, frames, files: files(id, frames), label};
+      list.plates[`example.${id}`] = entry(id, [1080, 1920], more);
+    }
     writeFileSync(join(data, 'photos.json'), JSON.stringify(list));
     mkdirSync(join(data, 'example'));
     writeFileSync(join(data, 'example/film.json'), readFileSync(join(NEWS, 'example/film.json')));
+    // its last sentence, the cards and the way back come from the tool that makes them for every film, as in example/build.mjs
+    const env = {...process.env, NEWS_WORK: home};
+    const tool = join(NEWS, 'tools/last_line.py');
+    const lastLine = () =>
+      right(spawnSync(python(), ['-B', tool, 'example', '--shop', 'w1'], {encoding: 'utf8', env}));
+    lastLine();
     for (const lang of ['en', 'te']) {
-      const r = kit('plan', 'example', lang);
-      assert.equal(r.status, 0, r.stdout + r.stderr);
+      right(kit('words', 'example', lang));
+      lastLine();
+      right(kit('plan', 'example', lang));
     }
-    assert.ok(home);
   }));
 test('a program that is gone is known to be gone', () => {
   assert.ok(running(process.pid));

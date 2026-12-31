@@ -14,6 +14,7 @@ The message that sent you here gives you values. The orders use these names:
 | `STORY` | `WORK/days/DATE/<slug>`: the papers of one story |
 | `SHOP` | `WORK/<workshop>`: the data of the films of a day, and `kit.local.json` |
 | `FILM` | `SHOP/data/<slug>`: one film as data |
+| `EFFECTS` | `SHOP/vfx/<slug>`: the effects of one film ([RULES.md](../../RULES.md), section 22) |
 | `MAIN` | the first language, in which the script is written |
 | `FAST` | the folder for short-lived big files: `python3 news/tools/where.py FAST` prints it. Yours is `FAST/<slug>` |
 | `PY` | the Python with all packages: `bash -c 'source news/tools/where.sh; echo $PY'` prints it |

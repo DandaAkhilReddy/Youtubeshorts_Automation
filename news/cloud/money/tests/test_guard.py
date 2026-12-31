@@ -5,7 +5,7 @@ nobody has booked. The last tests play thousands of days the way Azure bills the
 whoever asks as often as they like, the bill of every day stays under the limit.
 """
 
-import calendar, hashlib, importlib.util, io, json, os, random, shutil, subprocess, sys, tempfile, time, unittest, urllib.error
+import calendar, contextlib, hashlib, importlib.util, io, json, os, random, shutil, subprocess, sys, tempfile, time, unittest, urllib.error
 
 H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLOUD = os.path.dirname(H)
@@ -749,7 +749,7 @@ class Rule(unittest.TestCase):
         )
 
     def test_one_day(self):
-        self.assertEqual((self.g.DAY, self.g.AVERAGE, self.g.MONTH), (100, float('inf'), float('inf')))
+        self.assertEqual(self.g.limits(D1), (100, float('inf'), float('inf')))
         self.assertAlmostEqual(self.g.rest(T + 9), (100 - 0.5 - 0.8) / 1.05)
         self.assertIsNone(self.g.check(93.9, T + 9))
         w = self.g.check(94.1, T + 9)
@@ -774,10 +774,13 @@ class Rule(unittest.TestCase):
 
     def test_numbers_bring_the_other_limits_back(self):
         self.g.BEGAN = '2026-12-24'
-        self.g.AVERAGE, self.g.MONTH = 20.0, 600.0
+        self.g.DAY, self.g.MONTH = 30.0, 600.0
         self.assertEqual(len(self.g.rooms(D1, T + 9)), 3)
-        self.past(D1, 99.0)
+        self.past(D1, 40.0)
         self.assertIn('on average', self.g.check(25, T + 86400 + 9))
+        self.g.PACE = False
+        self.assertEqual(len(self.g.rooms(D1, T + 9)), 2)
+        self.assertIsNone(self.g.check(25, T + 86400 + 9))
 
     def test_a_day_that_may_cost_more(self):
         for a in (
@@ -861,6 +864,141 @@ class Rule(unittest.TestCase):
             self.assertLess(v + 0.5, 100, d)
         self.assertGreater(max(true.values()), 80)
         print(f'\na greedy month: its dearest day {max(true.values()) + .5:.2f}')
+
+
+class Months(unittest.TestCase):
+    """a limit for the day and one for the month, spread over its days"""
+
+    LIMIT = 20.0
+    J = calendar.timegm((2027, 7, 1, 0, 0, 0))
+    setUp, tearDown, mod, put, ledger, bill = (
+        Guard.setUp,
+        Guard.tearDown,
+        Guard.mod,
+        Guard.put,
+        Guard.ledger,
+        Guard.bill,
+    )
+    fresh = Guard.fresh
+
+    def place(self, g, d):
+        Guard.place(self, g, d)
+        g.MONTH, g.PACE, g.BEGAN = 600.0, True, '2027-06-24'
+        return g
+
+    def past(self, d, c):
+        """a day whose bill is final"""
+        at = time.gmtime(calendar.timegm(time.strptime(d, '%Y-%m-%d')) + 3 * 86400)
+        lines = [[c, 'Premium Model Training DBU', 1]]
+        self.put(f'bill-{d}.json', json.dumps({'at': time.strftime('%Y-%m-%d %H:%M', at), 'lines': lines}))
+
+    def test_the_numbers(self):
+        self.assertEqual([round(x, 2) for x in self.g.limits('2027-07-01')], [20.0, round(590 / 31, 2), 590.0])
+        self.assertEqual([round(x, 2) for x in self.g.limits('2027-02-10')], [20.0, round(590 / 28, 2), 590.0])
+        one = 'import json, os; os.environ["NEWS_CLOUD"] = json.dumps({"limit_a_month": 300}); '
+        one += f'import sys; sys.path.insert(0, {H!r}); import guard; print(guard.DAY, guard.limits("2027-04-01")[2])'
+        r = subprocess.run([sys.executable, '-c', one], capture_output=True, text=True)
+        self.assertEqual(r.stdout.split(), ['20.0', '295.0'], r.stderr)
+
+    def test_a_normal_day(self):
+        n = self.J + 15 * 3600
+        self.assertIsNone(self.g.check(17.0, n))
+        w = self.g.check(19.0, n)
+        self.assertIn('OVER YOUR LIMIT', w)
+        self.assertIn('--day 2027-07-01', w)
+
+    def test_the_money_can_never_be_gone_too_early(self):
+        """twenty days of 19.90: the pace stops it, long before the month does"""
+        for x in range(1, 21):
+            self.past(f'2027-07-{x:02d}', 19.9)
+        n = self.J + 20 * 86400 + 15 * 3600
+        w = self.g.check(5.0, n)
+        self.assertIn('on average', w)
+        self.assertIn('guard.py allow 7 --day 2027-07-21', w)
+        self.assertIsNone(self.g.allow(7, 'yes, 7', '2027-07-21'))
+        self.assertIsNone(self.g.check(5.0, n))
+        self.assertIn('OVER', self.g.check(7.0, n))
+
+    def test_the_pace_holds_without_a_limit_for_the_day(self):
+        self.g.DAY = 1e6
+        n = self.J + 15 * 3600
+        self.assertIsNone(self.g.check(16.0, n))
+        self.assertIn('on average', self.g.check(300, n))
+        for x in range(1, 11):
+            self.past(f'2027-07-{x:02d}', 12.0)
+        self.assertAlmostEqual(self.g.rest(n + 10 * 86400), (11 * 590 / 31 - 10 * 12 - 0.5 - 0.8) / 1.05, 2)
+
+    def test_a_short_bill_never_makes_a_day_cheaper_than_the_book(self):
+        n = self.J + 5 * 86400
+        x = {'gpu': 'H100', 't': self.J + 15 * 3600, 'minutes': 90, 'limit': 11, 'run': 1}
+        self.ledger({**x, 'done': True, 'seconds': 5400, 'cost': 10.0})
+        for c, want in ((None, 7.35), (2.0, 7.35), (9.6, 9.6)):
+            lines = [] if c is None else [[c, 'Premium Model Training DBU', 1]]
+            self.put('bill-2027-07-01.json', json.dumps({'at': '2027-07-03 06:00', 'lines': lines}))
+            self.assertAlmostEqual(self.g.cost('2027-07-01', n), want, 2)
+        self.put('bill-2027-07-01.json', json.dumps({'at': '2027-07-09 06:00', 'lines': []}))
+        self.assertAlmostEqual(self.g.cost('2027-07-01', n), 5.25, 2)
+
+    def test_your_own_card_is_not_counted_twice(self):
+        n = self.J + 20 * 3600
+        x = {'gpu': 'VM-A100', 't': self.J + 15 * 3600, 'minutes': 100, 'limit': 7.4, 'run': 1}
+        self.ledger({**x, 'done': True, 'seconds': 5400, 'cost': 6.7})
+        a = self.g.cost('2027-07-01', n)
+        lines = [[6.7, 'NC24ads_A100_v4', 1.5]]
+        self.put('bill-2027-07-01.json', json.dumps({'at': '2027-07-01 19:50', 'lines': lines}))
+        self.assertAlmostEqual(self.g.cost('2027-07-01', n), a, 2)
+
+    def test_a_cheap_day_leaves_something_over(self):
+        for x in range(1, 11):
+            self.past(f'2027-07-{x:02d}', 12.0)
+        self.assertAlmostEqual(self.g.rest(self.J + 10 * 86400 + 15 * 3600), (20 - 0.5 - 0.8) / 1.05, 2)
+
+    def test_a_dearer_day_does_not_open_the_month(self):
+        for x in range(1, 31):
+            self.past(f'2027-07-{x:02d}', 19.0)
+        n = self.J + 30 * 86400 + 15 * 3600
+        self.assertIsNone(self.g.allow(60, 'yes, 60 today', '2027-07-31'))
+        self.assertIsNone(self.g.check(15, n))
+        w = self.g.check(25, n)
+        self.assertIn('the month 2027-07', w)
+        said = int(w.split('guard.py allow ')[1].split()[0])
+        self.assertIn('--month 2027-07', w)
+        self.assertIsNone(self.g.allow(said, 'the number it names is enough', None, '2027-07'))
+        self.assertIsNone(self.g.check(25, n))
+
+    def test_a_greedy_month(self):
+        """somebody orders all that is allowed, every two hours of the whole month: Azure bills less than 600, no day
+        more than 20, and the last days still have their share"""
+        led, true, g = [], {}, self.g
+        g.load = lambda p: led if p == g.L else []
+        R, t = random.Random(5), self.J
+        while t < self.J + 31 * 86400:
+            c = g.rest(t) * R.random()
+            if c > 0.2 and g.check(c, t) is None:
+                m = min(240, c / 7 * 60)
+                a = t + 60
+                b = a + m * 60
+                x = {'t': t, 'job': 'j', 'gpu': 'VM-A100', 'minutes': m, 'limit': c, 'run': 1}
+                led.append({**x, 'done': True, 'seconds': m * 60, 'cost': c})
+                while a < b:
+                    e = min(b, (a // 86400 + 1) * 86400)
+                    true[g.day(a)] = true.get(g.day(a), 0) + c * 1.04 * (e - a) / (m * 60)
+                    a = e
+            t += 3600 * 2
+        jan = {d: v + 0.8 for d, v in true.items() if d.startswith('2027-07')}
+        self.assertLess(max(jan.values()), 20)
+        self.assertLess(sum(jan.values()), 590)
+        self.assertGreater(sum(jan.values()), 450)
+        self.assertGreater(min(sum(v for d, v in jan.items() if a <= int(d[8:]) < a + 5) for a in (1, 11, 21, 27)), 60)
+        print(f'\na greedy July: {sum(jan.values()):.2f} dollars, its dearest day {max(jan.values()):.2f}')
+
+    def test_what_it_says(self):
+        time.time = lambda: self.J + 15 * 3600
+        o = io.StringIO()
+        with contextlib.redirect_stdout(o):
+            self.g.main(['today'])
+        self.assertIn('the day 2027-07-01 (UTC) 0.80 of 20', o.getvalue())
+        self.assertIn('the month 2027-07 0.80 of 590', o.getvalue())
 
 
 if __name__ == '__main__':

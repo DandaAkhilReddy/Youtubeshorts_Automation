@@ -18,11 +18,13 @@ Search and read the web with the tools you have, `curl` (it says that it is curl
 
 A piece stands on the screen for 1.5 to 3 seconds. Several stretches of one video are several pieces when each shows something new: at most 6 seconds in one go, 8 pieces and 20 seconds from one video. Moving pictures come first.
 
-Each source has its own folder `STORY/material/<nn-name>/` with the file and `credit.json` (`what`, `url`, `author`, `date`, `license`, `credit`: all six). Video at most 1080 lines, silent, never enlarged. Take only the seconds you need: `ffmpeg -ss <start> -t <seconds> -i "<address>" ...`.
+Each source has its own folder `STORY/material/<nn-name>/` with the file and `credit.json` (`what`, `url`, `author`, `date`, `license`, `credit`: all six). Video of 1080 lines, 2160 when the upright part would else be soft; silent, never enlarged. Take only the seconds you need: `ffmpeg -ss <start> -t <seconds> -i "<address>" ...`.
 
 **Look at each piece** (a video as a sheet of frames with their seconds) and write down what is really seen; whether a private person or a child has to be blurred; where a watermark is; and where the piece is good:
 - *with the presenter*: above them, about as wide as high, so the thing that matters has to be large (wide and square videos, faces, two things side by side);
-- *alone*: maps, pages and posts that have to be read, upright videos, photographs, wide videos as a large card.
+- *alone*: the whole screen: upright videos, large photographs, maps, wide videos whose thing stays inside an upright third. Write down that part, `[x, 0, 608, 1080]` of a video of 1920 x 1080, looked at in its first and last picture.
+
+People of a film crew, helpers and passers-by in a company's film are private people: blur them now, with boxes that follow the head.
 
 Say honestly what a piece is: an older video of the same thing, a rehearsal, a computer picture, somebody's repost.
 

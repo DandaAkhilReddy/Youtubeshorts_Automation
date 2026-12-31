@@ -52,6 +52,8 @@ const CLAIMS: [RegExp, string, Kind[]][] = [
 ];
 /** A label that says something untrue about one of the pieces under it, in plain words. */
 export const untrue = (label: string, pieces: Labelled[], own: string | undefined): string[] => {
+  // a piece of our own effects may hold a real post or photograph, and its label says which
+  if (own && /our effects|మా effects/.test(own)) return [];
   const claim = CLAIMS.find(([say]) => say.test(label));
   const lie = claim && pieces.find((p) => p.is && !claim[2].includes(p.is));
   return lie

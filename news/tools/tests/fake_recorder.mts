@@ -44,8 +44,8 @@ const service: Partial<VoiceService> = {
   },
 };
 const open = (): string[] => (fs.existsSync(path.join(TAKES, 'open')) ? fs.readdirSync(path.join(TAKES, 'open')) : []);
-const tried = async (): Promise<string> =>
-  record(folder, 'en', true, service).then(
+const tried = async (withoutLast = false): Promise<string> =>
+  record(folder, 'en', true, service, withoutLast).then(
     () => '',
     (e: Error) => e.message,
   );
@@ -53,6 +53,7 @@ const tried = async (): Promise<string> =>
 await tried();
 if (open().length !== 1) throw new Error('the broken request was not noted');
 const refused = await tried();
+if ((await tried(true)) !== refused) throw new Error('the finished last sentence made it forget the paid take');
 broken = false;
 fs.rmSync(path.join(TAKES, 'open', open()[0]!));
 const problem = (await tried()) || (await tried()); // the second time from the kept take

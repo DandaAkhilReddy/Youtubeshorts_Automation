@@ -89,7 +89,14 @@ const SEAM_WORDS = 5;
 /** A line may shrink to this share of the size on the seam: two long Telugu words rather stand together than one by one. */
 const SEAM_SMALLEST = 0.8;
 const wordsIn = (ts: {text: string}[]) => ts.reduce((n, t) => n + t.text.split(/\s+/).length, 0);
-function seamLines(toks: Tok[], breaks: Set<string>, turns: number[]): Tok[][] {
+function seamLines(toks: Tok[], breaks: Set<string>, turns: number[], keep: string[][]): Tok[][] {
+  // captions "keep": after a word in here no card ends, unless its sentence does
+  const lock = new Set<Tok>();
+  for (const k of keep)
+    toks.forEach((_, i) => {
+      if (k.every((x, j) => plain(toks[i + j]?.text ?? '') === x))
+        toks.slice(i, i + k.length - 1).forEach((t) => lock.add(t));
+    });
   const out: Tok[][] = [];
   const gap = (a: Tok, b: Tok) => b.frame - Math.round(a.end * 30);
   const comma = (t: Tok) => /[,:;]$/u.test(t.text);
@@ -100,7 +107,9 @@ function seamLines(toks: Tok[], breaks: Set<string>, turns: number[]): Tok[][] {
       for (let b = a + 1; b <= p.length; b++) {
         const card = p.slice(a, b);
         const w = line(card) / TYPE.max;
-        if (b > a + 1 && (w > 1 / SEAM_SMALLEST || wordsIn(card) > SEAM_WORDS)) break;
+        if (b > a + 1 && (w > 1 / SEAM_SMALLEST || wordsIn(card) > SEAM_WORDS) && !lock.has(card[card.length - 2]!))
+          break;
+        if (b < p.length && lock.has(card[card.length - 1]!)) continue;
         const next = p[b];
         const last = card[card.length - 1]!;
         const cost =
@@ -162,6 +171,7 @@ export function captionCards(
     .map(([k, v]) => ({said: k.split(/\s+/).map(plain), v}))
     .sort((a, b) => b.said.length - a.said.length);
   const breaks = new Set((rules.breakBefore ?? []).map(plain));
+  const keep = (rules.keep ?? []).map((k) => k.split(/\s+/).map(plain));
   const toks: Tok[] = [];
   for (let k = 0; k < words.length; ) {
     const hit = write.find((r) =>
@@ -190,6 +200,10 @@ export function captionCards(
     ...[...breaks]
       .filter((b) => !written.has(b) && !said.has(b))
       .map((b) => `captions "breakBefore": "${b}" is never written`),
+    ...keep
+      .filter((k) => !toks.some((_, i) => k.every((x, j) => plain(toks[i + j]?.text ?? '') === x)))
+      .map((k) => `captions "keep": "${k.join(' ')}" is never written, word after word`),
+    ...(keep.length && !FORM ? ['captions "keep" does nothing here: it is for "form": "reel" and "split"'] : []),
   ];
   const phrases: Tok[][] = [];
   let cur: Tok[] = [];
@@ -228,7 +242,7 @@ export function captionCards(
     for (let a = 0; a < p.length; a = best[a]![1]!) cut.push(p.slice(a, best[a]![1]!));
   }
   // a very short card joins its neighbour when both fit
-  const joined: Tok[][] = FORM ? seamLines(toks, breaks, turns) : [];
+  const joined: Tok[][] = FORM ? seamLines(toks, breaks, turns, keep) : [];
   for (const c of FORM ? [] : cut) {
     const m = joined[joined.length - 1];
     const f = (t: Tok) => Math.round(t.end * 30);

@@ -10,6 +10,7 @@ python3 news/presenter/works.py lips <work>               # all three, in this o
 #   lipjudge.py    LIKE REAL / GOOD / NOT GOOD ENOUGH
 python3 news/presenter/lips/lipjudge.py film film.mp4 plan.json     # the finished film, with its own sound
 python3 news/presenter/lips/lipjudge.py look clip.mp4 voice.wav mouths.jpg
+python3 news/presenter/lips/lipclose.py strip <work> S2 1.32 strip.jpg      # one sound: before, after, and the loudness under it
 ```
 
 ## What is measured
@@ -48,6 +49,16 @@ In brackets the middle 80 percent. The limits come from the real pieces and noth
 | the better of two | 77% |
 
 The same words fail again, so a second take is not worth its money for open lips; `lipclose.py` is. Its first eleven clips went from conf 7.26 to 7.43, and eight of them became LIKE REAL. A second take does help when conf and dist are weak: `takes.py`.
+
+## Closed has to be closed
+
+The judge forgives a gap of 0.045 of the distance of the eyes, because the most open m, b, p of real videos had that. `lipclose.py` does not: it closes everything over **0.015**. Two sounds at 0.042 and 0.045 had passed as closed in the clip and stood visibly open in the finished film (0.099 there); a b at 0.019 was 0.053. In the film the face is smaller and has 30 pictures a second, so a gap of a few pixels grows. After the change the first two came to 0.009 and 0.004, and SyncNet, which still decides about every closing, liked the clip better than before (conf 8.8 to 9.1).
+
+## One new take
+
+After one new take only that clip is timed, closed and cut (`works.py film w1 <work>:<film>:<lang>:<id>`). Measured once more, the others come out a quarter of a picture different, are cut again, and three more pieces of a finished film are old.
+
+A program that the system kills for lack of memory says nothing. `works.py` sees it, waits and starts it again: unnoticed, the lips of a whole film once stayed open.
 
 ## How far to trust it
 

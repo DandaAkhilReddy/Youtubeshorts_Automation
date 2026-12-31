@@ -12,27 +12,28 @@ N() { npm run -s news -- "$@"; }
 
 | | What | Who | How long, for all | At the same time | It costs |
 |---|---|---|---|---|---|
-| A | choose, prove, write, second language | team, then you | 70 minutes and your reading | D1, the workshop | tokens |
-| B | record six voices | you | 15 minutes | | about 800 voice credits each on our plan, up to 1,800 on others |
-| C1 | the presenter's clips, about 125 pieces | a graphics card | 40 to 90 minutes, waiting for a card included | C2, D1 | about 15 dollars, second tries included |
-| C2 | direct three films | team, then you | 1 to 2 hours | C1, D1 | tokens |
+| A | choose, prove, write, second language, vote for the opening | team, then you | 70 minutes and your reading | D1, the workshop | tokens |
+| B | record six voices | you | 15 minutes | | about 800 voice credits each on our plan, up to 1,300 on others |
+| C1 | the presenter's clips, about 80 pieces | a graphics card | 40 to 90 minutes, waiting for a card included | C2, D1 | about 9 dollars, second tries included |
+| C2 | direct three films with ordinary cuts | team, then you | 1 to 2 hours | C1, D1 | tokens |
+| C4 | the effects, one film after the other; the doubt before the drawing | team, computer, then you | 40 to 60 minutes a story | C2 of the next story, D | tokens; free on your computer, or about 4 dollars for a rented one that paints and checks |
 | D | covers, texts | team, then you | 10 minutes | C | tokens |
-| E | draw, look, repair, deliver, one story after the other | computer, team, you | 1 to 2 hours with rented computers, a night or longer without | | 3 to 7 dollars, or nothing |
+| E | draw, grade, repair, deliver, one story after the other | computer, team, you | 1 to 2 hours with rented computers, a night or longer without | | about 3 dollars and some traffic, or nothing |
 | F | watch, publish, end everything that is rented | you | 30 minutes | | |
 
-The times are ours, from December 2026, with rented computers for C and E. A measured day: six videos of 98 to 121 seconds, four and a half hours from the first text to the last film, about 4 dollars a video, two thirds of it for the clips, the rest for rented computers that check, draw and cut; and about 800 voice credits each. **What waits for nobody:** each story goes its own way. As soon as one text is ready it is recorded; as soon as one voice is there its clips are ordered and its director begins. Nobody waits for the slowest story.
+The times are ours, from December 2026, with rented computers for C and E. Two measured days, six films each: without effects about 14 dollars and four hours from the first text to the last film; with effects about 18 dollars, 3 a film, the first one ready after five hours and the last one after six. The voice comes on top, about 800 credits a film. **What waits for nobody:** each story goes its own way. As soon as one text is ready it is recorded; as soon as one voice is there its clips are ordered and its director begins. Nobody waits for the slowest story.
 
-**What must never run at the same time** on one computer: two drawings, or a drawing and a check of the same film. The tools wait for each other, but the computer gets slow and memory runs out.
+**What must never run at the same time** on one computer: two drawings, a drawing and a check of the same film, or the effects of two films. The tools wait for each other, but the computer gets slow and memory runs out.
 
 ## Before the first day
 
-`N setup face`, `N doctor`, `news/config.json`, your portrait (`N face new`), and best the finished last sentence in every outfit ([presenter/README.md](presenter/README.md), part 6). It is in every film: once made, it costs nothing and has the best lips you can get. With rented computers also `N cloud check`, and once `N cloud vm prep` and `N cloud vm rehearse --go` (2 cents).
+`N setup face`, `N doctor`, `news/config.json`, your portrait (`N face new`), and best the finished last sentence in every outfit ([presenter/README.md](presenter/README.md), part 6). It is one short sentence, "Thank you for subscribing to ...!", and it is in every film: once made, it costs nothing and has the best lips you can get. With several outfits make the sentence of tomorrow's outfit today, behind the day's clips on the same card: about 80 cents for two languages with two tries each. With rented computers also `N cloud check`, and once `N cloud vm prep` and `N cloud vm rehearse --go` (2 cents).
 
 At the beginning of a day look at the free room: a film of two minutes in 4K takes about 2 GB for each language while it is made (pieces, joined film, copies), six of them 12 GB; less when you deliver, move away and clear one story after the other. A full disk makes empty pictures without any error.
 
 ## A. The texts
 
-**A1. Choose.** By hand, or with `news/team/choose.js` (four finders, one editor; result in `news/work/days/2026-01-31/chosen.json`). You decide. A thin story is worse than no story.
+**A1. Choose.** By hand, or with `news/team/choose.js` (four finders, one editor; result in `news/work/days/2026-01-31/chosen.json`). You decide. A thin story is worse than no story. The newest story goes first wherever only one thing can be done at a time: voice, card, effects, drawing.
 
 **A2. Write and prove.** With the team: the workflow `news/team/story.js` for all three stories at once ([team/README.md](team/README.md) shows the arguments and how to do it with another assistant). By hand, for each story:
 
@@ -41,12 +42,12 @@ N new 2026-01-31 robot --title "This Robot Washed 400 Plates" --name "1 This Rob
 N post <address of a public post> news/work/days/2026-01-31/robot/material 01-first-post
 ```
 
-Keep your texts and pictures in `news/work/`: git never sees that folder. `--name` is how the finished file is called. Then fill in the second language, `PICTURES.md`, `proof.md`, `material.json` and `faces.json`.
+Keep your texts and pictures in `news/work/`: git never sees that folder. `--name` is how the finished file is called. Then fill in the second language, `PICTURES.md`, `proof.md`, `material.json` and `faces.json`. Look first for the face that everybody knows and for the real post ([RULES.md](RULES.md), sections 3 and 6). Write eight openings in each language and let three people who do not know the story choose (section 4): it costs nothing, and nothing decides more.
 
 **A3. Meanwhile, the workshop.** One a day, one outfit for each: the last sentence has to be spoken in the same clothes as the film.
 
 ```bash
-N shop w1 --outfit blazer
+N shop w1 --outfit blazer      # without --outfit: the outfit of the day, when "first_day" stands in news/config.json
 ```
 
 **A4. Read everything yourself**, sentence by sentence, beside `proof.md` and `VERDICT.md`. A native speaker reads the other language aloud. Then for each story:
@@ -55,7 +56,7 @@ N shop w1 --outfit blazer
 N check 2026-01-31/robot         # has to say WORD FOR WORD and RIGHT
 ```
 
-Look at the printed table of the presenter's blocks: about 40 percent, and one or two blocks that are short enough for a big line. A wish in `faces.json` or one more marker is free now. A changed word after the recording costs a new voice.
+Read the two sentences of the opening once more as a tired stranger: does the first one hit, without a false fact in it, and is the second one proven word for word? Look at the printed table of the presenter's blocks: about 40 percent, the whole opening in the first one, the limit of the story and the condition of the hit on the screen. The film lasts 65 to 90 seconds, best 65 to 80. A wish in `faces.json` or one more marker is free now. A changed word after the recording costs a new voice.
 
 ## B. The voices
 
@@ -95,7 +96,7 @@ N takes weak w1 robot2 2026-01-31/roboten:robot:en    # makes the work 2026-01-3
 N takes choose 2026-01-31/robot2                       # the better take goes into the film's work; then "lay" once more
 ```
 
-**C2. The films.** The clips may still be on the card: a grey figure stands in their place. With the team: `news/team/film.js`, three members a film (director, reviewer, repairer). By hand: write the `shots` into `news/work/w1/data/robot/film.json`.
+**C2. The films.** The clips may still be on the card: a grey figure stands in their place. With the team: `news/team/film.js`, three members a film (director, reviewer, repairer). By hand: write the `shots` into `news/work/w1/data/robot/film.json`; `N last robot` then makes the end (the cards of your accounts, the way back into the first picture).
 
 ```bash
 N bring robot
@@ -106,22 +107,46 @@ N check robot en
 N check robot te
 ```
 
-**C3. You look**, before anything is drawn:
+**C3. You look** at every film with its ordinary cuts:
 
 - every sheet of every film, both languages; the first three seconds every 5th picture; every map flight every 6th
+- the first picture: the famous face, whole, large, with open eyes, its name beside it, the hit as the title with its condition under it; the real post before second 15
+- every picture fills its place: nothing empty, no title over a face, no head cut off, never two pages in a row
+- from the what-if question on only new pictures; then the cards; then the way back into the first picture
 - the line `real: N percent` of the plan: 90 is the goal, under 75 is wrong
-- after the clips have come: `N look w1 robot en`, above all where the presenter stands alone or in front of a picture
+- after the clips have come: `N look w1 robot en`, above all where the presenter comes and goes
 - `N subtitles robot en` and `te`: "the whole spoken text in its order". Found after the drawing, a wrong caption costs a second drawing.
+
+**C4. The effects** (free). The ordinary film is final now: a cut that moves later makes its effect wrong. With the team: `news/team/effects.js`, one film a run, about 40 to 60 minutes for both languages. By hand:
+
+```bash
+N vfx cuts robot                 # freezes the cuts
+N vfx mattes robot 03-robot-a    # cuts a person out of a piece: letters can stand behind them
+N vfx times robot hook           # the words of a shot with their pictures
+N vfx test robot hook en 0,12,40 # a sheet to look at
+N vfx draw robot hook en
+N vfx turns robot                # does the label change where the picture changes?
+N vfx lay robot                  # the pieces take the place of their shots
+N plan robot
+N check robot en
+N kit w1 mix robot en            # the voice has to be 5 dB over the rest, also at its tightest
+```
+
+Where they belong, and what is never allowed: [RULES.md](RULES.md), section 22; how they are made: [vfx/README.md](vfx/README.md). **Little time?** Only the opening, the real post, the question and the way back: about 25 minutes. A piece that is weak is left out (`N vfx lay robot --without number-te`), the ordinary cut is there. After any change of the film: `N vfx off robot`, change it, plan it, `N vfx lay robot`.
+
+Meanwhile, for all stories: `news/team/still-true.js` looks whether anything has happened since the recording. A label costs nothing now.
+
+**C5. The doubt before the drawing.** First `N measure robot en` and `te`: it counts what can be counted, and every line LOOK is a question to you. Then `news/team/doubt.js`, or yourself with the eleven faults of [RULES.md](RULES.md), section 19, in hand. Then the opening in full size, pictures 0, 30, 50 and 74, and once more `N subtitles`. Most of the faults that cost us a round of repair could have been seen on these stills.
 
 ## D. Covers and texts
 
-**D1. Faces** for the covers come from the day's own clips, never from a picture model:
+**D1. Faces** for the covers come from the presenter's own finished pictures in the clothes of the day, never from a picture model. Best are those of the finished last sentence, because they are whole; the pictures inside a film are cut smaller:
 
 ```bash
-N covers news/work/faces-2026-01-31 news/work/w1/data/robot/en/host/S1 news/work/w1/data/robot/en/host/S3
+N covers news/work/faces-2026-01-31 news/work/presenter/me/outfits/blazer/lines/en/thanks/cut news/work/presenter/me/outfits/blazer/lines/te/thanks/cut
 ```
 
-Look at `faces.jpg` there. **D2.** The covers and posting texts: `news/team/package.js`, or by hand. They lie in `news/work/days/2026-01-31/robot/posting/` as `en.md`, `en.jpg`, `te.md`, `te.jpg`. The text names every source and says that voice and face are made with AI.
+Look at `faces.jpg` there. **D2.** The covers and posting texts: `news/team/package.js`, or by hand ([RULES.md](RULES.md), sections 17 and 18): the famous person large, the presenter in a panel of their own, 2 to 5 big words; the text begins with the opening of the film. They lie in `news/work/days/2026-01-31/robot/posting/` as `en.md`, `en.jpg`, `te.md`, `te.jpg`. The text names every source and says that voice and face are made with AI.
 
 ## E. Draw, look, deliver: one story after the other
 
@@ -142,17 +167,17 @@ N finish robot en --tabs 2
 
 It ends with READY or names every fault. Then look at all sheets in `news/work/w1/data/robot/en/out/sheets/`, and at the mouth in a sentence you are not sure of: `N mouths robot en S3`.
 
-**E3. The last viewers.** Somebody who has never seen the film and has not read the script: `N watch robot en`, then `news/team/viewers.js`, or a friend. Ask three things: would the first second stop your thumb, where would you swipe on, what is wrong? A second one tries to prove every fault wrong; about half are misreadings of a small picture.
+**E3. The ten checks.** `N watch robot en` makes sheets for your own eyes; the team makes its own in `news/work/watch/robot/en`, and again after every repair. `news/team/grade.js`: a viewer who has never seen the film, a checker who looks for news once more, a doubter whose number counts. Ten points for each check of [RULES.md](RULES.md), section 19. **Only 100 is finished.** Under it: E4, then a new viewer who is not told about the first number; at most three rounds. Then you decide, with the true number in hand. Without a team ask a friend three things: who do you see after 3 seconds and what is unbelievable, where would you swipe on, what is wrong? `news/team/viewers.js` is the quick look without a number. About half of all reported faults are misreadings of a small picture: prove each one first.
 
 **E4. Repair** what is proven (`news/team/repairs.js`, or by hand), never the blocks S1, S2, ... or their markers:
 
 ```bash
 N repair what robot en           # names the pieces your change touches
-N stills robot en ask.3          # look at the changed picture
+N stills robot en rinse          # look at the changed picture
 N finish robot en --tabs 2       # draws only these pieces and joins again
 ```
 
-A film that was drawn with `--hd` is repaired with `--hd` too; `repair what` prints the right line.
+A film that was drawn with `--hd` is repaired with `--hd` too; `repair what` prints the right line. With effects in the film: `N vfx off robot` before the change, `N vfx lay robot` after it. A fault that one language shows is repaired in both before anything is drawn. After a tiny repair (one title, one crop) `news/team/last-check.js` is enough instead of a whole round.
 
 **E5. Deliver and clear.**
 
@@ -167,8 +192,9 @@ N repair clear robot en          # when the disk is full: a later repair takes t
 
 1. **You watch each film once from beginning to end, with sound.** No tool hears a wrong word.
 2. You publish: film, cover, title and text from `news/work/finished/2026-01-31/<lang>/`, the label for synthetic content on.
-3. `N cloud running` has to say that nothing is rented any more, `N cloud cost` what the day cost. `N cloud down` ends everything.
-4. Write down what went wrong twice, as a rule with its reason, in [RULES.md](RULES.md) or in the order of the team. That is how these files came to be.
+3. Is something still true that was true this morning? When the last look for news is older than 6 hours, look once more before you publish.
+4. `N cloud running` has to say that nothing is rented any more, `N cloud cost` what the day cost. `N cloud down` ends everything.
+5. Write down what went wrong twice, as a rule with its reason, in [RULES.md](RULES.md) or in the order of the team. That is how these files came to be.
 
 ## When something fails
 
@@ -185,6 +211,10 @@ N repair clear robot en          # when the disk is full: a later repair takes t
 | `finish` broke off | the same command again: drawn pieces are kept |
 | FAULT "dark" or "still" at a place that is right | look at it, then `--dark-ok 1311-1506` or `--still-ok 300-420`: remembered for this film |
 | rented computers are gone or hang | the same command again goes on; else `N cloud down`, then look with `N cloud running` |
+| an effect comes late, or its label names the wrong picture | a cut moved after `N vfx cuts`: freeze them again, draw that shot again, `N vfx lay` |
+| an effect is not laid in | the last line of `N vfx lay` says why: not drawn, another length, or older than its program or words. `N vfx draw` makes it anew |
+| a sound of an effect covers a word | `N kit w1 mix robot en` names it: make it 4 to 5 dB lower **before** the film is drawn |
+| `verbatim` or `check` speaks of an older ending | a call to comment, follow or share is in the text: take it out, or put it small and unspoken on the picture |
 | a fault is found after the delivery | `film.json`, `N repair what`, `N repair back`, `N finish`, `N deliver` |
 
 **What was paid is never made twice:** voices, clips, blocks. When you are not sure whether something was ordered already, ask the tool without `--go`: it says what is there.

@@ -1,4 +1,4 @@
-# The Python packages of the film kit and of the finishing tools: "npm run news -- setup" puts them into news/work/venv.
+# The Python packages of the film kit, of the effects (news/vfx) and of the finishing tools: "npm run news -- setup" puts them into news/work/venv.
 # (The presenter, the cloud and the reading of pictures need more; their own folders say so.)
 numpy>=1.26,<3
 scipy>=1.11

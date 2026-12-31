@@ -57,6 +57,8 @@ test('every field of every screen, every print and every argument of an action i
       for (const part of ['screens', 'print', 'extra', 'crop', 'acts'])
         for (const path of leaves(shot[part], [part])) {
           if (['frame'].includes(path.at(-1))) continue;
+          // under a piece of our effects a sound is only heard
+          if (part === 'acts' && shot.plate.includes('.vfx-') && shot.acts[path[1]].act === 'sound') continue;
           const other = copy(plan);
           const mine = other.shots.find((s) => s.id === shot.id);
           const at = path.slice(0, -1).reduce((o, k) => o[k], mine);

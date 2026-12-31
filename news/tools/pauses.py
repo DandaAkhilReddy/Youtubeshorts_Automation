@@ -3,11 +3,12 @@
   python3 news/tools/pauses.py <slug> <lang> [--want '{"question": 20}']
 
 It reads WORK/voices/<slug>/<lang>/ (record.py made it) and writes WORK/voices/<slug>/cut-<lang>/ with voice.wav,
-timing.json and script.json. record.py calls it by itself after every recording.
+timing.json and script.json. record.py calls it by itself after every recording. A voice that was recorded without its last
+sentence gets the finished one behind it again (last_line.py).
 
 WHY. A made voice runs from sentence to sentence without taking a breath, and a film cut on it feels hurried: the
 picture needs a moment before the next thought. So before every scene there are about 14 pictures of silence (half a
-second), 15 before the question, 18 before the last sentence; none where the scene before does not end its sentence.
+second), 15 before the last question, 18 before the last sentence; none where the scene before does not end its sentence.
 The film begins 7 pictures before the first word (a longer silence loses the viewer) and ends 14 after the last one.
 
 HOW IT STAYS UNHEARD. Silence is only put into the quietest 6 milliseconds between two words, and only when it is quiet
@@ -23,13 +24,14 @@ import sys
 import wave
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # also with "python3 -I"
+import last_line  # noqa: E402
 import story as st  # noqa: E402
 import where  # noqa: E402
 
 RATE = st.FPS * st.SPF
 QUIET = 1200  # of 32768: above it is speech. 130 would be the room alone, but these voices hardly ever get that quiet
 BEFORE, AFTER = 7, 14  # pictures before the first word and after the last
-USUAL, SPECIAL = 14, {"question": 15, "outro": 18}
+USUAL, SPECIAL = 14, {"whatif": 15, "question": 15, "outro": 18}
 
 
 def wanted(scenes):
@@ -151,6 +153,10 @@ def main(args):
         f"{slug} {lang}: {frames} pictures, {len(new) / RATE:.1f} s, first word at picture {words[0]['start'] * st.FPS:.1f}"
         + (" | long pauses, listen there: " + "; ".join(long) if long else "")
     )
+    if ids[-1] != "outro":
+        folder = st.folder(slug)
+        if st.read(os.path.join(folder, "story.json"))["scenes"][-1]["id"] == "outro":
+            last_line.take(slug, lang, folder)
 
 
 if __name__ == "__main__":

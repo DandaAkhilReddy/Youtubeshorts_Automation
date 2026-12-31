@@ -1,26 +1,28 @@
 """whole.py: when is the presenter on the screen? It looks at the whole film and chooses the blocks, once, the same
 ones in every language.
 
-  python3 news/tools/whole.py check <story folder | date/slug> [--share 40] [--faces <file>] [--look B]
+  python3 news/tools/whole.py check <story folder | date/slug> [--share 40] [--faces <file>] [--look A]
       BEFORE anything is recorded (free, no voice needed). Does every sentence begin with a marker, are the markers the
       same in every language, does the picture change every 3 seconds, is the film short enough, do the wishes of
-      faces.json name places that exist? Then it shows the blocks as they will about lie, from estimated times, with
-      what they cost on the graphics card. Exit code 0 = it may be recorded.
+      faces.json name places that exist? Does the film begin and end as RULES.md asks (pattern.py; only lines LOOK)? Then it
+      shows the blocks as they will about lie, from estimated times, with what they cost on the graphics card.
+      Exit code 0 = it may be recorded.
 
-  python3 news/tools/whole.py choose <workshop> <film> [--share 40] [--faces <file>] [--look B] [--again]
+  python3 news/tools/whole.py choose <workshop> <film> [--share 40] [--faces <file>] [--look A] [--again]
       AFTER the recording (begin_film.py calls it). Needs film.json and words.json of every language. Writes the blocks
       S1, S2, ... into film.json and the orders of the clips into <film>/<lang>/early-moments.json. Free.
       --again: also when the film has shots already. Only for a test copy: other blocks = clips paid twice.
 
 WHY BLOCKS. The presenter's face is made by a model on a graphics card, about three seconds of film at a time (a
 "piece"), and every piece costs money and minutes. A face that is there all the time also hides the pictures. So they
-are on the screen for about 40 percent of the time: from the first picture, at the turning points, and from the closing
-question to the end, in 7 to 10 blocks. Every block goes from the beginning of a sentence to the beginning of another
+are on the screen for about 40 percent of the time: from the first picture, at the turning points, and from the what-if
+question to the end, in at most 10 blocks. Every block goes from the beginning of a sentence to the beginning of another
 one, because a face that leaves in the middle of a sentence looks like a mistake. All languages get the same blocks, so
 one plan of pictures serves them all.
 
-THE LIMITS, in every language at the same time: the share +-2 percent; the first block 4 to 7 seconds (it carries the
-first sentences), the others 3.5 to 8.5; between two blocks 3 to 13 seconds. Among the ways that keep them it takes the
+THE LIMITS, in every language at the same time: the share +-2 percent (the last sentence counts); the first block 4 to 8.5
+seconds when the film begins with a hit or a question ("!", "?"): this sentence and the one after it, the famous name with the
+fact; else 4 to 7; the others 3.5 to 8.5; between two blocks 3 to 13 seconds. Among the ways that keep them it takes the
 best wishes for the fewest pieces. What cannot be kept is said (LOOK: ...), with what to change.
 
 faces.json, the wishes of the writer, best first, 10 to 14 of them; without them questions, turning points and "you"
@@ -28,6 +30,10 @@ are looked for in the text:
   {"from": "scene.marker", "to": "scene.marker where the next sentence begins", "why": "...", "weight": 1 to 3}
       "big": true  when the presenter could stand alone there with one big line: then exactly this block is preferred,
                    as long as it lasts 3.5 to 4.5 seconds in every language
+      "limit": true      this sentence names the limit of the story ("nobody can buy it yet"),
+      "condition": true  this one says the condition of the hit aloud: both are ALWAYS spoken by the presenter on the screen,
+                         because a limit that only a picture covers is a limit that nobody hears
+  {"nolimit": "why"}, {"nocondition": "why"}      the story has none, and somebody has thought about it
   {"point": "scene.marker", "why": "..."}
       the presenter may come or go here although it is inside a sentence: at a comma or a breath of a long sentence.
       It has to be one in every language
@@ -37,10 +43,10 @@ are looked for in the text:
 THE LAST BLOCK is the scene "outro", the sentence that is the same in every film. When the presenter has it as a
 finished line (news/presenter, "lines") it costs nothing; otherwise a clip is ordered for it like for any other block.
 
-THE LOOK. Each block is written as "style": "split": the presenter below, a picture above. The director may change the
-style later without another clip: "alone" with a big line for a short block, or a layer in front of the map. Never id,
-from and to: they are paid. --look B writes "form": "reel": there the pictures fill the whole screen between the
-blocks, and "split" is the only style.
+THE LOOK. Each block is written as "style": "split": the presenter below, a picture above. B, the usual look, also writes
+"form": "reel": between the blocks the pictures fill the whole screen, and "split" is the only style. In look A (--look A, or
+"look": "A" in news/config.json) the director may change the style later without another clip: "alone" with a big line for a
+short block, or a layer in front of the map. Never id, from and to: they are paid. A film with shots keeps the look it has.
 """
 
 import glob
@@ -50,6 +56,8 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # also with "python3 -I"
+import outfit_of_day  # noqa: E402
+import pattern  # noqa: E402
 import story as st  # noqa: E402
 import where  # noqa: E402
 
@@ -84,6 +92,7 @@ def clip(a, b, end=None):
 # ---- the limits, in pictures (30 a second)
 
 BLOCK, FIRST, GAP = (105, 255), (120, 210), (90, 390)
+FIRST_HIT = (120, 255)  # the first block of a film that begins with a hit: two sentences belong together
 ALONE = 135  # the longest block for the presenter alone with a big line
 MOST = 176  # seconds; the recorder and YouTube's Shorts end a little later
 
@@ -92,6 +101,18 @@ def off(n, limit):
     """How far n lies outside a limit; two pictures do not count."""
     x = max(0, limit[0] - n, n - limit[1])
     return x if x > 2 else 0
+
+
+def opening(points):
+    """The limits of the first block: does the film begin with an excited sentence or a question?"""
+    words = " ".join(p["text"] for p in points).split()
+    last = next((w for w in words if st.ends_sentence(w)), "").rstrip(st.QUOTES)
+    return FIRST_HIT if last[-1:] in ("!", "?") else FIRST
+
+
+def fewest(share, seconds):
+    """The fewest blocks of a film: the time of the presenter without a usual last sentence, in blocks of 5.5 seconds."""
+    return min(7, int((share / 100 * seconds - 3.5) / 5.5))
 
 
 def catchy(text, first):
@@ -116,10 +137,11 @@ def catchy(text, first):
 #    to the next point, in the lead language}
 
 
-def choose(points, frames, wishes, share, big=frozenset(), wide=False):
+def choose(points, frames, wishes, share, big=frozenset(), always=(), wide=False):
     """The best blocks. points: the last one is where the outro begins. frames: all pictures of each language.
 
-    wishes: [(first point, end point, value, name)]; big: the (first, end) pairs that could stand alone.
+    wishes: [(first point, end point, value, name)]; big: the (first, end) pairs that could stand alone; always: the
+    sentences that have to lie inside a block, [(first, end), ...] (the limit of the story, the condition of the hit).
     -> (pictures beyond the limits, [(first point, end point), ...])
 
     It walks through the film once and keeps, for every place, the best way to every number of blocks and every sum of
@@ -131,7 +153,7 @@ def choose(points, frames, wishes, share, big=frozenset(), wide=False):
     cut = [p["cut"] for p in points]
     outro = {x: frames[x] - cut[-1][x] for x in langs}
     seconds = max(frames.values()) / 30
-    least = min(7, int((share / 100 * seconds - 3.5) / 5.5))
+    least, begin = fewest(share, seconds), opening(points)
     scene = lambda i: points[i]["id"].split(".")[0]
     rule = [catchy(p["text"], i == 0 or scene(i) != scene(i - 1)) for i, p in enumerate(points[:-1])]
     # the closing question: the last block has to hold it, and what is asked right before it belongs to it
@@ -162,7 +184,7 @@ def choose(points, frames, wishes, share, big=frozenset(), wide=False):
                 break
             if min(n.values()) < 45:
                 continue
-            beyond = sum(off(x, BLOCK if i else FIRST) for x in n.values())
+            beyond = sum(off(x, BLOCK if i else begin) for x in n.values())
             beyond += 0 if j < last or i <= question else 90
             cost = sum(clip(cut[i][x], cut[j][x])[2] for x in langs) - value(i, j)
             cost += 0.7 if j == last and i > begins else 0
@@ -173,6 +195,7 @@ def choose(points, frames, wishes, share, big=frozenset(), wide=False):
         away = sum(math.ceil(max(0, abs(100 * on[x] / frames[x] - share) - 2) * frames[x] / 100) for x in langs)
         return 90 * max(0, least - k, k - 10) + away
 
+    seen = lambda blocks: sum(any(i <= x and y <= j for i, j in blocks) for x, y in always)
     ways = [{} for _ in range(last + 1)]  # ways[p]: the ways whose last block ended at point p
 
     def go(i, way):
@@ -182,7 +205,7 @@ def choose(points, frames, wishes, share, big=frozenset(), wide=False):
             if max(100 * now[x] / frames[x] for x in langs) > share + 8:
                 continue
             new = ((beyond + more, cost + price), now, blocks + [(i, j)])
-            key = (len(blocks) + 1, *(round(now[x] / 24) for x in langs))
+            key = (len(blocks) + 1, seen(new[2]), *(round(now[x] / 24) for x in langs))
             if key not in ways[j] or new[0] < ways[j][key][0]:
                 ways[j][key] = new
 
@@ -202,7 +225,7 @@ def choose(points, frames, wishes, share, big=frozenset(), wide=False):
     best = None
     for (beyond, cost), on, blocks in ways[last].values():
         x = (
-            beyond + number_and_share(len(blocks), on),
+            beyond + number_and_share(len(blocks), on) + 2000 * (len(always) - seen(blocks)),
             cost + sum(abs(100 * on[x] / frames[x] - share) for x in langs) * 0.05,
         )
         if best is None or x < best[0]:
@@ -210,7 +233,7 @@ def choose(points, frames, wishes, share, big=frozenset(), wide=False):
     if best:
         return best[0][0], best[1]
     # far beyond the limits only when there is no other way: it takes ten times as long
-    return (None, []) if wide else choose(points, frames, wishes, share, big, True)
+    return (None, []) if wide else choose(points, frames, wishes, share, big, always, True)
 
 
 def together(places, words):
@@ -249,10 +272,12 @@ def together(places, words):
 
 
 def wished(points, faces):
-    """faces.json -> [(first point, end point, value, name)], the pairs with "big", and what is wrong with it."""
-    result, bad, big = [], [], set()
+    """faces.json -> [(first point, end point, value, name)], the pairs with "big", what is wrong with it, and the sentences
+    that are always on the screen: {(first point, end point): "limit" or "condition"}"""
+    result, bad, big, always = [], [], set(), {}
     at = {k: i for i, p in enumerate(points) for k in p["all"] | {p["id"]}}
-    at["outro.sub"] = len(points) - 1
+    if points:
+        at.update({f"outro.{k}": len(points) - 1 for k in ("end", "sub")})
     faces = [w for w in faces if w.get("from")]
     for n, w in enumerate(faces):
         x, y = at.get(w.get("from")), at.get(w.get("to"))
@@ -269,8 +294,9 @@ def wished(points, faces):
         else:
             if w.get("big") is True:
                 big.add((x, y))
+            always.update({(x, y): kind for kind in ("limit", "condition") if w.get(kind) is True})
             result.append((x, y, 0.8 * weight * (1.1 - 0.2 * n / max(1, len(faces) - 1)), name))
-    return result, big, bad
+    return result, big, bad, always
 
 
 # ---- what is printed
@@ -287,8 +313,8 @@ def sparse(points):
     return " | ".join(found) or "nowhere"
 
 
-def table(points, frames, blocks, wishes, share, finished, look="A", guess=False):
-    """Prints the blocks, what is beyond the limits and what to do about it."""
+def table(points, frames, blocks, wishes, share, finished, look="B", guess=False, always=None, faces=()):
+    """Prints the blocks, what is beyond the limits and what to do about it. -> are the limit and the condition on the screen?"""
     langs = list(frames)
     last = len(points) - 1
     sums = {x: 0 for x in langs}
@@ -314,10 +340,11 @@ def table(points, frames, blocks, wishes, share, finished, look="A", guess=False
         for x in langs:
             sums[x] += cost[x]
             on[x] += long[x]
-        if any(off(long[x], BLOCK if i else FIRST) for x in langs):
+        limits = BLOCK if i else opening(points)
+        if any(off(long[x], limits) for x in langs):
             mark = "  <"
             notes.append(
-                f'S{n} is {every(long, seconds)} s long, not {"3.5 to 8.5" if i else "4 to 7"}: '
+                f"S{n} is {every(long, seconds)} s long, not {limits[0] / 30:g} to {limits[1] / 30:g}: "
                 + (
                     "the sentences there are too long or too short: another wish near it, or a marker before a "
                     "sentence inside it, the same one in every language"
@@ -358,8 +385,9 @@ def table(points, frames, blocks, wishes, share, finished, look="A", guess=False
                 f"{x}: {percent[x]:.1f} percent instead of {share - 2:.0f} to {share + 2:.0f}: "
                 + ("more wishes of 5 or 8 seconds" if percent[x] < share else "shorter wishes: 3.5 to 5.3 seconds")
             )
-    if len(blocks) > 10 or len(blocks) < min(7, int((share / 100 * max(frames.values()) / 30 - 3.5) / 5.5)):
-        notes.append(f"{len(blocks)} blocks, not 7 to 10")
+    least = fewest(share, max(frames.values()) / 30)
+    if not least <= len(blocks) <= 10:
+        notes.append(f"{len(blocks)} blocks, not {least} to 10")
     left = []
     for x, y, _, name in wishes:
         if any(i <= x and y <= j for i, j in blocks):
@@ -385,8 +413,25 @@ def table(points, frames, blocks, wishes, share, finished, look="A", guess=False
         print("  short enough for the presenter alone with a big line (4.5 s at most): " + (", ".join(short) or "none"))
     if notes and sparse(points) != "nowhere":
         notes.append(f"no sentence begins with a marker of every language for more than 8.5 s: {sparse(points)}")
+    whole, always = True, always or {}
+    said = {"limit": "THE LIMIT of the story", "condition": "THE CONDITION of the hit"}
+    for (x, y), kind in sorted(always.items()):
+        n = next((n for n, (i, j) in enumerate(blocks, 1) if i <= x and y <= j), None)
+        words = " ".join(p["text"] for p in points[x:y])
+        print(
+            f'  {said[kind]} ("{words}") is spoken on the screen in S{n}'
+            if n
+            else f'  LOOK: {said[kind]} ("{words}") is NOT on the screen: 3 to 13 seconds between it and the next block, or a shorter sentence'
+        )
+        whole = whole and bool(n)
+    for kind in said:
+        if kind not in always.values() and not any(w.get("no" + kind) for w in faces):
+            notes.append(
+                f'faces.json does not name the sentence for {said[kind]} ("{kind}": true), and does not say that there is none ({{"no{kind}": "why"}})'
+            )
     for x in notes:
         print("  LOOK: " + x)
+    return whole
 
 
 # ---- before the recording
@@ -438,10 +483,10 @@ def estimate(scenes, lang, commas):
     return marks, at, naked, seen
 
 
-def check(folder, share, look="A", faces_file=None):
+def check(folder, share, look=None, faces_file=None):
     """-> how many things are wrong"""
     story = st.read(os.path.join(folder, "story.json"))
-    scenes = story["scenes"]
+    scenes, look = story["scenes"], look or st.usual_look()
     faces_file = faces_file or os.path.join(folder, "faces.json")
     bad = 0
     try:
@@ -450,12 +495,10 @@ def check(folder, share, look="A", faces_file=None):
     except (ValueError, AssertionError) as e:
         faces, bad = [], 1
         print(f"  WRONG: faces.json cannot be read as a list of wishes: {e}")
-    if (
-        not scenes
-        or scenes[-1]["id"] != "outro"
-        or not all("{sub}" in s for s in (scenes[-1].get("narration") or {}).values() if s)
-    ):
-        print('  WRONG: the last scene has to be "outro" and has to hold the marker {sub}')
+    if not scenes or scenes[-1]["id"] != "outro" or not st.ending_marker(scenes):
+        print(
+            '  WRONG: the last scene has to be "outro" and has to begin with a marker, {end}, the same one in every language'
+        )
         return bad + 1
     ids = [s["id"] for s in scenes]
     if len(set(ids)) < len(ids):
@@ -477,7 +520,7 @@ def check(folder, share, look="A", faces_file=None):
         at = [m["at"] for m in marks] + [end]
         lengths = [(m["names"][0], b - a) for m, a, b in zip(marks, at, at[1:])]
         long = [(k, n) for k, n in lengths if n > 3.4 and not k.startswith("outro.")]
-        tiny = [k for k, n in lengths if n < 1.2]
+        tiny = [k for k, n in lengths if n < 1.2 and not k.startswith("outro.")]
         double = [f"{k}.{m}" for k, v in seen.items() for m in sorted(set(v)) if v.count(m) > 1]
         odd = [f"{k}.{m}" for k, v in seen.items() for m in v if not re.fullmatch(r"[a-z][a-z0-9_-]{0,23}", m)]
         print(f"{x}: about {end:.0f} s, {len(marks)} markers ({len(marks) / max(end, 1) * 60:.0f} a minute)")
@@ -499,8 +542,8 @@ def check(folder, share, look="A", faces_file=None):
             if wrong:
                 bad += 1
                 print("  WRONG: " + text)
-        if end < 60:
-            print("  note: under 60 s; the films this setup was made for last 75 to 150 s")
+        if not 65 <= end <= 90:
+            print("  note: the films this setup is made for last 65 to 90 s, best 65 to 80")
         if tiny:
             print(
                 f"  note: {len(tiny)} markers stand under 1.2 s: they get no picture of their own, the one before or "
@@ -511,12 +554,19 @@ def check(folder, share, look="A", faces_file=None):
             if sets[st.LEAD][k] != sets[x][k]:
                 bad += 1
                 print(f"  WRONG: scene {k}: the markers differ: {st.LEAD} {sets[st.LEAD][k]}, {x} {sets[x][k]}")
-    bad += preview(scenes, times, faces, share, look, story, not bad)
-    print("RIGHT: it may be recorded" if not bad else "NOT RIGHT YET")
+    bad += preview(scenes, times, faces, share, look, story, not bad, os.path.basename(os.path.dirname(folder)))
+    looks = pattern.of_story(story, {x: end for x, (_, end) in times.items()}, times)
+    for x in looks:
+        print("  LOOK: " + x)
+    print(
+        "RIGHT: it may be recorded" + ("; first read what LOOK says about beginning and end" if looks else "")
+        if not bad
+        else "NOT RIGHT YET"
+    )
     return bad
 
 
-def preview(scenes, times, faces, share, look, story, right):
+def preview(scenes, times, faces, share, look, story, right, date=None):
     """The wishes of a story that is not recorded yet, and its blocks from estimated times. -> what is wrong"""
     places, frames = {}, {}
     for x, (marks, end) in times.items():
@@ -546,7 +596,7 @@ def preview(scenes, times, faces, share, look, story, right):
     if len(texts) != len(times[lead][0]):
         texts = [m["names"][0] for m in times[lead][0]]
     points = together(places, texts)
-    wishes, big, bad = wished(points, faces)
+    wishes, big, bad, always = wished(points, faces)
     if bad:
         print("  WRONG: faces.json: " + " | ".join(bad))
     asked = [w for w in faces if w.get("from")]
@@ -565,42 +615,37 @@ def preview(scenes, times, faces, share, look, story, right):
             + ("" if len(frames) == len(st.LANGUAGES) else " (a first guess: not every language is written)")
             + ("" if asked else " (no wishes in faces.json: only the rules)")
         )
-        blocks = choice(points, frames, wishes, share, big, faces)[1]
-        if blocks:
-            table(
-                points,
-                frames,
-                blocks,
-                wishes,
-                share,
-                finished_lines(story, frames, st.lines_folder(outfit())),
-                look,
-                True,
-            )
-        else:
+        blocks = choice(points, frames, wishes, share, big, faces, always)[1]
+        if not blocks:
             print(f"  LOOK: no way was found; no sentence begins with a marker for more than 8.5 s: {sparse(points)}")
+        elif not table(
+            points,
+            frames,
+            blocks,
+            wishes,
+            share,
+            finished_lines(story, frames, st.lines_folder(outfit_of_day.outfit_of(date))),
+            look,
+            True,
+            always,
+            faces,
+        ):
+            print("  WRONG: the limit and the condition have to be spoken by the presenter on the screen (see LOOK)")
+            bad.append("not on the screen")
     return len(bad)
 
 
-def choice(points, frames, wishes, share, big, faces):
+def choice(points, frames, wishes, share, big, faces, always=()):
     """{"only": true} in faces.json: exactly the wishes; the table still says what is beyond the limits."""
     if any(w.get("only") for w in faces):
         return 0, sorted((x, y) for x, y, _, _ in wishes)
-    return choose(points, frames, wishes, share, big)
-
-
-def outfit():
-    return (where.CONFIG.get("outfits") or [None])[0]
+    return choose(points, frames, wishes, share, big, tuple(always))
 
 
 def finished_lines(film, langs, folder):
-    """Which languages have the last sentence ready. line.json alone is only begun: its pictures (cut/) have to be there."""
+    """Which languages have the last sentence ready, with every picture of its clip."""
     names = st.ending_line(film)
-    place = lambda x: os.path.join(folder or "", x, str(names.get(x)))
-    return {
-        x: bool(names.get(x)) and all(os.path.exists(os.path.join(place(x), y)) for y in ("line.json", "cut"))
-        for x in langs
-    }
+    return {x: not st.line_fault(folder, x, names.get(x)) for x in langs}
 
 
 # ---- after the recording
@@ -671,14 +716,15 @@ def places_of(film, lang, words_file, commas):
     return places, naked, end
 
 
-def choose_film(workshop, name, share, look="A", faces_file=None, again=False):
+def choose_film(workshop, name, share, look=None, faces_file=None, again=False):
     """Writes the blocks and the orders. -> True when every limit is kept"""
     folder = os.path.join(where.shop(workshop), "data", name)
     film_file = os.path.join(folder, "film.json")
     if not os.path.exists(film_file):
         sys.exit(f"there is no {film_file}: npm run news -- begin makes it")
     film = st.read(film_file)
-    if any(s.get("shots") for s in film["scenes"]) and not again:
+    look = look or (st.look_of(film) if st.directed(film) else st.usual_look())
+    if st.directed(film) and not again:
         sys.exit(f"{name}: the film has shots already, its blocks stay as they are (--again only for a test copy)")
     if film["scenes"][-1]["id"] != "outro":
         sys.exit(f'{name}: the last scene has to be "outro"')
@@ -701,13 +747,13 @@ def choose_film(workshop, name, share, look="A", faces_file=None, again=False):
         places[x], naked[x], ends[x] = places_of(film, x, files[x], commas)
     points = together(places, [w["text"] for w in files[langs[0]]["words"]])
     frames = {x: files[x]["frames"] for x in langs}
-    wishes, big, bad = wished(points, faces)
+    wishes, big, bad, always = wished(points, faces)
     print(
         f'{name}: wishes: {faces_file or "no faces.json: turning points, questions and you are looked for in the text"}'
     )
     if bad:
         print("  LOOK: wishes that do not count: " + " | ".join(bad))
-    beyond, blocks = choice(points, frames, wishes, share, big, faces)
+    beyond, blocks = choice(points, frames, wishes, share, big, faces, always)
     if any(a[1] > b[0] for a, b in zip(blocks, blocks[1:])) or blocks and blocks[0][0]:
         sys.exit(f"{name}: the wishes chosen by hand overlap, or the first one does not begin with the film")
     if not blocks:
@@ -717,7 +763,10 @@ def choose_film(workshop, name, share, look="A", faces_file=None, again=False):
         )
     settings = st.read(os.path.join(where.shop(workshop), "kit.local.json"), {})
     finished = finished_lines(film, langs, settings.get("lines"))
-    table(points, frames, blocks, wishes, share, finished, look)
+    print(
+        f'  look {look}: {"the pictures fill the whole screen" if look == "B" else "wide pieces stand as cards on their ground"}'
+    )
+    table(points, frames, blocks, wishes, share, finished, look, False, always, faces)
     if beyond:
         print(
             f"  THE LIMITS CANNOT ALL BE KEPT (together {beyond / 30:.1f} s beyond them): see LOOK. A marker before a "
@@ -792,10 +841,10 @@ def main(args):
         del args[i : i + 2]
         return value
 
-    share, faces, look = float(option("--share") or 40), option("--faces"), option("--look") or "A"
+    share, faces, look = float(option("--share") or 40), option("--faces"), option("--look")
     again = "--again" in args
     args = [x for x in args if x != "--again"]
-    if look not in ("A", "B"):
+    if look not in (None, "A", "B"):
         sys.exit(f"--look is A or B, not {look}")
     if len(args) == 2 and args[0] == "check":
         return 1 if check(st.folder(args[1]), share, look, faces) else 0

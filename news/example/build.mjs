@@ -1,7 +1,8 @@
 // Makes the example film from nothing:   npm run news -- example [en|te|all] [--fast]
 //   1. draws its material by code (draw.py), where a film of yours has real videos and photographs with their sources
 //   2. brings it in with the same tool as real material (kit/real/import.py): true labels, a source line, a quiet ground
-//   3. plans the film: without a recorded voice every time comes from the text
+//   3. plans the film: without a recorded voice every time comes from the text. Its last sentence, the cards with your accounts and
+//      the way back into picture 0 come from the tool that makes them for every film (tools/last_line.py)
 //   4. draws the presenter's pictures for that plan and lays them in where your own face will be
 //   5. renders, mixes music and effects, and checks the finished file
 // It goes on where it stopped: a second call only makes what is missing. --fast: half the size, for a first look.
@@ -57,16 +58,17 @@ if (ready.error || ready.status) {
 // the names in the film are those of news/config.json, else placeholders
 const name = CONFIG.watermark || 'yourname';
 const film = JSON.parse(readFileSync(join(HERE, 'film.json'), 'utf8'));
-const accounts = CONFIG.accounts ?? {};
-for (const s of film.scenes.flatMap((x) => x.shots))
-  for (const a of s.accounts ?? []) a.name = accounts[a.on.toLowerCase()] || a.name;
 mkdirSync(join(DATA, 'example'), {recursive: true});
+// the kit writes the settings of the workshop with its first command
+kit('photos', '--build');
 writeFileSync(join(DATA, 'example/film.json'), `${JSON.stringify(film, null, 1)}\n`);
+const lastLine = () => run(python(), ['-B', join(NEWS, 'tools/last_line.py'), 'example', '--shop', 'example']);
+lastLine(); // the words and the cards; the loop is set as soon as the words have their times
 
 const material = join(HOME, 'material');
-const wanted = ['orbit.mp4', 'ways.mp4', 'morning.png'].map((f) => join(material, f));
+const wanted = ['sun.mp4', 'orbit.mp4', 'ways.mp4', 'dark.mp4'].map((f) => join(material, f));
 if (!wanted.every((f) => fresh(f, [join(HERE, 'draw.py')]))) {
-  step('drawing the material: the Earth, the way to the Sun, a morning');
+  step('drawing the material: the Sun, the Earth, the way to the Sun, the last light (a minute)');
   run(python(), ['-B', join(HERE, 'draw.py'), 'material', material]);
 }
 writeFileSync(
@@ -74,11 +76,12 @@ writeFileSync(
   readFileSync(join(HERE, 'material.json'), 'utf8').replaceAll('SOURCE', name),
 );
 step('bringing it into the kit, with its labels and sources');
-kit('photos', '--build');
 run(python(), ['-B', join(KIT, 'real/import.py'), material]);
 for (const lang of langs) {
   const dir = join(DATA, 'example', lang);
   step(`planning the film (${lang}): every cut lies on a word`);
+  kit('words', 'example', lang);
+  lastLine();
   kit('plan', 'example', lang);
   const plan = JSON.parse(readFileSync(join(dir, 'plan.json'), 'utf8'));
   const drawn = join(dir, 'host/drawn.json');

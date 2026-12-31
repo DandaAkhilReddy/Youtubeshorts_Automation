@@ -1,20 +1,22 @@
 """begin_film.py: from the recorded voice to a film that can be directed. Free: it writes files and orders.
 
   python3 news/tools/begin_film.py <workshop> <date/slug | slug> [--outfit blazer] [--short name] [--set 2026-01-31]
-                                   [--clock "Sat 31 Jan 10:14"] [--share 40] [--look B] [--faces <file>] [--anyway]
+                                   [--clock "Sat 31 Jan 10:14"] [--share 40] [--look A] [--faces <file>] [--anyway]
 
 What it does, for every language that is written:
   1. film.json   the story in the kit's form, still without pictures (the director writes the "shots")
   2. words.json  every word with the picture at which it is really heard; a finished last line is laid into the voice
   3. the blocks  whole.py chooses when the presenter is on the screen, the same blocks in every language
-  4. the orders  WORK/clips/<set>/<short><lang>/: what the graphics card has to make (news/presenter/make.py new)
+  4. the ending  the finished cards with your accounts over the last sentence (last_line.py)
+  5. the orders  WORK/clips/<set>/<short><lang>/: what the graphics card has to make (news/presenter/make.py new)
 
 --short  the name of the work, small letters and digits, at most 9; every film of a set needs another one
---outfit the clothes (news/presenter, "outfits"); usual: the first one of "outfits" in news/config.json when it is made
+--outfit the clothes (news/presenter, "outfits"); usual: those of the workshop, because its last sentence is spoken in them
 --set    one folder for all clips that are made together (usual: the date of the story)
 --clock  the time that drawn telephones and screens show (usual: the date of the story, 10:14)
---look B the full-screen look (see whole.py); it can still be changed later with the same command, as long as no shot is
-         directed. The blocks and the clips are the same in both looks
+--look   B, the usual one: the pictures fill the whole screen ("form": "reel"). A: the look of before, wide pieces as cards
+         (see whole.py; "look" in news/config.json changes the usual one). It can still be changed later with the same command,
+         as long as no shot is directed: a film never changes its look after that. Blocks and clips are the same in both
 
 WHEN A LIMIT CANNOT BE KEPT (a line "LOOK:") no clip is ordered (exit code 3): change a wish in faces.json or a marker
 in story.json, in every language, and give the same command again. --anyway orders the blocks as they are. Markers never
@@ -45,6 +47,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # also with "python3 -I"
+import last_line  # noqa: E402
 import story as st  # noqa: E402
 import where  # noqa: E402
 import whole  # noqa: E402
@@ -102,9 +105,7 @@ def main(args):
 
     look, faces = option("--look"), option("--faces")
     share, clock = float(option("--share", 40)), option("--clock")
-    usual = (where.CONFIG.get("outfits") or ["-"])[0]
-    made = os.path.isdir(os.path.join(where.PRESENTER, "outfits", usual))
-    outfit = option("--outfit", usual if made else None)  # without one: the portrait the presenter began with
+    outfit = option("--outfit")
     short, group = option("--short"), option("--set")
     anyway = "--anyway" in args
     args = [x for x in args if x != "--anyway"]
@@ -119,6 +120,13 @@ def main(args):
     works = os.path.join(where.CLIPS, group or date)
     if not os.path.exists(os.path.join(where.shop(workshop), "kit.local.json")):
         sys.exit(f'there is no workshop "{workshop}" yet: npm run news -- shop {workshop}')
+    lines = st.read(os.path.join(where.shop(workshop), "kit.local.json")).get("lines")
+    dressed = st.outfit_of(lines)  # None: the portrait the presenter began with
+    outfit = outfit or dressed
+    if outfit != dressed and lines and os.path.isdir(lines):
+        print(
+            f"LOOK: the last sentences of {workshop} are spoken in {dressed or 'the clothes of the portrait'}, not in {outfit}"
+        )
     story = st.read(os.path.join(folder, "story.json"))
     langs = st.spoken_languages(story["scenes"])
     takes = {x: os.path.join(where.VOICES, slug, "cut-" + x) for x in langs}
@@ -146,14 +154,14 @@ def main(args):
         fresh = st.read(film_file)
         st.write(film_file, {**fresh, "music": fresh.get("music") or usual_music()})
     film = st.read(film_file)
-    directed = any(s.get("shots") for s in film["scenes"])
+    directed = st.directed(film)
     # nothing is paid for a film with a trial voice: it may be begun again, also with its shots
     trial, note = [x for x in langs if st.read(takes[x] + "/timing.json").get("pretend")], film_folder + "/pretend.json"
     was_trial = os.path.exists(note)
     ordered = [x for x in langs if os.path.exists(os.path.join(works, short + x, "job.json"))]
     if ordered:
         # ordered already: only the look may change, and only an order that is missing is made
-        if look and (film.get("form") == "reel") != (look == "B"):
+        if look and st.look_of(film) != look:
             if directed:
                 sys.exit(f"{slug}: the film is being directed in the other look: nothing was changed")
             film.pop("form", None)
@@ -186,15 +194,19 @@ def main(args):
     for x in langs:
         film.setdefault("captions", {}).setdefault(x, {}).setdefault("write", {}).update(spelled.get(x, {}))
     # the last sentence: its finished line is laid into the words, so it has to stand here before the words are made
-    lines = st.read(os.path.join(where.shop(workshop), "kit.local.json")).get("lines")
     finished = whole.finished_lines(film, langs, lines)
     names = st.ending_line(film)
     before = {(m["from"], m["to"]): m for s in film["scenes"] for m in s.get("moments") or []}
     for s in film["scenes"]:
         s["moments"] = []
+    for x in langs:
+        if not finished[x]:
+            print(
+                f'{slug} {x}: the last sentence "{names[x]}" is {st.line_fault(lines, x, names[x])}: it gets a clip of its own'
+            )
     if any(finished.values()):
         line = {x: names[x] for x in langs if finished[x]}
-        last = {"id": "S99", "from": "sub", "to": "@end", "style": "split", "line": line}
+        last = {"id": "S99", "from": st.ending_marker(film["scenes"]), "to": "@end", "style": "split", "line": line}
         film["scenes"][-1]["moments"] = [last]
     st.write(film_file, film)
     st.write(note, trial) if trial else None
@@ -202,9 +214,13 @@ def main(args):
     for x in langs:
         kit(workshop, "words", slug, x, "--take", takes[x])
     faces = faces or os.path.join(folder, "faces.json")
-    right = whole.choose_film(workshop, slug, share, look or "A", faces if os.path.exists(faces) else None, directed)
+    look = st.look_of(film) if directed else look or st.usual_look()
+    right = whole.choose_film(workshop, slug, share, look, faces if os.path.exists(faces) else None, directed)
     if directed:
         keep_directed(film_file, before)
+    film = st.read(film_file)
+    if last_line.put_cards(film):
+        st.write(film_file, film)
     if not right and not anyway and not trial:  # with a trial voice nothing is ordered, so nothing is lost
         print(
             f"NO CLIP WAS ORDERED: change a wish in {folder}/faces.json or a marker in story.json (every language) and "

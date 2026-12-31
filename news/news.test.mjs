@@ -1,4 +1,4 @@
-// node --test news/news.test.mjs   the one command: what "figure" draws and what it leaves alone, and the helpful ends of "maps" and "begin".
+// node --test news/news.test.mjs   the one command: what "figure" draws and what it leaves alone, the helpful ends of "maps", and the commands of two words ("vfx ...").
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
@@ -61,4 +61,27 @@ test('maps: a film without a map ends well', () =>
     const {code, said} = news('maps', 'toy');
     assert.equal(code, 0, said);
     assert.match(said, /this film has no map, nothing to fetch/);
+  }));
+
+test('vfx: a command of two words, its list and its description', () =>
+  toy(['S1'], ({news}) => {
+    const all = news('vfx');
+    assert.equal(all.code, 0);
+    assert.match(all.said, /vfx cuts <film>[^]*vfx lay <film>[^]*news\/vfx\/README\.md/);
+    const wrong = news('vfx', 'nothing');
+    assert.equal(wrong.code, 1);
+    assert.match(wrong.said, /There is no command "vfx nothing"/);
+    assert.match(news('help', 'vfx', 'lay').said, /The tool behind it is news\/vfx\/lay\.py/);
+    // "lay" alone is still the one of the presenter
+    assert.match(news('help', 'lay').said, /presenter\/works\.py/);
+    assert.match(news('help').said, /vfx draw <film> <shot>/);
+  }));
+
+test('vfx: what is missing is said in plain words', () =>
+  toy(['S1'], ({news}) => {
+    assert.match(news('vfx', 'cuts', 'nobody').said, /There is no film "nobody" in a workshop yet/);
+    assert.match(news('vfx', 'times', 'toy', 'hook').said, /shots\.json is not there|cuts of the film are not frozen/);
+    const {code, said} = news('vfx', 'off', 'toy');
+    assert.equal(code, 0, said);
+    assert.match(said, /no effect is laid in: nothing was changed/);
   }));

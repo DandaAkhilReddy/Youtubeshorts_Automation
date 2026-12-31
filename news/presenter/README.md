@@ -115,16 +115,24 @@ They stand in `character.example.json`; your `character.json` wins. Found with m
 
 ## 6. The sentence at the end of every video
 
-It is seen a thousand times, so it is worth an hour once. It is made in every outfit and then costs nothing. Name it `<lang>/subscribe` (`en/subscribe`): `begin` looks for that name and lays the line into every film (`"ending"` in story.json asks for another one). The commands stand at the top of `ending.py`; this is the way that worked, in the order in which we found it:
+"Thank you for subscribing to Your Channel!" It is seen a thousand times, so it is worth an hour once. It is made once in every outfit and language and then costs nothing: no voice, no card. Three to six seconds are enough. Name it `<lang>/thanks` (`en/thanks`): `record` then leaves this sentence out of every new recording, `begin` lays the line into every film (`"ending"` in story.json asks for another one) and puts the cards with your accounts over it. The words come from `news/tools/story.py`; words of your own: `"thanks"` in `news/config.json`.
+
+The commands stand at the top of `ending.py`; this is the way that worked, in the order in which we found it:
 
 1. **Record it well.** One take of the voice for all outfits. What the viewer hears is never changed afterwards.
 2. **See which sound stays open.** Six seeds, `works.py lips`, `ending.py mouths` around every m, b, p. When a sound is open in *all* seeds, no other seed will help: the model does not hear it. In our sentence it was the soft second b of "subscribe".
-3. **Give the model a clearer sound, only for its ear.** `ending.py ear` lays the release of a clearly spoken b of the same voice over the soft one, at exactly the same moment. When a whole word is mumbled, `ending.py ear-word` lays a clear one over it, sound by sound: s, u, b, s, k, r, i, b, each stretched to the time it has in the recording. Stretching the word as a whole did not work.
+3. **Close it by hand, or give the model a clearer sound.** `lips/lipclose.py strip` shows the mouth round one second and the loudness under it: a short dip is where the lips touch, and `works.py lips <work> --sure <id>:<second>` closes them there. That was enough for "subscribing". When it is not, `ending.py ear` lays the release of a clearly spoken b of the same voice over the soft one, at exactly the same moment, only for the model's ear. When a whole word is mumbled, `ending.py ear-word` lays a clear one over it, sound by sound: s, u, b, s, k, r, i, b, each stretched to the time it has in the recording. Stretching the word as a whole did not work.
 4. **Silence in front.** `ending.py lead` gives 0.4 s: the lips can close before the first sound. If they still begin open, a short closed "mm" right before it (`ending.py ear-hum`).
-5. **Four to six seeds in one outfit**, `ending.py leadoff` (the silence away, the original voice back), then the lips timed, closed and judged *with the original voice*.
-6. **Blind judges.** `ending.py sheets` puts letters instead of names. Four judges with different eyes; numbers choose the three best, people choose the one.
-7. **Then every outfit** with the same ear voice, several seeds each. A seed that is best in one outfit is not the best in another.
-8. `ending.py finish` takes a clip only when every closing sound is closed.
+5. **Two to six seeds in one outfit**, `ending.py leadoff` (the silence away, the original voice back), then the lips timed, closed and judged *with the original voice*.
+6. **Blind judges.** `ending.py sheets` puts letters instead of names. Numbers choose the three best, people choose the one. Calm brows, a moderate mouth and open eyes in the last picture won over "livelier": our livelier takes had a worried brow, or closed eyes at the end.
+7. **Then every outfit** with the same voice, two or more seeds each. A seed that is best in one outfit is not the best in another.
+8. `ending.py finish` takes a clip only when every closing sound is closed. `ending.py ready` shows every outfit and language, and what is missing. A fault that somebody sees later: `ending.py no <outfit> <lang>/thanks "<why>"`, and no film uses it.
+
+**You have a longer last sentence already**, and the thank-you stands at its end? `ending.py short` cuts it out for every outfit: voice, words, clip and pictures together, without a recording and without a card.
+
+**An outfit a day.** `"outfits"` in `news/config.json` is a list, `"first_day"` the day on which the first one is worn; after the last one it begins again. An outfit whose last clip is not finished is jumped over, so make the clip a day before: two short clips a language can go behind the works of a story on the same card. `news/tools/outfit_of_day.py --list` shows the next days. Without `"first_day"` the first outfit is the usual one, as before.
+
+**From before.** A story whose last scene still says "Subscribe to ..." (marker `{sub}`, no `{end}`) keeps looking for the line `subscribe`, and the older way to write the accounts, `{"linkedin": "yourname", "instagram": "yourname"}`, still works. A finished line called `subscribe` stays usable for new stories too: `"ending": "subscribe"` in story.json, with its words in the last scene.
 
 ## 7. What is not solved
 

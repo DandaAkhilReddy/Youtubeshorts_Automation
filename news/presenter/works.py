@@ -13,7 +13,10 @@ For every work, one after the other:
   lips/lipjudge.py   LIKE REAL / GOOD / NOT GOOD ENOUGH, against real videos -> <work>/judge.txt
   face/check.py      calm face, normal teeth -> <work>/check.txt, mouths.jpg
   make.py cut        the pictures for the film -> <workshop>/data/<film>/<lang>/host
+  face/open_eyes.py  only looks: are the eyes open in the first picture of the film? People see it as the cover
   tools/order.py place, and for a film in the form "split" or "reel": kit host --slim, which makes its pictures small
+With ids behind the language (after one new take) only these are timed, closed and cut anew. The others would come out a quarter
+of a picture different, and three more pieces of a finished film would be old.
 Free, all on this computer. A clip of 3 seconds takes about a minute of one core, most of it the cut-out. For many clips
 at once news/cloud can rent computers. Weak clips: takes.py. Needs lips/setup.sh once.
 """
@@ -22,6 +25,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common as C  # noqa: E402
@@ -32,7 +36,17 @@ PY, where = C.where.python(), C.where
 
 def run(*a, keep=None):
     """Runs a tool. keep: a file for everything it says; only its errors come out then. -> what it said, exit code"""
-    r = subprocess.run([PY, *map(str, a)], capture_output=True, text=True)
+    for tries in range(4):
+        r = subprocess.run([PY, *map(str, a)], capture_output=True, text=True)
+        if r.returncode != -9:
+            break
+        # the system killed it for lack of memory, without a word. Unnoticed the lips would stay open
+        print(f'{os.path.basename(str(a[0]))} was killed: not enough memory. Once more in 20 seconds', flush=True)
+        time.sleep(20)
+    if r.returncode == -9:
+        C.stop(
+            f'{os.path.basename(str(a[0]))}: not enough memory, four times. Close other programs and give the command again'
+        )
     if keep:
         with open(keep, 'w', encoding='utf-8') as f:
             f.write(r.stdout)
@@ -42,13 +56,14 @@ def run(*a, keep=None):
     return r.stdout, r.returncode
 
 
-def lips(work, more=()):
-    """-> the lines of the judge"""
+def lips(work, more=(), only=()):
+    """-> the lines of the judge. only: the ids that are timed and closed; the others stay as they were"""
     n, L = os.path.basename(work), C.HERE + '/lips/'
     if not any(m.get('state') == 'made' for m in make.job(work)['moments']):
         print(f'{n}: no clip is here yet')
         return ''
-    run(L + 'setlate.py', work, keep=work + '/late.txt')
+    run(L + 'setlate.py', work, *only, keep=work + '/late.txt')
+    more = [*more, *(['--only', ','.join(only)] if only else [])]
     said, _ = run(L + 'lipclose.py', 'work', work, *more, keep=work + '/close.txt')
     print(said.strip())
     judged, _ = run(L + 'lipjudge.py', 'work', work, keep=work + '/judge.txt')
@@ -63,9 +78,13 @@ def lips(work, more=()):
 def film(shop, spec):
     work, name, lang, *ids = spec.split(':')
     host = f'{where.shop(shop)}/data/{name}/{lang}/host'
-    lips(work)
-    run(C.HERE + '/make.py', 'cut', work, host, *(ids[0].split(',') if ids else ()))
+    ids = ids[0].split(',') if ids else []
+    lips(work, only=ids)
+    run(C.HERE + '/make.py', 'cut', work, host, *ids)
     print(f'{os.path.basename(work)}: cut out and laid into {host}')
+    first = next((m for m in make.job(work)['moments'] if m['from'] < 0), None)
+    if first and (not ids or first['id'] in ids):
+        print(run(C.HERE + '/face/open_eyes.py', 'look', f'{host}/{first["id"]}', -first['from'])[0].strip())
     place(shop, spec)
 
 

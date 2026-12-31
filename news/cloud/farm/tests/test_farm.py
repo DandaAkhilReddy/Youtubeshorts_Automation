@@ -230,7 +230,8 @@ class Farm(unittest.TestCase):
         self.assertEqual(m['imageReference']['publisher'], 'Canonical')
         self.assertNotIn('pretend-token', P['customData'])
         self.assertEqual(T['parameters']['customData']['type'], 'secureString')
-        self.assertEqual([x['cost'] for x in self.ledger() if x['job'].endswith('-data')], [0.2])
+        self.assertEqual([x['cost'] for x in self.ledger() if x['job'].endswith('-data')], [0.15])
+        # beside the storage, so less for data than in the other regions
         os.remove(self.T + '/film/pieces/03.mp4')
         t = self.farm('run', '--go', '--budget', 1, 'toy')
         self.assertIn('programs: all there', t)
@@ -238,6 +239,25 @@ class Farm(unittest.TestCase):
         self.assertEqual(self.drawn().count('03'), 2)
         self.assertEqual(len(self.drawn()), 13)
         self.clean()
+
+    def test_a_size_that_is_not_offered(self):
+        """news/config.json names it: it is not even asked for, and only in that region"""
+        cloud = {'azure': {'farms': {'farm': 'here', 'farm2': 'there'}, 'not_offered': {'there': ['Standard_F8s_v2']}}}
+        said = []
+        for g in ('farm', 'farm2'):
+            r = subprocess.run(
+                [
+                    sys.executable,
+                    '-c',
+                    f'import sys; sys.path.insert(0, {H!r}); import farm; print(*[s[0] for s in farm.SIZES])',
+                ],
+                env={**os.environ, 'NEWS_CLOUD': json.dumps(cloud), 'FARM_GROUP': g},
+                capture_output=True,
+                text=True,
+            )
+            said.append('Standard_F8s_v2' in r.stdout.split())
+            self.assertIn('Standard_F8as_v6', r.stdout, r.stderr)
+        self.assertEqual(said, [True, False])
 
     def test_the_closed_root_folder(self):
         """the way of a real machine: layers from the storage, two root folders, chroot without network. The piece

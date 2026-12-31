@@ -64,6 +64,10 @@ class Timing(unittest.TestCase):
 class Closing(unittest.TestCase):
     def test_which_sound(self):
         self.assertEqual(lipclose.missed(measure(80))[0], [])
+        # half open, 0.03: real videos have that too, but in the smaller picture of the film it is seen
+        half = measure(80)
+        half['m'][half['m'] == np.float32(0.01)] = 0.03
+        self.assertEqual(len(lipclose.missed(half)[0]), 1)
         found, own = lipclose.missed(measure(80, shut=False))
         self.assertAlmostEqual(own, 80, delta=4)
         ((p, t, opening, middle, _),) = found

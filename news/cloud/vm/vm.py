@@ -6,9 +6,12 @@ Before the first time (free):
                                             (free; the stored models later cost about 0.80 dollars a month). The groups
                                             of drawing computers (../farm, ../cutfarm, ../bench) need this step too
   vm.py rehearse --go                       the whole way with a small machine without a card, about 2 cents: do this first
+  vm.py ask                                 would Azure take an order from this sign-in? Free, makes nothing. Some accounts
+                                            may read with a simple sign-in, but order only after one with a second factor
 The presenter's clips:
-  vm.py clips <orders> [<orders> ...] [--go] [--minutes 120] [--hunt 58]
+  vm.py clips <orders> [<orders> ...] [--go] [--minutes 90] [--hunt 58] [--wait 5]
                                             makes the clips of folders of orders (../fleet/fleet.py explains it)
+  vm.py clips --next <orders> [...]         the machine that is at work makes these too, when it is through: no new start
 By hand:
   vm.py up <minutes> [--spot] [--idle 6] [--worker a100] --go      <minutes> count from this call; the start takes 4 to 6
   vm.py put <local> <name> | get <name> <local> | ls [dir] | code <job> <file> [file ...]      files, through your storage
@@ -30,7 +33,7 @@ Nobody can sign in to the machine: its SSH key has no private half. The sign-in 
 call and is never printed or stored.
 """
 
-import base64, gzip, importlib.util, json, os, re, signal, struct, subprocess, sys, tempfile, time, urllib.error
+import base64, contextlib, gzip, importlib.util, json, os, re, signal, struct, subprocess, sys, tempfile, time, urllib.error
 
 H = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(H))
@@ -378,6 +381,60 @@ def ready(spot):
         time.sleep(wait)
 
 
+def parameters(**P):
+    """what infra.json is given, as a file for az"""
+    f, p = tempfile.mkstemp(suffix='.json')
+    with os.fdopen(f, 'w') as g:
+        json.dump(
+            {
+                '$schema': 'https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#',
+                'contentVersion': '1.0.0.0',
+                'parameters': {k: {'value': v} for k, v in P.items()},
+            },
+            g,
+        )
+    return p
+
+
+def may():
+    """asks Azure whether it would take an order for a machine; nothing is made -> None, or why not"""
+    if not base():
+        return 'vm.py prep comes first'
+    conf = {'run': 0, 'worker': 'a100', 'minutes': 55, 'idle': 6, 'end': 0, 'client': 'x', 'vmid': 'x', 'main': 'x'}
+    p = parameters(
+        base=False,
+        machine=True,
+        # asking with it could register a service that you have not switched on
+        autoShutdown=False,
+        location=REGION,
+        mainStorage=ACC,
+        packStorage=base()['pack'],
+        sshPublicKey=nobody(),
+        customData=cloudinit({**conf, 'pack': 'x'}),
+    )
+    try:
+        r = az(
+            'deployment',
+            'group',
+            'validate',
+            '-g',
+            RG,
+            '-n',
+            'presenter-gpu-check',
+            '-f',
+            H + '/infra.json',
+            '-p',
+            '@' + p,
+        )
+        if (r or {}).get('error'):
+            return json.dumps(r['error'])[:600]
+    except RuntimeError as e:
+        more = ': sign in again with az login (a second factor is asked for)' if 'AADSTS' in str(e) else ''
+        return str(e)[-600:] + more
+    finally:
+        os.remove(p)
+
+
 # Azure has no free machine of this kind just now; nothing was paid
 class NoRoom(Exception):
     pass
@@ -408,6 +465,20 @@ def number():
     return n
 
 
+@contextlib.contextmanager
+def unbroken():
+    """a stop that comes now waits until this part is over, else half of it is left -> a list; not empty: one came"""
+    late, old = [], {}
+    for s in (signal.SIGTERM, signal.SIGINT):
+        with contextlib.suppress(ValueError):  # not in the main thread
+            old[s] = signal.signal(s, lambda *_: late.append(1))
+    try:
+        yield late
+    finally:
+        for s, f in old.items():
+            signal.signal(s, f)
+
+
 def up(minutes, spot=False, idle=6, worker='a100', zone=''):
     # a training of the model takes hours, a clip some minutes
     if not 15 <= minutes <= 600:
@@ -417,9 +488,12 @@ def up(minutes, spot=False, idle=6, worker='a100', zone=''):
     run = number()
     second = outside()
     p = None
-    c = reserve(run, minutes, spot)
+    with unbroken() as late:
+        c = reserve(run, minutes, spot)
     # from here on whatever ends this program also clears the machine and its entry away
     try:
+        if late:
+            raise SystemExit('asked to stop')
         t = time.time()
         end = t + minutes * 60
         off = max(end + 600, t + 45 * 60)
@@ -465,18 +539,7 @@ def up(minutes, spot=False, idle=6, worker='a100', zone=''):
             'customData': cloudinit(conf),
             'shutdownTime': time.strftime('%H%M', time.gmtime(off)),
         }
-        f, p = tempfile.mkstemp(suffix='.json')
-        os.write(
-            f,
-            json.dumps(
-                {
-                    '$schema': 'https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#',
-                    'contentVersion': '1.0.0.0',
-                    'parameters': {k: {'value': v} for k, v in P.items()},
-                }
-            ).encode(),
-        )
-        os.close(f)
+        p = parameters(**P)
         az(
             'deployment',
             'group',
@@ -496,12 +559,16 @@ def up(minutes, spot=False, idle=6, worker='a100', zone=''):
         )
     except BaseException as e:
         full = None
-        try:
-            full = noroom(run)
-        except Exception:
-            pass
-        print('no free machine:' if full else 'the machine did not start:', full or str(e)[-900:], flush=True)
-        down(run, bool(full))
+        with unbroken() as late:
+            try:
+                full = noroom(run)
+            except Exception:
+                pass
+            print('no free machine:' if full else 'the machine did not start:', full or str(e)[-900:], flush=True)
+            down(run, bool(full))
+        # a stop from outside ends the search too, also when it comes while Azure says that nothing is free
+        if late or isinstance(e, (SystemExit, KeyboardInterrupt)):
+            raise SystemExit('ASKED TO STOP; whatever there was of it is deleted')
         if full:
             raise NoRoom(full)
         raise SystemExit('NOT STARTED; whatever there was of it is deleted')
@@ -739,6 +806,10 @@ def main(a):
     elif c == 'prep':
         for r in a[1:] or settings.REGIONS + [r for r in REGIONS if r not in settings.REGIONS]:
             prep(r)
+    elif c == 'ask':
+        why = may()
+        print('Azure would take an order' if not why else 'NO ORDER IS POSSIBLE NOW: ' + why)
+        return 1 if why else 0
     elif c == 'rehearse':
         rehearse()
     elif c == 'up':

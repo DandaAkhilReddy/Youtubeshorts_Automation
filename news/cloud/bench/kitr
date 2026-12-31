@@ -3,6 +3,7 @@
 
   kitr w1 check my-film en          kitr w1 stills my-film en all --sheet
   kitr w1 real <arguments of news/kit/real/import.py>
+  kitr w1 vfx test|draw my-film hook en ...        the effects: arguments as for news/vfx/run.py
 Same arguments, same output, every file comes back to its place. When the bench is not up or cannot do it, one line says so
 and the command runs on this computer. KITR_HERE=1: always here.
 """
@@ -30,10 +31,12 @@ def here(why):
         print(f'kitr: {why}; it runs on this computer', flush=True)
     if A[:1] == ['real']:
         os.execvp(PY, [PY, '-I', 'news/kit/real/import.py', *A[1:]])
+    if A[:1] == ['vfx']:
+        os.execvp(PY, [PY, '-B', 'news/vfx/run.py', *A[1:]])
     os.execvp('node', ['node', 'news/kit/kit.mjs', *A])
 
 
-if A[0] not in ('check', 'stills', 'host', 'plan', 'captions', 'real') or os.environ.get('KITR_HERE'):
+if A[0] not in ('check', 'stills', 'host', 'plan', 'captions', 'real', 'vfx') or os.environ.get('KITR_HERE'):
     here('')
 
 

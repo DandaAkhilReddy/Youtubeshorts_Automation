@@ -5,13 +5,18 @@ It comes from news/config.json, the part "cloud" (see news/cloud/README.md for e
 
     "cloud": {
       "limit_a_day": 20,                          dollars for one UTC day; more is refused (null: no limit)
+      "limit_a_month": 300,                       dollars for one calendar month (null or left out: no limit)
+      "pace": true,                               only with a limit for the month: the money is spread over its days, so
+                                                  that it cannot be gone before the month is over
       "pack": [],                                 more folders or files that a rented computer needs to draw
       "azure": {
         "subscription": "",                       empty: the one the az tool is signed in to
         "group": "", "storage": "", "container": "media",
-        "region": "southcentralus",               where the graphics card and the first group of computers stand
+        "region": "southcentralus",               where your storage stands, and the graphics card, the bench and the first
+                                                  group of computers: beside the storage no traffic is paid
         "farms": {"farm": "southcentralus", "farm2": "centralus"},      groups of drawing computers, one a region
         "gpu_regions": ["southcentralus"],        where a free graphics card is looked for
+        "not_offered": {"eastus2": ["Standard_F8s_v2"]},      sizes that Azure does not offer you in a region
         "bill_groups": []                         more resource groups whose bill belongs to the films
       },
       "databricks": {"host": ""}
@@ -41,11 +46,14 @@ REGION = AZURE.get('region') or 'southcentralus'
 FARMS = AZURE.get('farms') or {'farm': REGION}
 GPU_REGIONS = AZURE.get('gpu_regions') or [REGION]
 REGIONS = list(dict.fromkeys([REGION, *FARMS.values()]))
+NOT_OFFERED = AZURE.get('not_offered') or {}
 BILL_GROUPS = AZURE.get('bill_groups') or []
 DATABRICKS = ((CLOUD.get('databricks') or {}).get('host') or '').rstrip('/')
 if DATABRICKS and '://' not in DATABRICKS:
     DATABRICKS = 'https://' + DATABRICKS
 LIMIT = CLOUD.get('limit_a_day', 20)
+MONTH = CLOUD.get('limit_a_month')
+PACE = CLOUD.get('pace', True) is not False
 PACK = CLOUD.get('pack') or []
 AZ = E.get('AZ') or shutil.which('az') or 'az'
 STATE = E.get('NEWS_CLOUD_STATE') or os.path.join(where.WORK, 'cloud')
@@ -115,7 +123,10 @@ def need_databricks():
 
 if __name__ == '__main__':
     print(f'memory of the cloud tools: {STATE}')
-    print(f'limit for one UTC day: {"none" if LIMIT is None else f"{LIMIT} dollars"}')
+    print(
+        f'limit for one UTC day: {"none" if LIMIT is None else f"{LIMIT} dollars"}; for a month: '
+        + ('none' if MONTH is None else f'{MONTH} dollars' + (', spread over its days' if PACE else ''))
+    )
     print(f'regions: {", ".join(REGIONS)}; drawing groups: {", ".join(f"{g} in {r}" for g, r in FARMS.items())}')
     print('Databricks: ' + ('filled in' if DATABRICKS else 'not filled in (only for graphics cards by the second)'))
     out = missing()

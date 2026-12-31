@@ -103,8 +103,12 @@ def write(lines, out):
 
 
 def story_of(f):
-    """What was recorded: the script beside the voice, else the story of the day; None when neither is there."""
+    """What is spoken: the text beside the film's own voice when a sentence was cut out of it (cut_words.py), the script beside the
+    voice, with the finished last sentence that was laid behind it, else the story of the day; None when none is there.
+    """
     places = [
+        os.path.join(f["data"], "spoken.json"),
+        os.path.join(where.VOICES, f["film"], "cut-" + f["lang"], "script.json"),
         os.path.join(where.VOICES, f["film"], f["lang"], "script.json"),
         os.path.join(f["story"], "story.json"),
     ]

@@ -10,8 +10,10 @@ real recording. When you record for real (--go), "begin" once more takes the rea
 
 First it runs the two checks (verbatim.py, whole.py check). As long as one of them says no, nothing is recorded: a wrong
 word costs nothing now and a whole new take afterwards. --anyway records all the same.
-Then record_voice.mts records each language, and pauses.py sets the pauses. Words that were recorded before are not paid
-again, so the same command may be given twice: it goes on where it stopped.
+Then record_voice.mts records each language, and pauses.py sets the pauses. The last sentence ("Thank you for subscribing
+...") is left out as soon as its finished recording lies in WORK/presenter/<you>/lines: pauses.py lays that one behind the
+voice (last_line.py). Words that were recorded before are not paid again, so the same command may be given twice: it goes on
+where it stopped.
 
 DO NOT STOP IT and give it no time limit: one language takes one to three minutes, and a program that is stopped in
 between loses a take that is already paid (restore_take.py brings it back).
@@ -28,6 +30,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # also with "python3 -I"
+import last_line  # noqa: E402
 import story as st  # noqa: E402
 import where  # noqa: E402
 
@@ -48,7 +51,8 @@ def main(args):
         sys.exit(__doc__)
     folder = st.folder(args[0])
     slug = os.path.basename(folder)
-    langs = st.spoken_languages(st.read(os.path.join(folder, "story.json"))["scenes"])
+    story = st.read(os.path.join(folder, "story.json"))
+    langs = st.spoken_languages(story["scenes"])
     if only and only not in langs:
         sys.exit(
             f'"{only}" is not written in every scene of story.json, or it is not in "languages" of news/config.json'
@@ -65,8 +69,10 @@ def main(args):
     if not os.path.exists(tsx):
         sys.exit("the packages of the repository are missing: npm install")
     print("== the voice", flush=True)
+    finished = {x for x in langs if last_line.ready_voice(x, story)}
     voice = lambda x, *more: subprocess.run(
-        [tsx, os.path.join(HERE, "record_voice.mts"), folder, x, *more], cwd=where.ROOT
+        [tsx, os.path.join(HERE, "record_voice.mts"), folder, x, *more, *(["--without-last"] if x in finished else [])],
+        cwd=where.ROOT,
     ).returncode
     todo = [only] if only else langs
     if not pretend and any([voice(x) for x in todo]):
