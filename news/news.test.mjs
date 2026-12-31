@@ -83,7 +83,7 @@ test('vfx: a command of two words, its list and its description', () =>
     assert.equal(wrong.code, 1);
     assert.match(wrong.said, /There is no command "vfx nothing"/);
     assert.match(news('help', 'vfx', 'lay').said, /The tool behind it is news\/vfx\/lay\.py/);
-    for (const name of ['keep', 'calm'])
+    for (const name of ['keep', 'calm', 'read'])
       assert.match(news('help', 'vfx', name).said, /The tool behind it is news\/vfx\/run\.py/);
     // "lay" alone is still the one of the presenter
     assert.match(news('help', 'lay').said, /presenter\/works\.py/);

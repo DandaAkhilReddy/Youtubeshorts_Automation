@@ -127,6 +127,7 @@ N vfx times robot hook           # the words of a shot with their pictures
 N vfx test robot hook en every:8 # a sheet to look at: neighbours look nearly the same
 N vfx draw robot hook en         # only when the sheet is right: a changed program is painted again from the first picture
 N vfx keep robot hook en 40-60   # after a small change of a drawn shot: "draw" then paints only these pictures
+N vfx read robot                 # does every small line stand long enough to be read?
 N vfx turns robot                # does the label change where the picture changes?
 N vfx lay robot                  # the pieces take the place of their shots
 N plan robot

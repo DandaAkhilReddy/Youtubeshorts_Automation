@@ -20,6 +20,9 @@
                                                         for one shot, because a kept picture went through the encoder once more
   calm  <film> [<shot>] [en|te]                         after the drawing: where does calm() in <shot>_sound.py make a solid thing
                                                         half transparent? "vfx lay" says it too
+  read  <film> [en|te]                                  after the drawing: how many pictures does every small line (fx.small) stand in
+                                                        FULL light? Under 45 nobody can read it in the running film, and no still
+                                                        shows it. "draw" says it for its own shot
   turns <film> [en|te]                                  after the drawing: for every cut inside a piece the pictures from 14 before to
                                                         22 after it, side by side. Where the new real thing fills the screen 4
                                                         pictures or more away from the cut (red 0), shots.json needs a "turn", so
@@ -64,6 +67,7 @@ try:
     import numpy as np
 except ImportError as gone:
     where.again(gone.name)
+import reading  # noqa: E402
 
 SLOTS = os.path.join(where.FAST, 'vfx', 'slots')
 NICE = ['nice', '-n', '10'] if shutil.which('nice') else []
@@ -133,6 +137,7 @@ def one(module, f, times):
     """Picture f as the film shows it, 8 bit."""
     import fx
 
+    fx.SEEN.clear()  # what the layers over the edge have put down
     x = module.picture(f, times)
     if x.shape[:2] != (times.size[1], times.size[0]):
         sys.exit(f'picture {f} is {x.shape[1]} x {x.shape[0]}, the shot is {times.size[0]} x {times.size[1]}')
@@ -148,7 +153,9 @@ def paint(film, shot, lang, out, todo):
         for f in todo:
             layers.paint(module, f, times, out)  # first: a picture that is there says that its layers are there too
             path = os.path.join(out, f'{f:04d}.png')
-            cv2.imwrite(path + '.part.png', one(module, f, times), [cv2.IMWRITE_PNG_COMPRESSION, 1])
+            x = one(module, f, times)
+            reading.note(out, f, x)
+            cv2.imwrite(path + '.part.png', x, [cv2.IMWRITE_PNG_COMPRESSION, 1])
             os.replace(path + '.part.png', path)
     finally:
         os.remove(place)
@@ -331,6 +338,7 @@ def draw(film, shot, lang, workers, again):
             shutil.copytree(os.path.join(out, name), to, ignore=shutil.ignore_patterns('*.part'))
     with open(piece + '.stamp', 'w', encoding='ascii') as f:
         f.write(made_of)
+    lines = reading.gather(out, piece + '.read.json', t.n)
     some = range(0, t.n, 6)
     if t.upper or over_the_edge(out):
         print(
@@ -343,6 +351,7 @@ def draw(film, shot, lang, workers, again):
     size = os.path.getsize(piece + '.mp4') / 1e6
     print(f'{shot} {lang}: {t.n} pictures, {n} drawn in {time.time() - start:.0f} s -> {piece}.mp4 ({size:.1f} MB)')
     print('look at every sheet:', page)
+    print('\n'.join(reading.said(lines, t.n, f'{shot} {lang}')[0]) or 'no small line in it')
     shutil.rmtree(out)
 
 
@@ -399,6 +408,23 @@ def calm(film, args):
     return 1 if found else 0
 
 
+def read(film, langs):
+    """Every small line of the finished pieces and how long it stands. -> 1 when one is too short"""
+    short = 0
+    for shot, entry in film.shots().items():
+        for lang in entry.get('parts') or {}:
+            path = film.piece(shot, lang) + '.read.json'
+            if (langs and lang not in langs) or not os.path.exists(film.piece(shot, lang) + '.mp4'):
+                continue
+            if not os.path.exists(path):
+                print(f'  {shot} {lang}: drawn before this was measured (--again draws it once more)')
+                continue
+            rows, n = reading.said(reading.read(path), films.Times(film, shot, lang).n, f'{shot} {lang}')
+            print('\n'.join(rows) or f'  {shot} {lang}: no small line')
+            short += n
+    return 1 if short else 0
+
+
 def small_film(path, h):
     video, o = cv2.VideoCapture(path), []
     while True:
@@ -449,7 +475,7 @@ def turns(film, langs):
 
 
 def main(args):
-    need = {'cuts': 2, 'turns': 2, 'calm': 2, 'times': 3, 'test': 4, 'draw': 4, 'keep': 5, '_paint': 5}
+    need = {'cuts': 2, 'turns': 2, 'calm': 2, 'read': 2, 'times': 3, 'test': 4, 'draw': 4, 'keep': 5, '_paint': 5}
     if not args or args[0] not in need or len(args) < need[args[0]]:
         sys.exit(__doc__)
     what, film, rest = args[0], films.Film(args[1]), args[2:]
@@ -470,6 +496,8 @@ def main(args):
         keep(film, *rest[:3])
     elif what == 'calm':
         return calm(film, rest)
+    elif what == 'read':
+        return read(film, rest)
     elif what == 'times':
         times(film, rest[0], rest[1:])
     elif what == 'test':

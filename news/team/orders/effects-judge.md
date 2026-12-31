@@ -10,7 +10,7 @@ Look at them as they stand in the film, with label, source, caption, presenter a
 2. **As a stranger on a phone**: readable at once? Do I know what I see? Cheap, muddy, frozen, empty for a moment? **Too fast**: can you look and still listen? A place under 2 seconds, a flash, a whip, two events at once? Does the cut into the next picture jump, does a picture come twice?
 3. **As a doubter**: is every word, number and name in `STORY/proof.md`? Does a real person seem to have been where they were not? Does the label name what is seen, in every picture, and say "our effects" where something was painted in?
 4. **On the word**: compare with `words.json`, in every language.
-5. Every small line: whole, not under the caption, there for 25 pictures? Every page at its nearest point: only the spoken lines, whole, with air at both sides, sharp for a second and a half? Two pages one after the other? Every wide title at its last picture: air at both sides? A sign or name plate cut by the edge? A smeared strip above or below?
+5. Every small line: whole, not under the caption? Long enough? `node news/news.mjs vfx read SLUG` counts on how many pictures each one stands in full light; under 45 is a `must`. Every page at its nearest point: only the spoken lines, whole, with air at both sides, sharp for a second and a half? Two pages one after the other? Every wide title at its last picture: air at both sides? A sign or name plate cut by the edge? A smeared strip above or below?
 6. An effect without a cause in the sentence? Something solid over the presenter's eyes or mouth, something that falls past them all the time, a thing that is half transparent? A block of theirs in which nothing goes over the edge?
 7. Is the last picture of the loop the one before picture 0?
 

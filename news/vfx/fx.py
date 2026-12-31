@@ -21,6 +21,7 @@ import re
 import shutil
 import subprocess
 import sys
+import weakref
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools'))
@@ -702,8 +703,21 @@ def title_pad(L):
     return L[0]['pad']
 
 
+# for reading.py: the small lines that are there, and where place() has put one on the screen since the last clear
+LINES, SEEN = {}, []
+
+
+def is_line(layer):
+    """(a weak reference, the text) when `layer` is one of small(), else None. A layer that is gone leaves its number to others."""
+    known = LINES.get(id(layer))
+    return known if known and known[0]() is layer else None
+
+
 def place(layer, size, x, y, s=1.0, turn=0.0):
     """A layer onto an empty screen: its top left corner at x, y (sub-pixel), scaled by s."""
+    line = is_line(layer)
+    if line and size[0] >= W:
+        SEEN.append((line[1], layer, float(x), float(y), float(s), float(turn)))
     a = s * complex(math.cos(math.radians(turn)), math.sin(math.radians(turn)))
     m, k = _mip(layer, s)
     return np.clip(
@@ -1017,6 +1031,7 @@ def small(text, px, colour=(255, 255, 255), font=ARCHIVO, shadow=0.75):
     sh = cv2.warpAffine(sh, np.float32([[1, 0, px * 0.04], [0, 1, px * 0.08]]), (w, h))
     c = lin(np.uint8([[colour]])).reshape(1, 1, 3)
     L = np.dstack([c * m[..., None], m + sh * (1 - m)]).astype(np.float32)
+    LINES[id(L)] = (weakref.ref(L), text)  # so that reading.py can say how long it stands
     return L, pad, pad + int(px * 1.25)
 
 

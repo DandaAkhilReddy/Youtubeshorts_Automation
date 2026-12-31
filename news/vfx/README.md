@@ -30,6 +30,7 @@ npm run news -- vfx test robot hook en 0,12,40       # only these pictures, on s
 npm run news -- vfx draw robot hook en               # the whole shot: pieces/hook-en.mp4 and its sheets
 npm run news -- vfx keep robot hook en 40-62         # after a SMALL change: only these pictures again, then draw
 npm run news -- vfx calm robot hook                  # does calm() make something solid half transparent?
+npm run news -- vfx read robot                       # does every small line stand long enough to be read?
 npm run news -- vfx turns robot                      # does the label change where the picture changes?
 npm run news -- vfx lay robot                        # the finished pieces take the place of their shots
 npm run news -- plan robot                           # then check and stills, as always
@@ -196,7 +197,7 @@ A film without `"upper": 60` has a split picture of 1080 x 1000, and shows it 1.
 - **Every face is whole while the picture is calm**, from the hair to the chin, above the captions, in every shot. In the opening it is about 450 px wide. When the person moves, measure the head in the mattes and let the camera follow it.
 - **No letter on a face, no page over a face**, not for ten pictures.
 - **Who it is** stands in a name strap on the shoulder or beside the neck, as on television (`fx.strap('YOUR NAME', 'runs Example Robotics')`), at least **60 px clear of the giant words**. Directly under them it looks like the signature under a sentence that the person never said.
-- **The condition of the hit** ("if the robots go on strike") stands in one small line right under it from picture 0 on, as long as the hit stands (`fx.small`, capitals of 25 to 36 px). Every other small line stands for 45 pictures, and never two of them at the same time.
+- **The condition of the hit** ("if the robots go on strike") stands in one small line right under it from picture 0 on, as long as the hit stands (`fx.small`, capitals of 25 to 36 px). Every other small line stands for 45 pictures in FULL light, and never two of them at the same time. It is the line with the date or the limit that gets too little time: it waits for its word, fades in, and the sentence is over, sooner still in the language that says the word later. On a still it looks perfect. So `vfx draw` measures every line of `fx.small` in the finished pictures and says TOO SHORT TO READ, and `vfx read` says it for the whole film (`reading.py`). Then it comes earlier, with the sentence before, or it is left out.
 - **Scripts with signs below the line**, such as Telugu, need about 1.6 times the height of the letters from row to row, and 100 px from the last row to a small line. Otherwise the loops touch.
 - **A sign, a logo, a name plate** in a real picture is whole or not in the picture.
 
@@ -314,7 +315,7 @@ Look at both sheets of every piece in every language, the whole screen first, an
 
 1. Picture 0, 30, 50 and 74 of the opening: is the face whole on each of them, no letter cut or touching the edge, the name in its strap, the condition there from the beginning?
 2. Is every event on the first picture of its word (`vfx times`)?
-3. Every wide title at its last picture, every small line whole and there for 45 pictures, every page at its nearest point?
+3. Every wide title at its last picture, every small line whole and there for 45 pictures (`vfx read`), every page at its nearest point?
 4. Does anything stand under the captions, the label or the buttons?
 5. Does the cut into the next picture jump? Is the end of the loop the beginning of the film?
 6. Does only one thing happen at a time, does every movement begin and end softly, does every place stand for 75 pictures, or at least 45 when two share a sentence?

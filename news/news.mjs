@@ -483,6 +483,7 @@ const COMMANDS = {
     'keep',
   ),
   'vfx calm': T('<film> [<shot>] [en|te]', 'does calm() make something solid half transparent?', 'vfx/run.py', 'calm'),
+  'vfx read': T('<film> [en|te]', 'does every small line stand long enough to be read?', 'vfx/run.py', 'read'),
   'vfx turns': T('<film> [en|te]', 'does the label change where the picture changes?', 'vfx/run.py', 'turns'),
   'vfx lay': T(
     '<film> [en|te] [--without <shot>]',

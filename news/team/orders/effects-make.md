@@ -14,7 +14,8 @@ It is a race with the clock: UNTIL is when everything is drawn. **First every sh
 Before you call a shot done:
 - Is the thing there on the first picture of its word? One picture early is fine, late never.
 - Is every face whole while the picture is calm, no letter on it, no letter cut by the edge, also when the camera has come nearer?
-- Can a phone read it: letters of 110 px or more, a title that stands still for 45 pictures (25 at the very least), a small line for 25 of its own, nothing under the caption or the label?
+- Can a phone read it: letters of 110 px or more, a title that stands still for 45 pictures (25 at the very least), nothing under the caption or the label?
+- Does every small line stand for 45 pictures in FULL light, in every language? A still never shows it: `draw` counts it and says TOO SHORT TO READ. When there is no room behind its word, let it come before, with the sentence in front of it, or leave it out.
 - Does every real picture stand clearly for 45 pictures, in every language? Is every part of the piece at least 16 pictures long, also after its "turn"? A shorter one jumps in the film.
 - Is there only one event at a time, with a soft beginning and end? No flash, no whip?
 - Over the edge: nothing solid over the presenter's eyes or mouth for more than 3 pictures, no solid thing half transparent (`... vfx calm SLUG <shot>`)?
