@@ -654,8 +654,8 @@ class Bench(C.Machine):
         P = f'/dev/shm/b/{c["id"]}/painted'
         os.makedirs(P + c['folder'])
         for _, u, _ in L:
-            # the pictures, and in folders of their own the layers over the whole screen
-            for x in glob.glob(f'{u}{c["folder"]}/*.png') + glob.glob(f'{u}{c["folder"]}/*/*.webp'):
+            # the pictures, how strongly the small lines stand in each (reading.py), and in folders of their own the layers
+            for x in [y for k in ('*.png', '*.read', '*/*.webp') for y in glob.glob(f'{u}{c["folder"]}/{k}')]:
                 to = P + x[len(u) :]
                 os.makedirs(os.path.dirname(to), exist_ok=True)
                 os.link(x, to)

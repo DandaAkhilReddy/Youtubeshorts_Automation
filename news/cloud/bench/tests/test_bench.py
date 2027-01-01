@@ -682,6 +682,7 @@ class Effects(unittest.TestCase):
         with open(f'{ups[0]}{i["folder"]}/0040.png', 'rb') as x, open(i['folder'] + '/0040.png', 'rb') as y:
             self.assertEqual(x.read(), y.read())
         self.assertTrue(os.path.exists(f'{ups[0]}{i["folder"]}/front/0040.webp'), 'what goes over the edge came along')
+        self.assertTrue(os.path.exists(f'{ups[0]}{i["folder"]}/0040.read'), 'how strongly its small lines stand came along')
         self.assertLessEqual(before, set(os.listdir(T0)))
 
 

@@ -15,7 +15,8 @@ voice changes, sample for sample: the paid clips stay right, because words.json 
 moved ("moved"), as for a finished sentence.
 
 IN film.json go away: the words, the markers, the shots and actions at a marker that is gone. A block of the presenter that begins
-there goes too (it is said); one that ends there ends at the next marker that stays, and never gets longer than its clip.
+there goes too (it is said); one that ends there ends at the next marker that stays, and never gets longer than its clip. One
+that reaches over the cut ends at the cut: its clip would go on with the sentence that is gone.
 Afterwards: "plan"; put a picture where one is missing, and look at the seam in "stills". The state before lies in before-cut/ of
 the film: copy it back when you do not like the result. Sentences that are not recorded yet are simply taken out of story.json.
 """
@@ -132,16 +133,41 @@ def cut(words, voice, scene, first_mark, until, pause, tight, lang):
     )
 
 
+def own(cue, lang):
+    """A cue may say something else for each language: {"en": "@end", "te": "tell"}."""
+    return cue.get(lang) if isinstance(cue, dict) else cue
+
+
+def gone(film, cuts, lead):
+    """-> (every marker of the film in its order, the markers that go away)"""
+    order = [(s["id"], k) for s in film["scenes"] for k in st.MARKER.findall(s["narration"][lead])]
+    lost = set()
+    for scene, first, until in cuts:
+        mine = [x for x in order if x[0] == scene]
+        lost |= set(mine[mine.index((scene, first)) : mine.index((scene, until)) if until else len(mine)])
+    return order, lost
+
+
+def runs_into(block, scene, order, lost, lang):
+    """The first lost marker that a block of the presenter reaches in this language, its end included, or None."""
+    begin, end = own(block.get("from"), lang), own(block.get("to"), lang)
+    if begin is None or end is None:
+        return None  # the block is not there in this language
+    place = lambda cue: order.index(tuple(cue.split(".", 1)) if "." in cue else (scene, cue))
+    mine = [i for i, x in enumerate(order) if x[0] == scene] or [0]
+    a = mine[0] if begin == "@start" else place(begin)
+    b = mine[-1] if end == "@end" else place(end)
+    while begin == "@start" and a <= b and order[a] in lost:
+        a += 1  # the first sentence goes: the clip begins later, its place is found through "moved"
+    return None if order[a : a + 1] and order[a] in lost else next((x for x in order[a : b + 1] if x in lost), None)
+
+
 def out_of_film(film, cuts, langs):
     """Words, markers, shots, actions, blocks and music of film.json. -> (the film, what was said)"""
-    film, said, lost = copy.deepcopy(film), [], set()
-    lead = langs[0]
-    marks = lambda s: st.MARKER.findall(s["narration"][lead])
-    order = [(s["id"], k) for s in film["scenes"] for k in marks(s)]
+    film, said, lead = copy.deepcopy(film), [], langs[0]
+    order, lost = gone(film, cuts, lead)
     for scene, first, until in cuts:
         s = next(x for x in film["scenes"] if x["id"] == scene)
-        mine = marks(s)
-        lost |= {(scene, k) for k in mine[mine.index(first) : mine.index(until) if until else len(mine)]}
         for x in langs:
             text = s["narration"][x]
             a, b = text.index("{" + first + "}"), text.index("{" + until + "}") if until else len(text)
@@ -182,9 +208,14 @@ def out_of_film(film, cuts, langs):
             if not stays(m["from"], s["id"]):
                 said.append(f'the block {m["id"]} of the presenter is out: it began at {m["from"]}')
                 continue
-            if not stays(m["to"], s["id"]):
-                said.append(f'the block {m["id"]} ends at {later(m["to"], s["id"])} now, not at {m["to"]}')
-                m["to"] = later(m["to"], s["id"])
+            to = {x: own(m["to"], x) for x in langs if own(m["to"], x)}
+            for x in to:
+                if k := runs_into(m, s["id"], order, lost, x):
+                    to[x] = later(".".join(k), s["id"])
+            to = to if isinstance(m["to"], dict) or len(set(to.values())) > 1 else next(iter(to.values()))
+            if to != m["to"]:
+                said.append(f'the block {m["id"]} ends at {to} now, not at {m["to"]}')
+                m["to"] = to
             blocks.append(m)
         if "moments" in s:
             s["moments"] = blocks
@@ -235,17 +266,20 @@ def main(args):
         if first not in there or until and (until not in there or there.index(until) <= there.index(first)):
             sys.exit(f'"{x}": scene {scene} has the markers {", ".join(there) or "of no such scene"}')
         cuts.append((scene, first, until or None))
-    ends_here = lambda c: any(
-        isinstance(m.get("to"), str) and (m["to"] if "." in m["to"] else f'{s["id"]}.{m["to"]}') == f"{c[0]}.{c[1]}"
-        for s in film["scenes"]
-        for m in s.get("moments") or []
-    )
+
+    def tight(c, lang):
+        """Does a block of the presenter run into this cut?"""
+        order, lost = gone(film, [c], langs[0])
+        return any(
+            runs_into(m, s["id"], order, lost, lang) for s in film["scenes"] for m in s.get("moments") or []
+        )
+
     results = {}
     for x in langs:
         words, voice = st.read(f"{folder}/{x}/words.json"), read_voice(f"{folder}/{x}/voice.wav")
         before = words["frames"] / 30
         for c in cuts:
-            words, voice, said = cut(words, voice, *c, pause, ends_here(c), x)
+            words, voice, said = cut(words, voice, *c, pause, tight(c, x), x)
             print(said)
         results[x] = words, voice
         print(f'{x}: {before:.1f} -> {words["frames"] / 30:.1f} s')
