@@ -138,34 +138,45 @@ def own(cue, lang):
     return cue.get(lang) if isinstance(cue, dict) else cue
 
 
-def gone(film, cuts, lead):
-    """-> (every marker of the film in its order, the markers that go away)"""
-    order = [(s["id"], k) for s in film["scenes"] for k in st.MARKER.findall(s["narration"][lead])]
-    lost = set()
-    for scene, first, until in cuts:
-        mine = [x for x in order if x[0] == scene]
-        lost |= set(mine[mine.index((scene, first)) : mine.index((scene, until)) if until else len(mine)])
-    return order, lost
+class Order:
+    """The markers of a film in the order in which ONE language speaks them, and which of them the cuts take away."""
 
+    def __init__(self, film, cuts, lang):
+        self.lang, self.marks, self.scenes, self.lost = lang, [], {}, set()
+        for s in film["scenes"]:
+            own_marks = [(s["id"], k) for k in st.MARKER.findall(s["narration"][lang])]
+            self.scenes[s["id"]] = len(self.marks), len(self.marks) + len(own_marks)
+            self.marks += own_marks
+        for scene, first, until in cuts:
+            a, b = self.scenes[scene]
+            mine = self.marks[a:b]
+            self.lost |= set(mine[mine.index((scene, first)) : mine.index((scene, until)) if until else len(mine)])
 
-def runs_into(block, scene, order, lost, lang):
-    """The first lost marker that a block of the presenter reaches in this language, its end included, or None."""
-    begin, end = own(block.get("from"), lang), own(block.get("to"), lang)
-    if begin is None or end is None:
-        return None  # the block is not there in this language
-    place = lambda cue: order.index(tuple(cue.split(".", 1)) if "." in cue else (scene, cue))
-    mine = [i for i, x in enumerate(order) if x[0] == scene] or [0]
-    a = mine[0] if begin == "@start" else place(begin)
-    b = mine[-1] if end == "@end" else place(end)
-    while begin == "@start" and a <= b and order[a] in lost:
-        a += 1  # the first sentence goes: the clip begins later, its place is found through "moved"
-    return None if order[a : a + 1] and order[a] in lost else next((x for x in order[a : b + 1] if x in lost), None)
+    def reached(self, cue, scene, ends):
+        """A place between the markers: 3 = before marker 3. ends: the marker at which a block ends still belongs to it."""
+        scene, _, mark = cue.rpartition(".") if "." in cue else (scene, "", cue)
+        if mark in ("@start", "@end"):
+            return self.scenes[scene][mark == "@end"]
+        return self.marks.index((scene, mark)) + ends
+
+    def into(self, block, scene):
+        """The first lost marker that a block of the presenter reaches in this language, or None."""
+        begin, end = own(block.get("from"), self.lang), own(block.get("to"), self.lang)
+        if begin is None or end is None:
+            return None  # the block is not there in this language
+        a, b = self.reached(begin, scene, False), self.reached(end, scene, True)
+        while begin.endswith("@start") and a < b and self.marks[a] in self.lost:
+            a += 1  # the first sentence goes: the clip begins later, its place is found through "moved"
+        if self.marks[a : a + 1] and self.marks[a] in self.lost:
+            return None  # it begins in the cut and goes away as a whole
+        return next((x for x in self.marks[a:b] if x in self.lost), None)
 
 
 def out_of_film(film, cuts, langs):
     """Words, markers, shots, actions, blocks and music of film.json. -> (the film, what was said)"""
     film, said, lead = copy.deepcopy(film), [], langs[0]
-    order, lost = gone(film, cuts, lead)
+    orders = {x: Order(film, cuts, x) for x in langs}
+    order, lost = orders[lead].marks, orders[lead].lost
     for scene, first, until in cuts:
         s = next(x for x in film["scenes"] if x["id"] == scene)
         for x in langs:
@@ -184,9 +195,10 @@ def out_of_film(film, cuts, langs):
             return all(stays(x, scene) for x in cue.values())
         return not isinstance(cue, str) or cue.startswith("@") or place(cue, scene) not in lost
 
-    def later(cue, scene):
+    def later(cue, scene, of=orders[lead]):
         """The next marker that is still there."""
-        scene, mark = next(x for x in order[order.index(place(cue, scene)) :] if x not in lost and x[0] in left)
+        behind = of.marks[of.marks.index(place(cue, scene)) :]
+        scene, mark = next(x for x in behind if x not in of.lost and x[0] in left)
         return f"{scene}.{mark}"
 
     for s in film["scenes"]:
@@ -210,8 +222,13 @@ def out_of_film(film, cuts, langs):
                 continue
             to = {x: own(m["to"], x) for x in langs if own(m["to"], x)}
             for x in to:
-                if k := runs_into(m, s["id"], order, lost, x):
-                    to[x] = later(".".join(k), s["id"])
+                if k := orders[x].into(m, s["id"]):
+                    to[x] = later(".".join(k), s["id"], orders[x])
+            for x, cue in to.items():
+                at, _, mark = cue.partition(".")
+                if mark.startswith("@") and at not in left:  # that whole scene is gone: the next one that stays
+                    names = list(orders[x].scenes)
+                    to[x] = next((f"{n}.@start" for n in names[names.index(at) :] if n in left), "@end")
             to = to if isinstance(m["to"], dict) or len(set(to.values())) > 1 else next(iter(to.values()))
             if to != m["to"]:
                 said.append(f'the block {m["id"]} ends at {to} now, not at {m["to"]}')
@@ -269,9 +286,9 @@ def main(args):
 
     def tight(c, lang):
         """Does a block of the presenter run into this cut?"""
-        order, lost = gone(film, [c], langs[0])
+        order = Order(film, [c], lang)
         return any(
-            runs_into(m, s["id"], order, lost, lang) for s in film["scenes"] for m in s.get("moments") or []
+            order.into(m, s["id"]) for s in film["scenes"] for m in s.get("moments") or []
         )
 
     results = {}

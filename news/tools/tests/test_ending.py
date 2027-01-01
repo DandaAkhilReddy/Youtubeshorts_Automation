@@ -268,11 +268,12 @@ class Cutting(Settings):
         """its clip goes on without a stop: it would speak the sentence that is gone"""
         say = {x: "{a}One. {b}Two. {c}Three. {d}Four." for x in ("en", "te")}
 
-        def end(cut="s.b-c", begin="a", to="d"):
+        def end(cut="s.b-c", begin="a", to="d", more=""):
             film = {
                 "scenes": [
                     {"id": "s", "narration": dict(say), "moments": [{"id": "S1", "from": begin, "to": to}]},
-                    {"id": "t", "narration": {x: "{e}Five." for x in say}},
+                    {"id": "t", "narration": {x: "{e}Five. " + more for x in say}},
+                    {"id": "u", "narration": {x: "Thank you." for x in say}},
                 ]
             }
             scene, _, marks = cut.partition(".")
@@ -292,6 +293,15 @@ class Cutting(Settings):
         self.assertEqual(end("s.a-b", begin="@start"), ["d"])  # the first sentence goes: the clip begins later
         self.assertEqual(end(to={"en": "@end", "te": "b"}), [{"en": "s.c", "te": "s.c"}])
         self.assertEqual(end("s.c-d", to={"en": "@end", "te": "b"}), [{"en": "s.d", "te": "b"}])
+        # the first picture of the next scene, also of one without a marker
+        self.assertEqual(end(to="t.@start"), ["s.c"])
+        self.assertEqual(end(begin="c", to="t.@start"), ["t.@start"])
+        self.assertEqual(end(begin="c", to="u.@start"), ["u.@start"])
+        self.assertEqual(end("t.e", begin="c", to="t.@start", more="{f}Six."), ["t.@start"])
+        self.assertEqual(end("t.e", begin="c", to="t.@start"), ["u.@start"])  # the whole scene goes
+        # the other language says it in another order: there the block ends before the cut
+        say["te"] = "{a}One. {d}Four. {b}Two. {c}Three."
+        self.assertEqual(end(), [{"en": "s.c", "te": "d"}])
 
 
 class OtherLook(Settings):
