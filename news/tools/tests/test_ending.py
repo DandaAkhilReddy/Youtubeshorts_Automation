@@ -264,6 +264,35 @@ class Cutting(Settings):
         with self.assertRaises(SystemExit):
             quiet(cut_words.main, ["cutting", "part3.here"])  # the state before the first cut is never lost
 
+    def test_a_block_that_reaches_over_the_cut_ends_there(self):
+        """its clip goes on without a stop: it would speak the sentence that is gone"""
+        say = {x: "{a}One. {b}Two. {c}Three. {d}Four." for x in ("en", "te")}
+
+        def end(cut="s.b-c", begin="a", to="d"):
+            film = {
+                "scenes": [
+                    {"id": "s", "narration": dict(say), "moments": [{"id": "S1", "from": begin, "to": to}]},
+                    {"id": "t", "narration": {x: "{e}Five." for x in say}},
+                ]
+            }
+            scene, _, marks = cut.partition(".")
+            first, _, until = marks.partition("-")
+            new = cut_words.out_of_film(film, [(scene, first, until or None)], ["en", "te"])[0]
+            return [m["to"] for m in new["scenes"][0]["moments"]]
+
+        self.assertEqual(end(), ["s.c"])
+        self.assertEqual(end(to="@end"), ["s.c"])
+        self.assertEqual(end(to="s.d"), ["s.c"])
+        self.assertEqual(end(to="t.e"), ["s.c"])
+        self.assertEqual(end("s.c-d"), ["s.d"])  # the cut lies at its end: the same place under its full name
+        self.assertEqual(end(begin="c"), ["d"])  # behind the cut nothing changes
+        self.assertEqual(end("s.c-d", to="b"), ["b"])  # and nothing before it
+        self.assertEqual(end(to="b"), ["s.c"])
+        self.assertEqual(end(begin="b"), [])
+        self.assertEqual(end("s.a-b", begin="@start"), ["d"])  # the first sentence goes: the clip begins later
+        self.assertEqual(end(to={"en": "@end", "te": "b"}), [{"en": "s.c", "te": "s.c"}])
+        self.assertEqual(end("s.c-d", to={"en": "@end", "te": "b"}), [{"en": "s.d", "te": "b"}])
+
 
 class OtherLook(Settings):
     def test_a_film_of_the_older_look_goes_into_a_new_workshop(self):
