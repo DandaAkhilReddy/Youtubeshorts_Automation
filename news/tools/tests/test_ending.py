@@ -297,7 +297,7 @@ class Cutting(Settings):
         self.assertEqual(end(to="t.@start"), ["s.c"])
         self.assertEqual(end(begin="c", to="t.@start"), ["t.@start"])
         self.assertEqual(end(begin="c", to="u.@start"), ["u.@start"])
-        self.assertEqual(end("t.e", begin="c", to="t.@start", more="{f}Six."), ["t.@start"])
+        self.assertEqual(end("t.e-f", begin="c", to="t.@start", more="{f}Six."), ["t.@start"])
         self.assertEqual(end("t.e", begin="c", to="t.@start"), ["u.@start"])  # the whole scene goes
         # the other language says it in another order: there the block ends before the cut
         say["te"] = "{a}One. {d}Four. {b}Two. {c}Three."
